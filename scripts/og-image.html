@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  Fonte da imagem de prévia do link (public/og.png, 1200 x 630). Para gerar de novo, com o
+  Chrome instalado e a partir da raiz do projeto:
+
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+      --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 \
+      --screenshot="$PWD/public/og.png" "file://$PWD/scripts/og-image.html"
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Manrope'; src: url('../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-style: normal; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #F4442E; color: #fff; font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
+  .logo { position: absolute; left: 80px; top: 74px; display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+  .logo svg { width: 64px; height: 64px; overflow: visible; }
+  h1 { position: absolute; left: 80px; top: 196px; width: 600px; font-size: 84px; line-height: 1.02; font-weight: 800; font-style: italic; letter-spacing: -0.035em; }
+  .sub { position: absolute; left: 80px; bottom: 72px; font-size: 32px; font-weight: 600; letter-spacing: -0.01em; }
+  .dial { position: absolute; right: 84px; top: 105px; width: 420px; height: 420px; }
+  .dial svg { width: 100%; height: 100%; display: block; }
+  .time { position: absolute; inset: 0; display: grid; place-items: center; font-size: 118px; font-weight: 800; font-style: italic; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; padding-right: 0.1em; padding-bottom: 34px; }
+  .people { position: absolute; left: 0; right: 0; bottom: 92px; display: flex; justify-content: center; }
+  .people span { width: 50px; height: 50px; border-radius: 50%; border: 4px solid #fff; margin-left: -12px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; }
+  .people span:first-child { margin-left: 0; }
+</style>
+</head>
+<body>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#fff"/>
+      <circle cx="16" cy="17" r="8" fill="none" stroke="#F4442E" stroke-width="2.4"/>
+      <path d="M16 12.4V17l3.1 2" fill="none" stroke="#F4442E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16.8 2.4C17.4-1.4 21.6-3.4 27-2.4 26.4 1.8 22.4 3.8 16.8 2.4ZM15.2 2.4C14.6-1.4 10.4-3.4 5-2.4 5.6 1.8 9.6 3.8 15.2 2.4ZM16 2.8C13.6.4 13.8-3 16-5.4 18.2-3 18.4.4 16 2.8Z" fill="#fff" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
+      <path d="M16.8 2.4C17.4-1.4 21.6-3.4 27-2.4 26.4 1.8 22.4 3.8 16.8 2.4ZM15.2 2.4C14.6-1.4 10.4-3.4 5-2.4 5.6 1.8 9.6 3.8 15.2 2.4ZM16 2.8C13.6.4 13.8-3 16-5.4 18.2-3 18.4.4 16 2.8Z" fill="#2E7D32"/>
+    </svg>
+    Pairmodoro
+  </div>
+  <h1>Pomodoro em grupo, no mesmo relógio.</h1>
+  <p class="sub">Salas por link, de 2 a 8 pessoas. Sem cadastro.</p>
+  <div class="dial">
+    <svg viewBox="0 0 420 420" aria-hidden="true">
+      <circle cx="210" cy="210" r="192" fill="none" stroke="#fff" stroke-opacity="0.28" stroke-width="20"/>
+      <circle cx="210" cy="210" r="192" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"
+              stroke-dasharray="1206.4" stroke-dashoffset="362" transform="rotate(-90 210 210)"/>
+    </svg>
+    <div class="time">17:30</div>
+    <div class="people">
+      <span style="background:#006190">A</span><span style="background:#7c3aed">L</span><span style="background:#16a34a">M</span><span style="background:#a33d29">J</span>
+    </div>
+  </div>
+</body>
+</html>

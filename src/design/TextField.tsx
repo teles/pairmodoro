@@ -6,7 +6,7 @@ const TONES = {
   tint: 'bg-tomato-tint text-ink focus:bg-white focus:ring-2 focus:ring-tomato',
   gray: 'bg-mist text-ink border border-line focus:bg-white focus:ring-2 focus:ring-tomato',
   /** Campo translúcido sobre o tomate. */
-  glass: 'bg-white/20 text-white placeholder:text-white/80 border border-white/30 focus:bg-white/30 focus:ring-2 focus:ring-white',
+  glass: 'bg-white/20 text-white placeholder:text-white border border-white/30 focus:bg-white/30 focus:ring-2 focus:ring-white',
 }
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -59,7 +59,7 @@ export function TextField({
         <p
           id={noteId}
           role={error ? 'alert' : undefined}
-          className={cx('mt-1.5 text-xs font-semibold', error ? 'text-tomato' : 'text-ink-soft')}
+          className={cx('mt-1.5 text-xs font-semibold', error ? 'text-tomato-ink' : 'text-ink-soft')}
         >
           {note}
         </p>

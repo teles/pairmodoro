@@ -84,7 +84,7 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
           <div className="mt-5 flex gap-3 rounded-lg border border-line bg-tomato-tint p-4">
             <Flag className="mt-0.5 size-5 shrink-0 text-tomato" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-xs font-bold text-tomato">{t.join.goalLabel}</p>
+              <p className="text-xs font-bold text-tomato-ink">{t.join.goalLabel}</p>
               <p className="font-bold break-words">{preview.goal}</p>
             </div>
           </div>
@@ -110,7 +110,7 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
             />
           </div>
           {missing && (
-            <p role="alert" className="mt-2 text-xs font-bold text-tomato">
+            <p role="alert" className="mt-2 text-xs font-bold text-tomato-ink">
               {t.join.nameRequired}
             </p>
           )}

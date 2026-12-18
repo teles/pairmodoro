@@ -52,7 +52,7 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
         </Card>
 
         <Card className="mt-6">
-          <p className="text-xs font-bold text-tomato">{t.ended.goalLabel}</p>
+          <p className="text-xs font-bold text-tomato-ink">{t.ended.goalLabel}</p>
           {state.goal ? (
             <>
               <p className="title mt-1 text-xl break-words sm:text-2xl">{state.goal}</p>
@@ -140,13 +140,13 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
                   <dl className="mt-2 grid gap-1.5 pl-10 text-sm">
                     {done.length > 0 && (
                       <div className="flex gap-2">
-                        <dt className="shrink-0 text-xs leading-5 font-bold text-[#15803d]">{t.ended.doneLabel}:</dt>
+                        <dt className="shrink-0 text-xs leading-5 font-bold text-go-ink">{t.ended.doneLabel}:</dt>
                         <dd className="min-w-0 break-words">{done.join(', ')}</dd>
                       </div>
                     )}
                     {open.length > 0 && (
                       <div className="flex gap-2">
-                        <dt className="shrink-0 text-xs leading-5 font-bold text-[#c2410c]">{t.ended.openLabel}:</dt>
+                        <dt className="shrink-0 text-xs leading-5 font-bold text-break-ink">{t.ended.openLabel}:</dt>
                         <dd className="min-w-0 break-words text-ink-soft">{open.join(', ')}</dd>
                       </div>
                     )}

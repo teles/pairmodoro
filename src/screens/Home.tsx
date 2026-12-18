@@ -103,7 +103,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
                 {creating ? t.home.creating : t.home.create}
               </Button>
               {createFailed && (
-                <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato">
+                <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato-ink">
                   {t.home.createError}
                 </p>
               )}
@@ -146,7 +146,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
                   variant="inverse"
                   size="lg"
                   block
-                  className="mt-3 !text-tomato"
+                  className="mt-3 !text-tomato-ink"
                   trailingIcon={<LogIn className="size-5" aria-hidden="true" />}
                 >
                   {t.home.goToRoom}
@@ -168,7 +168,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
                 <li key={step}>
                   <Card as="div" className="h-full">
                     <div className="flex items-center justify-between">
-                      <span className="title grid size-8 place-items-center rounded-md bg-tomato-tint text-lg text-tomato">
+                      <span className="title grid size-8 place-items-center rounded-md bg-tomato-tint text-lg text-tomato-ink">
                         {index + 1}
                       </span>
                       <Icon className="size-5 text-tomato" aria-hidden="true" />
@@ -210,11 +210,11 @@ function Timeline({ rhythm }: { rhythm: RhythmId }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">{t.home.timeline(cycles)}</p>
         <p className="flex gap-4 text-xs font-bold">
-          <span className="flex items-center gap-1.5 text-tomato">
+          <span className="flex items-center gap-1.5 text-tomato-ink">
             <span className="size-2 rounded-full bg-tomato" aria-hidden="true" />
             {t.home.focusLegend}
           </span>
-          <span className="flex items-center gap-1.5 text-[#c2410c]">
+          <span className="flex items-center gap-1.5 text-break-ink">
             <span className="size-2 rounded-full bg-break" aria-hidden="true" />
             {t.home.breakLegend}
           </span>
@@ -227,8 +227,8 @@ function Timeline({ rhythm }: { rhythm: RhythmId }) {
             className={cx(
               'min-w-24 flex-1 rounded-md px-3 py-2.5',
               block.kind === 'focus' && 'bg-tomato text-white',
-              block.kind === 'break' && 'border border-break-soft bg-break-soft text-[#c2410c]',
-              block.kind === 'end' && 'bg-break text-white',
+              block.kind === 'break' && 'border border-break-soft bg-break-soft text-break-ink',
+              block.kind === 'end' && 'bg-break text-ink',
             )}
           >
             <span className="block text-[10px] font-semibold">{block.label}</span>

@@ -57,7 +57,7 @@ export function RoomFull({ preview }: { preview: RoomPreview }) {
         </div>
         <p
           role="status"
-          className="flex items-center justify-center gap-2 rounded-md bg-tomato-tint px-4 py-3 text-sm font-bold text-tomato"
+          className="flex items-center justify-center gap-2 rounded-md bg-tomato-tint px-4 py-3 text-sm font-bold text-tomato-ink"
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           {t.closed.fullWaiting}

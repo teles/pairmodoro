@@ -80,7 +80,11 @@ com as regras de verdade (`src/test/scenario.ts`).
 
 Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão visual:
 
-- Um único vermelho, o tomate `#F4442E`, sempre chapado.
+- Um único vermelho, o tomate `#F4442E`, sempre chapado, em fundos, botões, ícones e títulos.
+- Texto pequeno colorido sobre fundo claro usa as cores `-ink` (`tomato-ink`, `break-ink`,
+  `go-ink`): a mesma matiz, escurecida até passar de 4,5:1 de contraste. Elas nunca viram fundo.
+- O logo é um tomate-relógio: o quadrado tomate com um mostrador e três folhas em verde-folha
+  `#2E7D32` no topo. O verde só aparece ali e no favicon.
 - Manrope. Títulos e dígitos do timer em negrito itálico.
 - Avatares são um círculo de cor sólida com a inicial; a cor é fixa por pessoa.
 - Seletores retangulares: a escolha fica tomate, as outras cinza claro.
@@ -88,6 +92,13 @@ Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão vi
 
 `pnpm storybook` mostra os componentes e todas as telas, com troca de idioma na barra de cima
 e checagem de acessibilidade em cada história.
+
+### Prévia do link
+
+Quem cola o link do site ou de uma sala no WhatsApp, Slack ou Discord vê um cartão com título,
+descrição e a imagem `public/og.png`. As marcações ficam em `index.html` e são as mesmas em
+todas as rotas: o cartão de uma sala não mostra nome, meta nem quem está nela. A imagem é
+desenhada em `scripts/og-image.html`, que traz no topo o comando para gerar de novo.
 
 ## Publicando na Cloudflare
 

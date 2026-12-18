@@ -4,10 +4,10 @@ import { cx } from './cx'
 export type ChipTone = 'tomato' | 'solid' | 'go' | 'break' | 'neutral' | 'white'
 
 const TONES: Record<ChipTone, string> = {
-  tomato: 'bg-tomato-tint text-tomato',
+  tomato: 'bg-tomato-tint text-tomato-ink',
   solid: 'bg-tomato text-white',
-  go: 'bg-go-soft text-[#15803d]',
-  break: 'bg-break-soft text-[#c2410c]',
+  go: 'bg-go-soft text-go-ink',
+  break: 'bg-break-soft text-break-ink',
   neutral: 'bg-fog text-ink-soft',
   white: 'bg-white text-ink',
 }

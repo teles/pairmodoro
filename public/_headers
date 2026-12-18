@@ -20,3 +20,7 @@
 /r/*
   # Salas não são páginas para aparecer em busca.
   X-Robots-Tag: noindex, nofollow
+
+/og.png
+  # A imagem da prévia do link é a única coisa feita para aparecer em outros sites.
+  ! Cross-Origin-Resource-Policy

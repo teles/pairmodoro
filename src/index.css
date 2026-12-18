@@ -3,7 +3,11 @@
 
 /*
  * Tokens do design system. A regra da marca: um único vermelho, o tomate
- * #F4442E, sempre chapado. Nada de vermelho escuro nem degradê.
+ * #F4442E, sempre chapado, em todo fundo, botão, ícone e título. Nada de degradê.
+ *
+ * As cores "-ink" são a exceção, e só para texto pequeno sobre fundo claro: o tomate
+ * dá 3,7:1 de contraste sobre branco, abaixo dos 4,5:1 recomendados para texto miúdo.
+ * Elas mantêm a matiz e escurecem até passar. Nunca viram fundo nem botão.
  */
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
@@ -11,6 +15,8 @@
   --color-tomato: #f4442e;
   --color-tomato-soft: #ffdad3;
   --color-tomato-tint: #fff1ee;
+  /* Texto pequeno em tomate: 6,0:1 sobre branco, 5,5:1 sobre tomato-tint. */
+  --color-tomato-ink: #c21f0a;
 
   --color-cream: #fbf9f8;
   --color-mist: #f5f3f2;
@@ -20,13 +26,20 @@
 
   --color-ink: #1b1c1b;
   --color-ink-soft: #5c403a;
-  --color-ink-mute: #906f69;
+  /* 5,0:1 sobre mist e 4,7:1 sobre fog, os fundos onde o texto apagado aparece. */
+  --color-ink-mute: #80625c;
 
   --color-break: #f97316;
   --color-break-soft: #ffe8dc;
+  /* Texto pequeno em laranja: 4,8:1 sobre break-soft. */
+  --color-break-ink: #b93c0a;
   --color-go: #16a34a;
   --color-go-soft: #dcfce7;
+  /* Texto pequeno em verde: 4,6:1 sobre go-soft. */
+  --color-go-ink: #15803d;
   --color-sky: #006190;
+  /* O verde da folha do tomate. Só no logo e no favicon. */
+  --color-leaf: #2e7d32;
 
   /* Cores de avatar: uma por pessoa, fixa durante a sessão. */
   --color-avatar-tomato: #f4442e;
@@ -123,7 +136,8 @@
 
   ::placeholder {
     color: var(--color-ink-mute);
-    opacity: 0.75;
+    /* Sem transparência: com ela o exemplo dentro do campo caía para 3:1 de contraste. */
+    opacity: 1;
   }
 }
 

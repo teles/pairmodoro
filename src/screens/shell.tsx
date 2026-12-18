@@ -23,7 +23,7 @@ export function LanguageSwitcher() {
             onClick={() => setLocale(code)}
             className={cx(
               'rounded-sm px-2 py-1.5 transition',
-              code === locale ? 'text-tomato' : 'text-ink-soft hover:text-ink',
+              code === locale ? 'text-tomato-ink' : 'text-ink-soft hover:text-ink',
             )}
           >
             <span className="sm:hidden" aria-hidden="true">
