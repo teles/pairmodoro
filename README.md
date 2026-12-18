@@ -94,8 +94,9 @@ e checagem de acessibilidade em cada história.
 Cabe no plano gratuito: os arquivos do app são servidos como assets estáticos do Worker, e
 cada sala é um Durable Object com SQLite que hiberna entre as mensagens.
 
-1. Em `wrangler.jsonc`, troque `pairmodoro.example` pelo seu domínio na linha `routes` e tire
-   o comentário. O domínio precisa ser uma zona ativa na Cloudflare.
+1. O endereço é `pairmodoro.com`, na linha `routes` de `wrangler.jsonc`. O domínio precisa
+   ser uma zona ativa na sua conta da Cloudflare; o registro de DNS e o certificado são
+   criados no deploy.
 2. Publique:
 
    ```sh
@@ -173,3 +174,7 @@ por conta.
 - Mini-janela flutuante do timer. Por enquanto a contagem aparece no título da aba e há sons
   nas viradas de fase.
 - Páginas de privacidade, termos e contato.
+
+## Licença
+
+[MIT](LICENSE).

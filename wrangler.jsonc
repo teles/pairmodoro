@@ -7,9 +7,9 @@
 	// domínio. Desligado, o único caminho até o Worker é o domínio próprio.
 	"workers_dev": false,
 	"preview_urls": false,
-	// Domínio próprio: troque pelo seu e tire o comentário. A zona precisa estar ativa na
-	// Cloudflare; o registro de DNS e o certificado são criados no deploy.
-	// "routes": [{ "pattern": "pairmodoro.example", "custom_domain": true }],
+	// Domínio próprio. A zona precisa estar ativa na Cloudflare; o registro de DNS e o
+	// certificado são criados no deploy.
+	"routes": [{ "pattern": "pairmodoro.com", "custom_domain": true }],
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
