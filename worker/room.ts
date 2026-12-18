@@ -28,6 +28,7 @@ import {
 } from '../shared/room.ts'
 import { fitsInFrame, isRhythmAllowed, parseEvent } from './events.ts'
 import { audit, fail } from './http.ts'
+import { measure, sendMetrics, type Metric } from './metrics.ts'
 
 const RECORD_KEY = 'record'
 
@@ -105,6 +106,7 @@ export class Room extends DurableObject<Env> {
     const record = createRoom({ ...input, now })
     this.store(record)
     await this.schedule(record)
+    this.report([{ event: 'room_created', key: input.ownerKey, properties: { rhythm: input.rhythm } }], now)
     return true
   }
 
@@ -183,7 +185,9 @@ export class Room extends DurableObject<Env> {
       }
     }
 
+    const metrics = [...measure(stored, record, 'clock'), ...measure(record, next, 'event')]
     await this.commit(next, now)
+    this.report(metrics, now)
     if (reply?.type === 'rejected') reject(ws, reply.reason)
     else if (reply) send(ws, reply)
     for (const effect of effects) this.perform(next, effect)
@@ -217,10 +221,12 @@ export class Room extends DurableObject<Env> {
       await this.destroy()
       return
     }
+    const before = record
     record = tick(record, now).record
     if (record !== this.record) {
       this.store(record)
       this.broadcast(record, now)
+      this.report(measure(before, record, 'clock'), now)
     }
     // Depois do `tick`, o único prazo que pode continuar vencido é o de expiração, quando
     // ainda há alguém conectado numa sala parada há mais de 24 h. Sem este piso, o alarme
@@ -286,7 +292,15 @@ export class Room extends DurableObject<Env> {
     if (hasAnotherTab || !member?.connected) return
 
     const now = Date.now()
-    await this.commit(disconnect(tick(stored, now).record, memberId, now), now)
+    const current = tick(stored, now).record
+    await this.commit(disconnect(current, memberId, now), now)
+    this.report(measure(stored, current, 'clock'), now)
+  }
+
+  /** Manda a medição em segundo plano: a sala não espera nem depende dela. */
+  private report(metrics: Metric[], now: number): void {
+    if (metrics.length === 0) return
+    this.ctx.waitUntil(sendMetrics(this.env, this.ctx.id.toString(), metrics, now))
   }
 
   /** Quem a sala dá como conectado, mas não tem nenhuma conexão aberta. */

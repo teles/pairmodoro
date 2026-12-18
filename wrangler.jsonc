@@ -50,6 +50,9 @@
 	"vars": {
 		// O ritmo "demo" (ciclos de segundos) fica desligado em produção.
 		// Em desenvolvimento, o arquivo .dev.vars troca este valor para "true".
-		"ALLOW_DEMO_RHYTHM": "false"
+		"ALLOW_DEMO_RHYTHM": "false",
+		// Para onde vai a medição de uso (região europeia do PostHog). A chave do projeto é um
+		// segredo à parte: `wrangler secret put POSTHOG_KEY`. Sem ela, nada é enviado.
+		"POSTHOG_HOST": "https://eu.i.posthog.com"
 	}
 }

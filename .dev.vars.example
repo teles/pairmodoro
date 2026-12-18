@@ -1,2 +1,6 @@
 # Copie para .dev.vars. Libera o ritmo de segundos ("demo") no servidor local.
 ALLOW_DEMO_RHYTHM=true
+
+# Opcional: chave do projeto no PostHog. Sem ela, o servidor local não envia medição de uso.
+# Em produção ela é um segredo do Worker: pnpm exec wrangler secret put POSTHOG_KEY
+# POSTHOG_KEY=

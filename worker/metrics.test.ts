@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from 'vitest'
+import { RHYTHMS } from '../shared/protocol.ts'
+import { apply, createRoom, join, tick, type RoomRecord } from '../shared/room.ts'
+import { measure, sendMetrics, toBatch } from './metrics.ts'
+
+const ANA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+const BRUNO = 'b1b2c3d4e5f60718293a4b5c6d7e8f91'
+const T0 = 1_800_000_000_000
+
+function room(): RoomRecord {
+  return createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: '25-5', ownerKey: ANA, now: T0 })
+}
+
+function enter(record: RoomRecord, key: string, name: string) {
+  const result = join(record, { key, name, color: 'tomato' }, T0)
+  if (result.memberId === null) throw new Error('não entrou')
+  return { record: result.record, id: result.memberId }
+}
+
+/** Sala com Ana (dona) e Bruno, com o foco do ciclo 1 rodando. */
+function focusing() {
+  const ana = enter(room(), ANA, 'Ana')
+  const bruno = enter(ana.record, BRUNO, 'Bruno')
+  const withTask = apply(bruno.record, ana.id, { type: 'set_task', text: 'Revisar o PR secreto' }, T0).record
+  const started = apply(withTask, ana.id, { type: 'start' }, T0).record
+  return { lobby: withTask, started, ana: ana.id, bruno: bruno.id }
+}
+
+describe('o que a sala mede', () => {
+  it('quem entra: a dona é marcada, e a contagem de pessoas acompanha', () => {
+    const empty = room()
+    const ana = enter(empty, ANA, 'Ana')
+    expect(measure(empty, ana.record, 'event')).toEqual([
+      { event: 'member_joined', key: ANA, properties: { rhythm: '25-5', members: 1, phase: 'lobby', owner: true } },
+    ])
+    const bruno = enter(ana.record, BRUNO, 'Bruno')
+    expect(measure(ana.record, bruno.record, 'event')).toEqual([
+      { event: 'member_joined', key: BRUNO, properties: { rhythm: '25-5', members: 2, phase: 'lobby', owner: false } },
+    ])
+  })
+
+  it('começo do foco: um registro por pessoa presente', () => {
+    const { lobby, started } = focusing()
+    const metrics = measure(lobby, started, 'event')
+    expect(metrics.map((metric) => [metric.event, metric.key, metric.properties.cycle, metric.properties.has_task])).toEqual([
+      ['focus_started', ANA, 1, true],
+      ['focus_started', BRUNO, 1, false],
+    ])
+  })
+
+  it('foco que termina pelo relógio conta como ciclo feito, sem marca de pulado', () => {
+    const { started } = focusing()
+    const after = tick(started, T0 + RHYTHMS['25-5'].focusMs).record
+    const metrics = measure(started, after, 'clock')
+    expect(metrics.map((metric) => metric.event)).toEqual(['cycle_completed', 'cycle_completed'])
+    expect(metrics[0].properties).toMatchObject({ cycle: 1, skipped: false })
+  })
+
+  it('pular para a pausa conta como ciclo, marcado como pulado', () => {
+    const { started, ana } = focusing()
+    const skipped = apply(started, ana, { type: 'skip' }, T0 + 60_000).record
+    expect(measure(started, skipped, 'event').map((metric) => [metric.event, metric.properties.skipped])).toEqual([
+      ['cycle_completed', true],
+      ['cycle_completed', true],
+    ])
+  })
+
+  it('encerrar no meio do foco registra o fim da sessão, não um ciclo feito', () => {
+    const { started, ana } = focusing()
+    const ended = apply(started, ana, { type: 'end' }, T0 + 10 * 60_000).record
+    const metrics = measure(started, ended, 'event')
+    expect(metrics.map((metric) => metric.event)).toEqual(['session_ended', 'session_ended'])
+    expect(metrics[0].properties).toMatchObject({ focused_minutes: 10, by_clock: false })
+  })
+
+  it('na pausa: mensagem de chat e resposta de como foi o foco, sem o texto', () => {
+    const { started, bruno } = focusing()
+    const pause = tick(started, T0 + RHYTHMS['25-5'].focusMs).record
+    const at = T0 + RHYTHMS['25-5'].focusMs + 1000
+    const chatted = apply(pause, bruno, { type: 'chat', text: 'segredo do grupo' }, at).record
+    const chat = measure(pause, chatted, 'event')
+    expect(chat).toEqual([{ event: 'chat_message_sent', key: BRUNO, properties: { rhythm: '25-5', members: 2 } }])
+
+    const answered = apply(chatted, bruno, { type: 'checkin', result: 'distracted' }, at).record
+    expect(measure(chatted, answered, 'event')).toEqual([
+      { event: 'checkin_answered', key: BRUNO, properties: { rhythm: '25-5', members: 2, result: 'distracted' } },
+    ])
+  })
+
+  it('sem mudança, nada a medir', () => {
+    const { started } = focusing()
+    expect(measure(started, started, 'clock')).toEqual([])
+    expect(measure(started, tick(started, T0 + 1000).record, 'clock')).toEqual([])
+  })
+})
+
+describe('o que sai para o PostHog', () => {
+  const metrics = () => {
+    const { lobby, started } = focusing()
+    return measure(lobby, started, 'event')
+  }
+
+  it('não leva chave, endereço, nome da sala, apelido nem texto de ninguém', async () => {
+    const body = JSON.stringify(await toBatch('phc_teste', 'id-interno-da-sala', metrics(), T0))
+    for (const secret of [ANA, BRUNO, 'lontra', 'Lontra', 'k7m2xq', 'Ana', 'Bruno', 'Revisar', 'id-interno-da-sala']) {
+      expect(body).not.toContain(secret)
+    }
+  })
+
+  it('cada pessoa vira um código estável, diferente do das outras, e sem perfil no PostHog', async () => {
+    const first = await toBatch('phc_teste', 'sala', metrics(), T0)
+    const again = await toBatch('phc_teste', 'sala', metrics(), T0 + 5000)
+    const ids = first.batch.map((item) => item.properties.distinct_id)
+    expect(ids[0]).toMatch(/^u_[0-9a-f]{32}$/)
+    expect(ids[0]).not.toBe(ids[1])
+    expect(again.batch.map((item) => item.properties.distinct_id)).toEqual(ids)
+    expect(first.batch[0].properties).toMatchObject({ $lib: 'pairmodoro', $process_person_profile: false, $geoip_disable: true })
+    expect(first.batch[0].timestamp).toBe(new Date(T0).toISOString())
+  })
+
+  it('o código da sala depende do segredo do projeto', async () => {
+    const one = await toBatch('phc_um', 'sala', metrics(), T0)
+    const other = await toBatch('phc_outro', 'sala', metrics(), T0)
+    expect(one.batch[0].properties.room).toMatch(/^r_[0-9a-f]{16}$/)
+    expect(one.batch[0].properties.room).not.toBe(other.batch[0].properties.room)
+  })
+
+  it('o teste de ponta a ponta fica de fora da medição', async () => {
+    const body = await toBatch('phc_teste', 'sala', [{ event: 'room_created', key: 'smoke-1234567890abcdef', properties: {} }], T0)
+    expect(body.batch).toEqual([])
+  })
+})
+
+describe('o envio', () => {
+  const env = (key?: string) => ({ POSTHOG_HOST: 'https://eu.i.posthog.com', POSTHOG_KEY: key }) as unknown as Env
+  const one = [{ event: 'room_created', key: ANA, properties: { rhythm: '25-5' } }]
+
+  it('sem a chave do projeto, não chama ninguém', async () => {
+    const send = vi.fn()
+    await sendMetrics(env(), 'sala', one, T0, send)
+    await sendMetrics(env(''), 'sala', one, T0, send)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('com a chave, manda um lote para o endereço fixo do PostHog', async () => {
+    const send = vi.fn(async () => new Response('{}', { status: 200 }))
+    await sendMetrics(env('phc_teste'), 'sala', one, T0, send as unknown as typeof fetch)
+    expect(send).toHaveBeenCalledTimes(1)
+    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://eu.i.posthog.com/batch/')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toMatchObject({ api_key: 'phc_teste', batch: [{ event: 'room_created' }] })
+  })
+
+  it('só com tráfego de teste, não manda lote vazio', async () => {
+    const send = vi.fn()
+    await sendMetrics(env('phc_teste'), 'sala', [{ event: 'room_created', key: 'smoke-abc', properties: {} }], T0, send)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('falha de rede ou recusa do PostHog não vira erro para a sala', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const down = vi.fn(async () => {
+      throw new TypeError('rede fora')
+    })
+    await expect(sendMetrics(env('phc_teste'), 'sala', one, T0, down as unknown as typeof fetch)).resolves.toBeUndefined()
+    const refused = vi.fn(async () => new Response('no', { status: 400 }))
+    await expect(sendMetrics(env('phc_teste'), 'sala', one, T0, refused as unknown as typeof fetch)).resolves.toBeUndefined()
+    vi.restoreAllMocks()
+  })
+})

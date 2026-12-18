@@ -131,7 +131,7 @@ O que o código faz, pelos itens do OWASP Top 10 de 2025:
 | A02 Configuração | Cabeçalhos de segurança no site (`public/_headers`) e na API (`worker/http.ts`): política de conteúdo que só aceita arquivos do próprio endereço, sem iframes, sem `Referer`, HTTPS obrigatório. Sem `*.workers.dev`. Erros saem genéricos. |
 | A03 Cadeia de dependências | Instalação travada pelo `pnpm-lock.yaml`. Versões novas esperam 7 dias (`pnpm-workspace.yaml` e Dependabot). Scripts de instalação só dos pacotes liberados em `package.json`. Ações do CI fixadas por commit. `pnpm audit` a cada push. |
 | A04 Criptografia | Chaves e códigos vêm de `crypto.getRandomValues`. Nenhuma senha é guardada. O HTTPS fica com a Cloudflare. |
-| A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado nem chamadas a outros servidores. |
+| A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado, e a única chamada a outro servidor é o envio da medição de uso, para um endereço fixo. |
 | A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 24 h. |
 | A07 Autenticação | Sem contas na v1. A chave do navegador tem formato e tamanho conferidos na entrada e nunca vai para as outras pessoas. |
 | A08 Integridade | Nenhum script, fonte ou estilo vem de terceiros: tudo sai do próprio build. |
@@ -140,6 +140,22 @@ O que o código faz, pelos itens do OWASP Top 10 de 2025:
 
 `pnpm smoke:api` confere essas proteções contra um Worker rodando; com `--burst`, também os
 limites por IP.
+
+### Medição de uso
+
+O servidor avisa o PostHog (região europeia) quando algo relevante acontece: sala criada,
+pessoa entrou, foco começou, ciclo concluído, resposta de "como foi o foco", mensagem no chat
+e sessão encerrada. O código está em `worker/metrics.ts`.
+
+- **Nada roda no navegador:** não há script de terceiros, cookie nem identificador novo no
+  aparelho. A política de conteúdo continua fechada.
+- **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
+  de foco).
+- **O que nunca vai:** endereço e nome da sala, apelidos, metas, tarefas, texto do chat e IP.
+- **Pessoas e salas viram códigos:** cada pessoa aparece como um código derivado da chave do
+  navegador, sem volta para a chave, o que permite ver quem retorna sem saber quem é.
+- **Liga e desliga:** `pnpm exec wrangler secret put POSTHOG_KEY` liga. Sem esse segredo
+  (desenvolvimento local, forks), nada é enviado. O teste de ponta a ponta fica de fora.
 
 ### No painel da Cloudflare
 
