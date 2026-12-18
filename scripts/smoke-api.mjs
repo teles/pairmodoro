@@ -651,19 +651,31 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     )
 
     section('Limite de consultas a salas (--burst)')
+    // Duas camadas seguram quem sai testando endereços: o limitador do Worker (resposta JSON
+    // do contrato) e, em produção, a regra de limite do WAF, que barra a rajada antes de o
+    // Worker ser chamado (página da Cloudflare). Em produção o limitador do Worker é
+    // aproximado e demora a reagir, então quem responde primeiro costuma ser o WAF.
     let blocked = null
     let looked = 0
-    for (let index = 0; index < 200 && !blocked; index += 1) {
-      const probe = await api('GET', `/api/rooms/fumaca-de-teste-${fakeCode()}`)
-      if (probe.status === 429) blocked = probe
-      else looked += 1
+    const burstStart = Date.now()
+    while (!blocked && Date.now() - burstStart < 30_000) {
+      const probes = await Promise.all(
+        Array.from({ length: 25 }, () => api('GET', `/api/rooms/fumaca-de-teste-${fakeCode()}`)),
+      )
+      blocked = probes.find((probe) => probe.status === 429) ?? null
+      looked += probes.filter((probe) => probe.status !== 429).length
     }
+    const byWorker = blocked?.data?.error === 'rate_limited' && blocked.headers.get('retry-after') === '60'
+    const byEdge = Boolean(blocked) && blocked.data === null && blocked.headers.get('server') === 'cloudflare'
     check(
-      `testar endereços em rajada responde 429 rate_limited (depois de ${looked} consultas)`,
-      blocked?.data?.error === 'rate_limited' && blocked.headers.get('retry-after') === '60',
-      blocked ? blocked.text : 'nenhum 429 em 200 consultas',
+      `testar endereços em rajada é barrado com 429 (depois de ${looked} consultas, ${byWorker ? 'pelo Worker' : 'pelo WAF'})`,
+      byWorker || byEdge,
+      blocked ? blocked.text.slice(0, 120) : `nenhum 429 em ${looked} consultas`,
     )
-    const blockedSocket = await upgradeStatus(`/api/rooms/${slug}/ws`)
+    let blockedSocket = 0
+    for (let attempt = 0; attempt < 15 && blockedSocket !== 429; attempt += 1) {
+      blockedSocket = await upgradeStatus(`/api/rooms/${slug}/ws`)
+    }
     check('com o limite estourado, o WebSocket também responde 429', blockedSocket === 429, `status ${blockedSocket}`)
   }
 }

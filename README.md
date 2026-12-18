@@ -43,7 +43,7 @@ janela anônima.
 | `pnpm build` | Checa os tipos e gera `dist/` |
 | `pnpm api:types` | Regera `src/api/schema.d.ts` a partir do OpenAPI |
 | `pnpm smoke:api` | Teste de ponta a ponta da API e das proteções contra um Worker rodando |
-| `pnpm deploy` | Build + `wrangler deploy` |
+| `pnpm run deploy` | Build + `wrangler deploy` (com `run`: `pnpm deploy` sozinho é outro comando do pnpm) |
 
 ## Como está organizado
 
@@ -101,7 +101,7 @@ cada sala é um Durable Object com SQLite que hiberna entre as mensagens.
 
    ```sh
    pnpm exec wrangler login
-   pnpm deploy
+   pnpm run deploy
    ```
 
 3. Passe pela [lista do painel](#no-painel-da-cloudflare) antes de divulgar o endereço.
@@ -143,7 +143,7 @@ limites por IP.
 
 ### No painel da Cloudflare
 
-O que o código não alcança. Os três primeiros itens existem no plano Free; os alertas variam
+O que o código não alcança. Tudo abaixo existe no plano Free, menos os alertas, que variam
 por conta.
 
 - **SSL/TLS, Edge Certificates:** ligue *Always Use HTTPS* e ponha *Minimum TLS Version* em 1.2.
@@ -151,6 +151,8 @@ por conta.
 - **Security, WAF, Rate limiting rules:** o plano Free dá uma regra, contada por IP em janelas
   de 10 s. Sugestão: caminho começando com `/api/`, 100 pedidos em 10 s, bloqueio de 10 s. Ela
   segura rajadas antes de chegarem ao Worker; os limites por minuto ficam no código.
+- **`www`:** um registro de DNS `www` (com proxy) e uma regra em Rules, Redirect Rules mandam
+  `www.pairmodoro.com` para `pairmodoro.com`, mantendo caminho e parâmetros.
 - **Notificações:** ative o alerta de ataque de negação de serviço e veja quais alertas de
   Workers a conta oferece. A proteção contra esses ataques já é automática em todos os planos.
 - **Cuidado com o que injeta script na página** (Bot Fight Mode, Rocket Loader, Web Analytics
@@ -164,7 +166,9 @@ por conta.
   de pedidos do dia. O site continua no ar (os arquivos estáticos não contam), mas criar e
   entrar em salas para até a cota renovar. Não gera cobrança.
 - **Limites por IP** pegam também quem divide o IP: um grupo grande atrás da mesma rede pode
-  esbarrar neles. São aproximados e contados por região da Cloudflare.
+  esbarrar neles. Os do código são aproximados e contados por região da Cloudflare: nos
+  testes em produção, o de criação disparou com o dobro do número configurado e o de
+  consultas só reagiu a rajadas fortes. Quem segura rajada de verdade é a regra do WAF.
 - **Expulsar não é banir.** Trancar a sala ficou fora da v1.
 
 ## O que ficou fora da v1
