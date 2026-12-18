@@ -10,6 +10,7 @@ import {
 import {
   apply,
   canControl,
+  cleanText,
   controllerId,
   createRoom,
   disconnect,
@@ -27,7 +28,7 @@ const BREAK = RHYTHMS['25-5'].breakMs
 
 function newRoom(): RoomRecord {
   return createRoom({
-    slug: 'lontra-calma',
+    slug: 'lontra-calma-k7m2xq',
     name: 'Lontra Calma',
     rhythm: '25-5',
     ownerKey: 'key-ana',
@@ -392,5 +393,58 @@ describe('prazos', () => {
     for (const id of Object.values(ids)) room = disconnect(room, id, T0 + 1000)
     expect(isExpired(room, room.state.lastActiveAt + ROOM_TTL_MS - 1)).toBe(false)
     expect(isExpired(room, room.state.lastActiveAt + ROOM_TTL_MS)).toBe(true)
+  })
+})
+
+describe('texto que vem de fora', () => {
+  it('junta espaços e corta no tamanho máximo', () => {
+    expect(cleanText('  Revisar \n\t o   PR  ', 80)).toBe('Revisar o PR')
+    expect(cleanText('abcdef', 3)).toBe('abc')
+    expect(cleanText(42, 10)).toBe('')
+  })
+
+  it('tira controles e marcas invisíveis de direção do texto', () => {
+    // U+202E inverte a ordem do que vem depois; U+200B e U+FEFF não ocupam espaço na tela.
+    expect(cleanText('Ana\u202e odalrep', 24)).toBe('Ana odalrep')
+    expect(cleanText('A\u200bn\ufeffa\u0000\u0007', 24)).toBe('Ana')
+    expect(cleanText('\u200b\u202e\u2066', 24)).toBe('')
+  })
+
+  it('preserva acentos, emojis compostos e bandeiras', () => {
+    expect(cleanText('Conceição 🚀', 24)).toBe('Conceição 🚀')
+    // Família (juntador U+200D) e bandeira da Escócia (marcas U+E0067...).
+    expect(cleanText('👨‍👩‍👧', 24)).toBe('👨‍👩‍👧')
+    expect(cleanText('🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}', 24)).toBe(
+      '🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}',
+    )
+  })
+
+  it('apelido feito só de caracteres invisíveis não entra na sala', () => {
+    const refused = join(newRoom(), { key: 'key-fantasma', name: '\u200b\u202e', color: 'blue' }, T0)
+    expect(refused.memberId).toBeNull()
+    expect(refused.rejected).toBe('invalid')
+  })
+})
+
+describe('chaves com nome de coisa que todo objeto tem', () => {
+  it('"__proto__" é recusada sem ocupar lugar na sala', () => {
+    const record = newRoom()
+    const refused = join(record, { key: '__proto__', name: 'Intrusa', color: 'blue' }, T0)
+    expect(refused.memberId).toBeNull()
+    expect(refused.rejected).toBe('invalid')
+    expect(refused.record.state.members).toHaveLength(0)
+  })
+
+  it('"constructor" e parecidas viram uma pessoa comum, e ela é reconhecida na volta', () => {
+    let record = newRoom()
+    for (const key of ['constructor', 'toString', '__defineGetter__']) {
+      const first = join(record, { key, name: key, color: 'blue' }, T0)
+      expect(typeof first.memberId).toBe('string')
+      const again = join(first.record, { key, name: key, color: 'blue' }, T0 + 1)
+      expect(again.memberId).toBe(first.memberId)
+      record = again.record
+    }
+    expect(record.state.members).toHaveLength(3)
+    expect(new Set(record.state.members.map((member) => member.id)).size).toBe(3)
   })
 })

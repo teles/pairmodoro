@@ -15,6 +15,16 @@ export const MAX_GOAL_LENGTH = 80
 export const MAX_CHAT_LENGTH = 280
 export const MAX_CHAT_HISTORY = 50
 
+/**
+ * Formato da chave secreta de cada navegador (e da `ownerKey`). O navegador gera 32
+ * dígitos hexadecimais; o servidor aceita qualquer texto simples entre 16 e 64 caracteres.
+ */
+export const KEY_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
+
+export function isValidKey(value: unknown): value is string {
+  return typeof value === 'string' && KEY_PATTERN.test(value)
+}
+
 export type RhythmId = '25-5' | '50-10' | 'demo'
 
 export interface Rhythm {

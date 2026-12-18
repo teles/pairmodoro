@@ -55,6 +55,8 @@ paths:
                 $ref: '#/components/schemas/CreatedRoom'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -79,6 +81,8 @@ paths:
                 $ref: '#/components/schemas/RoomPreview'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/rooms/{slug}/ws:
     parameters:
       - $ref: '#/components/parameters/Slug'
@@ -90,12 +94,17 @@ paths:
         Depois de conectar, a primeira mensagem do navegador é
         `{"type":"hello","key":"...","name":"...","color":"..."}`. A sala responde
         com `{"type":"state",...}` a cada mudança. O texto `ping` é respondido com
-        `pong` sem acordar a sala.
+        `pong` sem acordar a sala. O navegador só consegue conectar a partir do
+        próprio site: um `Origin` de outro endereço é recusado.
       responses:
         '101':
           description: Conexão aceita
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '426':
           description: O pedido não é um upgrade de WebSocket
           content:
@@ -108,16 +117,24 @@ components:
       name: slug
       in: path
       required: true
-      description: Endereço da sala, como em `/r/lontra-calma`
+      description: |
+        Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+        aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
       schema:
         type: string
-        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
-        minLength: 3
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*-[bcdfghjkmnpqrstvwxz2-9]{6}$'
+        minLength: 8
         maxLength: 48
-      example: lontra-calma
+      example: lontra-calma-k7m2xq
   responses:
     BadRequest:
       description: Pedido inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: O pedido veio de outro site
       content:
         application/json:
           schema:
@@ -129,7 +146,12 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     TooManyRequests:
-      description: Muitas salas criadas em pouco tempo
+      description: Muitos pedidos do mesmo endereço IP em pouco tempo
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -147,7 +169,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid, not_found, rate_limited, unavailable, upgrade_required]
+          enum: [invalid, forbidden, not_found, rate_limited, unavailable, upgrade_required]
         message:
           type: string
     RhythmId:
@@ -174,6 +196,7 @@ components:
         ownerKey:
           type: string
           description: Chave secreta do navegador de quem cria. Nunca é devolvida.
+          pattern: '^[A-Za-z0-9_-]{16,64}$'
           minLength: 16
           maxLength: 64
     CreatedRoom:
@@ -182,7 +205,7 @@ components:
       properties:
         slug:
           type: string
-          example: lontra-calma
+          example: lontra-calma-k7m2xq
         name:
           type: string
           example: Lontra Calma

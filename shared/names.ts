@@ -1,4 +1,10 @@
-/** Nomes de sala no estilo "Lontra Calma", e o endereço que sai deles. */
+/**
+ * Nomes de sala no estilo "Lontra Calma", e o endereço que sai deles.
+ *
+ * O nome é para gente ler; quem protege a sala é o código aleatório no fim do endereço
+ * ("lontra-calma-k7m2xq"). Sem ele, bastaria testar as poucas centenas de combinações
+ * de bicho e humor para achar, espiar e entrar na sala dos outros.
+ */
 
 export type NameLocale = 'pt-BR' | 'en' | 'es'
 
@@ -81,10 +87,39 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+/**
+ * Letras e números do código. Sem vogais, para não formar palavras, e sem 0, 1 e l,
+ * que se confundem quando alguém dita o endereço.
+ */
+export const CODE_ALPHABET = 'bcdfghjkmnpqrstvwxz23456789'
+/** 27 símbolos em 6 posições: perto de 387 milhões de códigos para cada nome de sala. */
+export const CODE_LENGTH = 6
 
+const MAX_SLUG_LENGTH = 48
+export const SLUG_PATTERN = new RegExp(
+  `^[a-z0-9]+(?:-[a-z0-9]+)*-[${CODE_ALPHABET}]{${CODE_LENGTH}}$`,
+)
+
+/** Só endereços com o código no fim são salas possíveis: o resto nem chega a ser procurado. */
 export function isValidSlug(value: string): boolean {
-  return value.length >= 3 && value.length <= 48 && SLUG_PATTERN.test(value)
+  return value.length <= MAX_SLUG_LENGTH && SLUG_PATTERN.test(value)
+}
+
+/**
+ * Código do endereço, tirado do gerador criptográfico do ambiente. `Math.random`
+ * não serve aqui: os próximos valores dele podem ser previstos.
+ */
+export function randomCode(length = CODE_LENGTH): string {
+  const size = CODE_ALPHABET.length
+  // Bytes acima do último múltiplo de 27 são descartados, senão alguns símbolos sairiam mais.
+  const ceiling = 256 - (256 % size)
+  let out = ''
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < ceiling && out.length < length) out += CODE_ALPHABET[byte % size]
+    }
+  }
+  return out
 }
 
 function pick<T>(items: T[], random: () => number): T {
@@ -97,28 +132,34 @@ export function roomName(locale: NameLocale, random: () => number = Math.random)
 }
 
 /**
- * Candidatos de endereço para uma sala nova. Os primeiros são limpos
- * ("lontra-calma"); se todos estiverem ocupados, os últimos ganham um sufixo.
+ * Candidatos de endereço para uma sala nova. Com o código aleatório, dois iguais são
+ * quase impossíveis; as tentativas extras existem só para esse acaso.
  */
 export function roomCandidates(
   locale: NameLocale,
   random: () => number = Math.random,
-  attempts = 6,
+  attempts = 3,
+  code: () => string = randomCode,
 ): { name: string; slug: string }[] {
   const out: { name: string; slug: string }[] = []
   for (let index = 0; index < attempts; index += 1) {
     const name = roomName(locale, random)
-    const suffix = index < attempts - 2 ? '' : `-${Math.floor(random() * 900 + 100)}`
-    out.push({ name, slug: `${slugify(name)}${suffix}` })
+    out.push({ name, slug: `${slugify(name)}-${code()}` })
   }
   return out
 }
 
-/** Aceita o link inteiro, só o caminho ou só o nome da sala. */
+/** Aceita o link inteiro ou só o endereço da sala. Sem o código do fim, não é um link de sala. */
 export function slugFromInput(input: string): string | null {
   const trimmed = input.trim()
   if (!trimmed) return null
   const match = trimmed.match(/\/r\/([^/?#\s]+)/)
-  const candidate = slugify(decodeURIComponent(match ? match[1] : trimmed))
+  let raw = match ? match[1] : trimmed
+  try {
+    raw = decodeURIComponent(raw)
+  } catch {
+    // "%" solto no meio do texto colado: segue com o texto como veio.
+  }
+  const candidate = slugify(raw)
   return isValidSlug(candidate) ? candidate : null
 }

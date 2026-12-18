@@ -86,9 +86,23 @@ export function createRoom(input: {
   }
 }
 
+/**
+ * Caracteres que não aparecem na tela mas mudam o que se lê: controles e marcas de
+ * direção do texto. Com eles daria para imitar o nome de outra pessoa ou embaralhar
+ * uma linha do chat. Ficam de fora da limpeza os juntadores (U+200C e U+200D) e as
+ * marcas de bandeira (U+E0020 a U+E007F), usados em emojis e em alguns idiomas.
+ */
+const INVISIBLE = /(?!\u200c|\u200d|[\u{e0020}-\u{e007f}])[\p{Cc}\p{Cf}]/gu
+
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== 'string') return ''
-  return value.replace(/\s+/g, ' ').trim().slice(0, max)
+  return value
+    // Quebra de linha e tabulação viram espaço antes da limpeza, para não colar duas palavras.
+    .replace(/[\t\n\v\f\r\u2028\u2029]+/g, ' ')
+    .replace(INVISIBLE, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
 }
 
 function isColor(value: unknown): value is AvatarColor {
@@ -154,11 +168,14 @@ export function join(
   const record = clone(input)
   const state = record.state
   const name = cleanText(hello.name, MAX_NAME_LENGTH)
-  if (!hello.key || !name || !isColor(hello.color)) {
+  // "__proto__" não pode ser gravado como chave de um objeto comum: a pessoa entraria
+  // na lista sem que a sala soubesse de quem é o lugar.
+  if (!hello.key || hello.key === '__proto__' || !name || !isColor(hello.color)) {
     return { record: input, memberId: null, rejected: 'invalid' }
   }
 
-  const knownId = record.keys[hello.key]
+  // `hasOwn`: uma chave chamada "constructor" não pode cair no que todo objeto herda.
+  const knownId = Object.hasOwn(record.keys, hello.key) ? record.keys[hello.key] : null
   const known = findMember(state, knownId)
   if (known) {
     known.connected = true

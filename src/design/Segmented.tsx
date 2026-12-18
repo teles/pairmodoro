@@ -48,8 +48,8 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-readonly={readOnly || undefined}
       onKeyDown={move}
-      className={cx('grid gap-2', className)}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      // Colunas iguais por classe, sem `style`: a política de segurança do site proíbe estilos embutidos.
+      className={cx('grid auto-cols-fr grid-flow-col gap-2', className)}
     >
       {options.map((option) => {
         const selected = option.value === value

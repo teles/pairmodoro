@@ -51,7 +51,7 @@ export const en: Dictionary = {
     haveLink: 'Got a link? Paste it here',
     haveLinkBody: "Go straight to your group's room, on the same clock as everyone already focusing.",
     linkLabel: 'Room link',
-    linkPlaceholder: 'https://…/r/calm-otter',
+    linkPlaceholder: 'https://…/r/calm-otter-k7m2xq',
     goToRoom: 'Go to the room',
     linkInvalid: "That doesn't look like a room link.",
     howTitle: 'A session, from start to finish',

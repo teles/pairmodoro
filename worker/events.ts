@@ -3,6 +3,7 @@
  * confiam no formato do evento, então nada passa daqui sem ser conferido.
  */
 import {
+  isValidKey,
   PUBLIC_RHYTHMS,
   RHYTHMS,
   type AvatarColor,
@@ -11,10 +12,14 @@ import {
 } from '../shared/protocol.ts'
 
 export const MAX_FRAME_BYTES = 2048
-/** Mesmo teto da `ownerKey` no contrato HTTP. */
-export const MAX_KEY_LENGTH = 64
+/** Ids que a sala distribui são curtos ("m12", "r40"): nada maior do que isto é um id de verdade. */
+const MAX_ID_LENGTH = 16
 
 const RHYTHM_IDS = Object.keys(RHYTHMS) as RhythmId[]
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH
+}
 
 function oneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
   return typeof value === 'string' && (options as readonly string[]).includes(value)
@@ -52,7 +57,8 @@ export function parseEvent(raw: string): ClientEvent | null {
       // é fechada com o motivo, em vez de ficar aberta sem nunca entrar na sala.
       return {
         type: 'hello',
-        key: typeof input.key === 'string' && input.key.length <= MAX_KEY_LENGTH ? input.key : '',
+        // Mesmo formato da `ownerKey` no contrato HTTP.
+        key: isValidKey(input.key) ? input.key : '',
         name: typeof input.name === 'string' ? input.name : '',
         color: input.color as AvatarColor,
       }
@@ -88,17 +94,17 @@ export function parseEvent(raw: string): ClientEvent | null {
     case 'request':
       return oneOf(input.kind, ['pause', 'extend']) ? { type: 'request', kind: input.kind } : null
     case 'resolve_request':
-      return typeof input.id === 'string' && typeof input.accept === 'boolean'
+      return isId(input.id) && typeof input.accept === 'boolean'
         ? { type: 'resolve_request', id: input.id, accept: input.accept }
         : null
     case 'react':
       return oneOf(input.emoji, ['thumbs_up', 'coffee']) ? { type: 'react', emoji: input.emoji } : null
     case 'kick':
     case 'transfer_admin':
-      return typeof input.memberId === 'string' ? { type: input.type, memberId: input.memberId } : null
+      return isId(input.memberId) ? { type: input.type, memberId: input.memberId } : null
     case 'leave':
       if (input.successorId === undefined) return { type: 'leave' }
-      return typeof input.successorId === 'string'
+      return isId(input.successorId)
         ? { type: 'leave', successorId: input.successorId }
         : null
     default:

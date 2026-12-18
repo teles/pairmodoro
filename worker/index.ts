@@ -3,15 +3,17 @@
  * assets estáticos: o Worker só é chamado para `/api/*`.
  */
 import { isValidSlug, roomCandidates, type NameLocale } from '../shared/names.ts'
-import type { RhythmId } from '../shared/protocol.ts'
-import { isRhythmAllowed, isRhythmId, MAX_KEY_LENGTH } from './events.ts'
-import { fail, json } from './http.ts'
+import { isValidKey, type RhythmId } from '../shared/protocol.ts'
+import { isRhythmAllowed, isRhythmId } from './events.ts'
+import { clientKey, isFromAnotherSite } from './guard.ts'
+import { audit, fail, json } from './http.ts'
 
 export { Room } from './room.ts'
 
 const LOCALES: readonly NameLocale[] = ['pt-BR', 'en', 'es']
-const MIN_KEY_LENGTH = 16
 const MAX_BODY_BYTES = 1024
+/** Janela dos limitadores em `wrangler.jsonc`, em segundos. */
+const LIMIT_WINDOW_SECONDS = 60
 const ROOM_PATH = /^\/api\/rooms\/([^/]+)(\/ws)?$/
 
 interface CreateRoomInput {
@@ -48,19 +50,29 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
 
   if (!isRhythmId(rhythm) || !isRhythmAllowed(rhythm, env)) return null
   if (typeof locale !== 'string' || !LOCALES.includes(locale as NameLocale)) return null
-  if (typeof ownerKey !== 'string') return null
-  if (ownerKey.length < MIN_KEY_LENGTH || ownerKey.length > MAX_KEY_LENGTH) return null
+  if (!isValidKey(ownerKey)) return null
   return { rhythm, locale: locale as NameLocale, ownerKey }
 }
 
+function tooMany(route: string): Response {
+  audit('rate_limited', { route })
+  return fail(429, 'rate_limited', { 'retry-after': String(LIMIT_WINDOW_SECONDS) })
+}
+
 async function createRoom(request: Request, env: Env): Promise<Response> {
+  if (isFromAnotherSite(request)) {
+    audit('cross_site', { route: 'create' })
+    return fail(403, 'forbidden')
+  }
+  // Um formulário de outro site só consegue mandar texto simples: exigir JSON fecha essa porta também.
+  const type = request.headers.get('content-type')?.toLowerCase() ?? ''
+  if (!type.startsWith('application/json')) return fail(400, 'invalid')
+
   const input = await readCreateRoomInput(request, env)
   if (!input) return fail(400, 'invalid')
 
-  // Sem cadastro, o IP é o único jeito de reconhecer quem está criando salas em série.
-  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
-  const { success } = await env.CREATE_LIMITER.limit({ key: ip })
-  if (!success) return fail(429, 'rate_limited')
+  const { success } = await env.CREATE_LIMITER.limit({ key: clientKey(request) })
+  if (!success) return tooMany('create')
 
   for (const { slug, name } of roomCandidates(input.locale)) {
     const created = await env.ROOMS.getByName(slug).create({
@@ -83,14 +95,25 @@ async function route(request: Request, env: Env, path: string): Promise<Response
   const match = method === 'GET' ? ROOM_PATH.exec(path) : null
   // O endereço é conferido antes de virar nome de objeto: só salas possíveis chegam ao Durable Object.
   if (!match || !isValidSlug(match[1])) return fail(404, 'not_found')
-  const room = env.ROOMS.getByName(match[1])
+  const wantsSocket = Boolean(match[2])
 
-  if (match[2]) {
+  if (wantsSocket) {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return fail(426, 'upgrade_required')
     }
-    return room.fetch(request)
+    // Sem isto, qualquer site poderia abrir conexões com uma sala usando o navegador dos visitantes dele.
+    if (isFromAnotherSite(request)) {
+      audit('cross_site', { route: 'socket' })
+      return fail(403, 'forbidden')
+    }
   }
+
+  // Cada consulta acorda o objeto da sala, exista ela ou não: o limite segura quem sai testando endereços.
+  const { success } = await env.LOOKUP_LIMITER.limit({ key: clientKey(request) })
+  if (!success) return tooMany(wantsSocket ? 'socket' : 'preview')
+
+  const room = env.ROOMS.getByName(match[1])
+  if (wantsSocket) return room.fetch(request)
 
   const preview = await room.preview()
   return preview ? json(preview) : fail(404, 'not_found')
@@ -104,7 +127,8 @@ export default {
       return await route(request, env, path)
     } catch (error) {
       // Inclui a cota diária do plano gratuito estourada: a resposta segue no formato do contrato.
-      console.error('api error', error)
+      // O detalhe do erro vai só para o registro: quem pediu recebe uma resposta genérica.
+      console.error('api error', error instanceof Error ? error.message : 'unknown')
       return fail(503, 'unavailable')
     }
   },

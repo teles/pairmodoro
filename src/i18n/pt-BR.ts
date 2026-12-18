@@ -62,7 +62,7 @@ export const ptBR = {
     haveLink: 'Recebeu um link? Cole aqui',
     haveLinkBody: 'Entre direto na sala do seu grupo, no mesmo relógio de quem já está focando.',
     linkLabel: 'Link da sala',
-    linkPlaceholder: 'https://…/r/lontra-calma',
+    linkPlaceholder: 'https://…/r/lontra-calma-k7m2xq',
     goToRoom: 'Ir para a sala',
     linkInvalid: 'Esse link não parece ser de uma sala.',
     howTitle: 'Uma sessão, do começo ao fim',

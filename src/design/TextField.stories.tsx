@@ -31,7 +31,7 @@ export const WithError = meta.story({ args: { error: 'Escreva um apelido para en
 
 /** Campo translúcido, para o painel tomate do Início. */
 export const Glass = meta.story({
-  args: { tone: 'glass', label: 'Link da sala', hideLabel: true, placeholder: 'https://.../r/lontra-calma' },
+  args: { tone: 'glass', label: 'Link da sala', hideLabel: true, placeholder: 'https://.../r/lontra-calma-k7m2xq' },
   decorators: [
     (Story) => (
       <div className="rounded-xl bg-tomato p-8">

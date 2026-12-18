@@ -1,0 +1,22 @@
+# Cabeçalhos de segurança do site estático. A Cloudflare lê este arquivo no deploy e não
+# o publica. Ele não vale para o que o Worker responde em /api: lá os cabeçalhos saem
+# de worker/http.ts.
+
+/*
+  # Só carrega código, estilo, fonte e imagem do próprio site, e só conversa com ele
+  # (o WebSocket da sala incluído). Nada de script ou estilo embutido na página.
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  # Nenhum outro site pode exibir o Pairmodoro dentro de uma moldura.
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  # O link da sala é o que dá acesso a ela: não vai no cabeçalho Referer para lugar nenhum.
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  # Depois da primeira visita, o navegador só volta por HTTPS, por um ano.
+  Strict-Transport-Security: max-age=31536000
+
+/r/*
+  # Salas não são páginas para aparecer em busca.
+  X-Robots-Tag: noindex, nofollow

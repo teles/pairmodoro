@@ -42,7 +42,7 @@ janela anônima.
 | `pnpm storybook` | Design system e telas, estado por estado |
 | `pnpm build` | Checa os tipos e gera `dist/` |
 | `pnpm api:types` | Regera `src/api/schema.d.ts` a partir do OpenAPI |
-| `pnpm smoke:api` | Teste de ponta a ponta da API contra um Worker rodando |
+| `pnpm smoke:api` | Teste de ponta a ponta da API e das proteções contra um Worker rodando |
 | `pnpm deploy` | Build + `wrangler deploy` |
 
 ## Como está organizado
@@ -94,13 +94,77 @@ e checagem de acessibilidade em cada história.
 Cabe no plano gratuito: os arquivos do app são servidos como assets estáticos do Worker, e
 cada sala é um Durable Object com SQLite que hiberna entre as mensagens.
 
-```sh
-pnpm exec wrangler login
-pnpm deploy
-```
+1. Em `wrangler.jsonc`, troque `pairmodoro.example` pelo seu domínio na linha `routes` e tire
+   o comentário. O domínio precisa ser uma zona ativa na Cloudflare.
+2. Publique:
 
-Depois é só apontar o domínio para o Worker no painel da Cloudflare. O ritmo de segundos fica
-desligado em produção (`ALLOW_DEMO_RHYTHM` em `wrangler.jsonc`).
+   ```sh
+   pnpm exec wrangler login
+   pnpm deploy
+   ```
+
+3. Passe pela [lista do painel](#no-painel-da-cloudflare) antes de divulgar o endereço.
+
+O endereço `*.workers.dev` fica desligado de propósito: ele não passa pelo WAF nem pelas
+regras do seu domínio. O ritmo de segundos também fica desligado em produção
+(`ALLOW_DEMO_RHYTHM` em `wrangler.jsonc`).
+
+## Segurança
+
+Para avisar de uma falha, veja [SECURITY.md](SECURITY.md).
+
+**O link é a chave da sala.** Não há contas: quem tem o link entra. Por isso todo endereço
+termina com um código sorteado de 6 caracteres (`/r/lontra-calma-k7m2xq`), o que dá centenas
+de milhões de combinações por nome, e as consultas a salas são limitadas por IP. Quem recebe o
+link pode repassar; expulsar tira a pessoa da sala, mas não impede que ela volte por ele.
+
+**Cada navegador guarda uma chave própria**, sorteada na primeira visita e nunca mostrada às
+outras pessoas. É ela que diz ao servidor quem é a admin e devolve o seu lugar quando a página
+recarrega.
+
+O que o código faz, pelos itens do OWASP Top 10 de 2025:
+
+| Item | No Pairmodoro |
+| --- | --- |
+| A01 Controle de acesso | Endereço de sala impossível de adivinhar. As ações de admin são conferidas no servidor (`shared/room.ts`). Criar sala e abrir o WebSocket recusam pedidos vindos de outro site. |
+| A02 Configuração | Cabeçalhos de segurança no site (`public/_headers`) e na API (`worker/http.ts`): política de conteúdo que só aceita arquivos do próprio endereço, sem iframes, sem `Referer`, HTTPS obrigatório. Sem `*.workers.dev`. Erros saem genéricos. |
+| A03 Cadeia de dependências | Instalação travada pelo `pnpm-lock.yaml`. Versões novas esperam 7 dias (`pnpm-workspace.yaml` e Dependabot). Scripts de instalação só dos pacotes liberados em `package.json`. Ações do CI fixadas por commit. `pnpm audit` a cada push. |
+| A04 Criptografia | Chaves e códigos vêm de `crypto.getRandomValues`. Nenhuma senha é guardada. O HTTPS fica com a Cloudflare. |
+| A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado nem chamadas a outros servidores. |
+| A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 24 h. |
+| A07 Autenticação | Sem contas na v1. A chave do navegador tem formato e tamanho conferidos na entrada e nunca vai para as outras pessoas. |
+| A08 Integridade | Nenhum script, fonte ou estilo vem de terceiros: tudo sai do próprio build. |
+| A09 Registro e alerta | O Worker registra recusas por origem, limites estourados e conexões derrubadas por excesso, sem guardar IP nem endereço de sala. Os registros ficam no painel (Workers Logs). |
+| A10 Condições de erro | Na dúvida, recusa: corpo inválido, endereço fora do padrão e falha do limitador nunca viram acesso. |
+
+`pnpm smoke:api` confere essas proteções contra um Worker rodando; com `--burst`, também os
+limites por IP.
+
+### No painel da Cloudflare
+
+O que o código não alcança. Os três primeiros itens existem no plano Free; os alertas variam
+por conta.
+
+- **SSL/TLS, Edge Certificates:** ligue *Always Use HTTPS* e ponha *Minimum TLS Version* em 1.2.
+- **Security, WAF, Managed rules:** confira se o *Cloudflare Free Managed Ruleset* está ligado.
+- **Security, WAF, Rate limiting rules:** o plano Free dá uma regra, contada por IP em janelas
+  de 10 s. Sugestão: caminho começando com `/api/`, 100 pedidos em 10 s, bloqueio de 10 s. Ela
+  segura rajadas antes de chegarem ao Worker; os limites por minuto ficam no código.
+- **Notificações:** ative o alerta de ataque de negação de serviço e veja quais alertas de
+  Workers a conta oferece. A proteção contra esses ataques já é automática em todos os planos.
+- **Cuidado com o que injeta script na página** (Bot Fight Mode, Rocket Loader, Web Analytics
+  automático): a política de conteúdo bloqueia script embutido no HTML. O Bot Fight Mode
+  também pode desafiar chamadas à API e não aceita exceções. Se ligar algum, teste criar e
+  entrar numa sala logo depois.
+
+### Limites conhecidos
+
+- **Cota diária do plano Free.** Um ataque lento e espalhado por muitos IPs pode gastar a cota
+  de pedidos do dia. O site continua no ar (os arquivos estáticos não contam), mas criar e
+  entrar em salas para até a cota renovar. Não gera cobrança.
+- **Limites por IP** pegam também quem divide o IP: um grupo grande atrás da mesma rede pode
+  esbarrar neles. São aproximados e contados por região da Cloudflare.
+- **Expulsar não é banir.** Trancar a sala ficou fora da v1.
 
 ## O que ficou fora da v1
 

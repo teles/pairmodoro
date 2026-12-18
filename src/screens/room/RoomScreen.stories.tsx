@@ -8,7 +8,7 @@ const meta = preview.meta({
   component: RoomScreen,
   parameters: { layout: 'fullscreen' },
   args: {
-    shareUrl: 'https://pairmodoro.com/r/lontra-calma',
+    shareUrl: 'https://pairmodoro.com/r/lontra-calma-k7m2xq',
     sound: true,
     send: fn(),
     onLeave: fn(),

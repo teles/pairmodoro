@@ -48,8 +48,9 @@ export interface paths {
             header?: never;
             path: {
                 /**
-                 * @description Endereço da sala, como em `/r/lontra-calma`
-                 * @example lontra-calma
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
                  */
                 slug: components["parameters"]["Slug"];
             };
@@ -71,8 +72,9 @@ export interface paths {
             header?: never;
             path: {
                 /**
-                 * @description Endereço da sala, como em `/r/lontra-calma`
-                 * @example lontra-calma
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
                  */
                 slug: components["parameters"]["Slug"];
             };
@@ -83,7 +85,8 @@ export interface paths {
          * @description Depois de conectar, a primeira mensagem do navegador é
          *     `{"type":"hello","key":"...","name":"...","color":"..."}`. A sala responde
          *     com `{"type":"state",...}` a cada mudança. O texto `ping` é respondido com
-         *     `pong` sem acordar a sala.
+         *     `pong` sem acordar a sala. O navegador só consegue conectar a partir do
+         *     próprio site: um `Origin` de outro endereço é recusado.
          */
         get: operations["connectRoom"];
         put?: never;
@@ -103,7 +106,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            error: "invalid" | "not_found" | "rate_limited" | "unavailable" | "upgrade_required";
+            error: "invalid" | "forbidden" | "not_found" | "rate_limited" | "unavailable" | "upgrade_required";
             message?: string;
         };
         /**
@@ -124,7 +127,7 @@ export interface components {
             ownerKey: string;
         };
         CreatedRoom: {
-            /** @example lontra-calma */
+            /** @example lontra-calma-k7m2xq */
             slug: string;
             /** @example Lontra Calma */
             name: string;
@@ -170,6 +173,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description O pedido veio de outro site */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description A sala não existe ou expirou */
         NotFound: {
             headers: {
@@ -179,9 +191,11 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Muitas salas criadas em pouco tempo */
+        /** @description Muitos pedidos do mesmo endereço IP em pouco tempo */
         TooManyRequests: {
             headers: {
+                /** @description Segundos até poder tentar de novo */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -191,8 +205,9 @@ export interface components {
     };
     parameters: {
         /**
-         * @description Endereço da sala, como em `/r/lontra-calma`
-         * @example lontra-calma
+         * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+         *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+         * @example lontra-calma-k7m2xq
          */
         Slug: string;
     };
@@ -245,6 +260,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             /** @description Não foi possível achar um endereço livre para a sala */
             503: {
@@ -263,8 +279,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Endereço da sala, como em `/r/lontra-calma`
-                 * @example lontra-calma
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
                  */
                 slug: components["parameters"]["Slug"];
             };
@@ -282,6 +299,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     connectRoom: {
@@ -290,8 +308,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Endereço da sala, como em `/r/lontra-calma`
-                 * @example lontra-calma
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
                  */
                 slug: components["parameters"]["Slug"];
             };
@@ -306,6 +325,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description O pedido não é um upgrade de WebSocket */
             426: {
@@ -316,6 +336,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

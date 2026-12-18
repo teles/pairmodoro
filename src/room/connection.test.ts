@@ -50,7 +50,7 @@ const latest = () => FakeSocket.all.at(-1)!
 function start(options: { roomExists?: boolean } = {}) {
   const scenario = new Scenario().focus()
   const connection = new RoomConnection({
-    slug: 'lontra-calma',
+    slug: 'lontra-calma-k7m2xq',
     key: 'key-ana',
     name: 'Ana',
     color: 'tomato',
@@ -79,7 +79,7 @@ describe('conexão com a sala', () => {
   it('se apresenta ao abrir e guarda o estado que chega', () => {
     const { connection, scenario, greet } = start()
     connection.connect()
-    expect(latest().url).toBe('ws://teste/api/rooms/lontra-calma/ws')
+    expect(latest().url).toBe('ws://teste/api/rooms/lontra-calma-k7m2xq/ws')
     expect(connection.getSnapshot().status).toBe('connecting')
 
     latest().open()

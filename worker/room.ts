@@ -27,7 +27,7 @@ import {
   type RoomRecord,
 } from '../shared/room.ts'
 import { fitsInFrame, isRhythmAllowed, parseEvent } from './events.ts'
-import { fail } from './http.ts'
+import { audit, fail } from './http.ts'
 
 const RECORD_KEY = 'record'
 
@@ -137,7 +137,10 @@ export class Room extends DurableObject<Env> {
     const now = Date.now()
 
     const pace = this.pace(ws, now)
-    if (pace === 'flood') return close(ws, CLOSE_POLICY_VIOLATION, 'too_fast')
+    if (pace === 'flood') {
+      audit('flood')
+      return close(ws, CLOSE_POLICY_VIOLATION, 'too_fast')
+    }
     if (pace === 'limited') return send(ws, { type: 'error', code: 'too_fast' })
 
     const event = typeof message === 'string' && fitsInFrame(message) ? parseEvent(message) : null

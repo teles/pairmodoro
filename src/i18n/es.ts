@@ -51,7 +51,7 @@ export const es: Dictionary = {
     haveLink: '¿Recibiste un enlace? Pégalo aquí',
     haveLinkBody: 'Entra directo a la sala de tu grupo, con el mismo reloj de quienes ya están enfocados.',
     linkLabel: 'Enlace de la sala',
-    linkPlaceholder: 'https://…/r/nutria-calma',
+    linkPlaceholder: 'https://…/r/nutria-calma-k7m2xq',
     goToRoom: 'Ir a la sala',
     linkInvalid: 'Ese enlace no parece ser de una sala.',
     howTitle: 'Una sesión, de principio a fin',

@@ -13,7 +13,7 @@ function open(who: string, scenario: Scenario, extra: Partial<RoomScreenProps> =
       state={scenario.state}
       you={scenario.id(who)}
       now={scenario.now}
-      shareUrl="https://pairmodoro.com/r/lontra-calma"
+      shareUrl="https://pairmodoro.com/r/lontra-calma-k7m2xq"
       send={send}
       onLeave={onLeave}
       {...extra}

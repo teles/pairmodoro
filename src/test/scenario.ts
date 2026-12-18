@@ -32,7 +32,7 @@ export class Scenario {
 
   constructor(options: { rhythm?: RhythmId; people?: number } = {}) {
     this.record = createRoom({
-      slug: 'lontra-calma',
+      slug: 'lontra-calma-k7m2xq',
       name: 'Lontra Calma',
       rhythm: options.rhythm ?? '25-5',
       ownerKey: 'key-ana',

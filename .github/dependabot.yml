@@ -1,0 +1,26 @@
+# Atualizações automáticas de dependências, em pull requests semanais.
+# O prazo de espera abaixo vale só para atualizações de versão. Correções de segurança, se
+# ligadas nas configurações do repositório, saem assim que o aviso é publicado.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # Versão recém-publicada espera uma semana: é o tempo em que um pacote adulterado
+    # costuma ser descoberto e retirado do ar.
+    cooldown:
+      default-days: 7
+    groups:
+      menores:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

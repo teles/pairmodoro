@@ -1,5 +1,6 @@
 import { http, HttpResponse, ws } from 'msw'
 import { isValidSlug } from '@shared/names'
+import { isValidKey } from '@shared/protocol'
 import type { components } from '../api/schema'
 import { MockRoomHost, rhythmAllowed } from './host'
 
@@ -27,9 +28,7 @@ export function createHandlers(host: MockRoomHost) {
         rhythmAllowed(body.rhythm) &&
         typeof body.locale === 'string' &&
         LOCALES.includes(body.locale) &&
-        typeof body.ownerKey === 'string' &&
-        body.ownerKey.length >= 16 &&
-        body.ownerKey.length <= 64
+        isValidKey(body.ownerKey)
       if (!valid) return error('invalid', 400)
 
       const created = host.create({

@@ -15,13 +15,15 @@ export default defineConfig({
   },
   server: {
     proxy: useWorker
-      ? { '/api': { target: 'http://127.0.0.1:8787', ws: true, changeOrigin: true } }
+      ? // Sem `changeOrigin`: o Worker recusa pedidos cujo `Origin` não bate com o endereço
+        // pedido, e o proxy precisa entregar o `Host` do jeito que o navegador mandou.
+        { '/api': { target: 'http://127.0.0.1:8787', ws: true } }
       : undefined,
   },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'shared/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'shared/**/*.test.ts', 'worker/**/*.test.ts'],
     css: false,
   },
 })

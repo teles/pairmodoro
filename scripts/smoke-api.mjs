@@ -7,8 +7,9 @@
  * Sem argumentos usa http://127.0.0.1:8787 (`wrangler dev`). Leva perto de um minuto,
  * porque espera o alarme virar o foco de 40 s do ritmo "demo" em pausa.
  *   --full   espera também o resto da sessão (pausa, segundo foco e fim): mais ~2 minutos.
- *   --burst  cria salas em rajada até o limite por IP responder 429. Deixa salas vazias
- *            para trás (somem em 24 h) e trava a criação por um minuto.
+ *   --burst  cria salas e consulta endereços em rajada até os limites por IP responderem 429.
+ *            Deixa salas vazias para trás (somem em 24 h) e trava criação e consultas por um
+ *            minuto: espere esse tempo antes de rodar de novo.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
 import http from 'node:http'
@@ -24,6 +25,14 @@ const CLOSE_KICKED = 4002
 const CLOSE_LEFT = 4003
 const CLOSE_POLICY_VIOLATION = 1008
 const CAPACITY = 8
+const CODE_ALPHABET = 'bcdfghjkmnpqrstvwxz23456789'
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*-[bcdfghjkmnpqrstvwxz2-9]{6}$/
+const OTHER_SITE = 'https://outro-site.example'
+
+/** Código no formato dos endereços de sala, para pedir salas que não existem. */
+function fakeCode() {
+  return Array.from(randomBytes(6), (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('')
+}
 
 let passed = 0
 let failed = 0
@@ -42,10 +51,10 @@ function section(title) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const show = (value) => JSON.stringify(value)
 
-async function api(method, path, body) {
+async function api(method, path, body, headers = {}) {
   const response = await fetch(base + path, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
   })
   const text = await response.text()
@@ -55,11 +64,17 @@ async function api(method, path, body) {
   } catch {
     // Corpo que não é JSON (o site estático, por exemplo): fica só o texto.
   }
-  return { status: response.status, type: response.headers.get('content-type') ?? '', data, text }
+  return {
+    status: response.status,
+    type: response.headers.get('content-type') ?? '',
+    headers: response.headers,
+    data,
+    text,
+  }
 }
 
 /** Faz o pedido de upgrade à mão para enxergar o status HTTP, que o WebSocket do Node esconde. */
-function upgradeStatus(path) {
+function upgradeStatus(path, headers = {}) {
   return new Promise((resolve, reject) => {
     const url = new URL(base + path)
     const request = (url.protocol === 'https:' ? https : http).request(url, {
@@ -68,6 +83,7 @@ function upgradeStatus(path) {
         Upgrade: 'websocket',
         'Sec-WebSocket-Version': '13',
         'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
+        ...headers,
       },
     })
     request.on('response', (response) => {
@@ -86,7 +102,7 @@ function upgradeStatus(path) {
 const clients = []
 
 class Client {
-  constructor(label, slug, key = `smoke-${label}-${randomUUID()}`) {
+  constructor(label, slug, key = `smoke-${randomUUID()}`) {
     this.label = label
     this.key = key
     this.id = null
@@ -196,6 +212,7 @@ async function main() {
     'ritmo desconhecido': { rhythm: 'constructor', locale: 'pt-BR', ownerKey },
     'idioma desconhecido': { rhythm: '25-5', locale: 'fr', ownerKey },
     'ownerKey curta': { rhythm: '25-5', locale: 'pt-BR', ownerKey: 'curta' },
+    'ownerKey com caractere fora do padrão': { rhythm: '25-5', locale: 'pt-BR', ownerKey: `${ownerKey} <x>` },
     'corpo que não é JSON': 'rhythm=25-5',
     'corpo grande demais': { rhythm: '25-5', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
   }
@@ -208,6 +225,27 @@ async function main() {
     )
   }
 
+  const plain = await api('POST', '/api/rooms', JSON.stringify({ rhythm: '25-5', locale: 'pt-BR', ownerKey }), {
+    'content-type': 'text/plain',
+  })
+  check(
+    'POST /api/rooms sem content-type JSON responde 400 invalid',
+    plain.status === 400 && plain.data?.error === 'invalid',
+    `${plain.status} ${plain.text}`,
+  )
+  const foreignPost = await api('POST', '/api/rooms', { rhythm: '25-5', locale: 'pt-BR', ownerKey }, { origin: OTHER_SITE })
+  check(
+    'POST /api/rooms com Origin de outro site responde 403 forbidden',
+    foreignPost.status === 403 && foreignPost.data?.error === 'forbidden',
+    `${foreignPost.status} ${foreignPost.text}`,
+  )
+  const ownPost = await api('POST', '/api/rooms', { rhythm: 'nao-existe', locale: 'pt-BR', ownerKey }, { origin: base })
+  check(
+    'POST /api/rooms com Origin do próprio site passa da conferência de origem',
+    ownPost.status === 400 && ownPost.data?.error === 'invalid',
+    `${ownPost.status} ${ownPost.text}`,
+  )
+
   let demo = true
   let created = await createRoom('demo', ownerKey)
   if (created.status === 400) {
@@ -219,12 +257,24 @@ async function main() {
   const slug = created.data?.slug
   check(
     `POST /api/rooms cria a sala ${demo ? 'demo' : '25-5'} com 201 { slug, name }`,
-    created.status === 201 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug ?? '') && typeof created.data?.name === 'string',
+created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name === 'string',
     `${created.status} ${created.text}`,
   )
   if (created.status !== 201) throw new Error('sem sala não dá para continuar')
   console.log(`          sala: ${created.data.name} (/r/${slug})`)
   check('a resposta da criação não devolve a ownerKey', !created.text.includes(ownerKey))
+  check(
+    'toda resposta da API leva os cabeçalhos de segurança',
+    [health, created, plain, foreignPost].every(
+      (response) =>
+        response.headers.get('cache-control') === 'no-store' &&
+        response.headers.get('x-content-type-options') === 'nosniff' &&
+        response.headers.get('x-frame-options') === 'DENY' &&
+        response.headers.get('referrer-policy') === 'no-referrer' &&
+        (response.headers.get('content-security-policy') ?? '').includes("default-src 'none'") &&
+        (response.headers.get('strict-transport-security') ?? '').includes('max-age='),
+    ),
+  )
 
   const focusMs = demo ? 40_000 : 25 * 60_000
   const breakMs = demo ? 45_000 : 5 * 60_000
@@ -253,7 +303,7 @@ async function main() {
   )
   check('a prévia não tem campos fora do contrato', Object.keys(p).length === 13 && !empty.text.includes(ownerKey))
 
-  const ghost = `fumaca-${randomBytes(6).toString('hex')}`
+  const ghost = `fumaca-de-teste-${fakeCode()}`
   const miss = await api('GET', `/api/rooms/${ghost}`)
   check(
     'prévia de sala desconhecida responde 404 not_found',
@@ -271,6 +321,12 @@ async function main() {
 
   const badSlug = await api('GET', '/api/rooms/Nome_Inválido')
   check('endereço fora do padrão responde 404 not_found', badSlug.status === 404 && badSlug.data?.error === 'not_found')
+  const noCode = await api('GET', `/api/rooms/${slug.slice(0, -7)}`)
+  check(
+    'o endereço da sala sem o código do fim responde 404 not_found',
+    noCode.status === 404 && noCode.data?.error === 'not_found',
+    `${noCode.status} ${noCode.text}`,
+  )
   const other = await api('GET', '/api/nada-aqui')
   check('outro caminho em /api responde 404 em JSON', other.status === 404 && other.data?.error === 'not_found')
   const wrongMethod = await api('DELETE', `/api/rooms/${slug}`)
@@ -281,8 +337,38 @@ async function main() {
     noUpgrade.status === 426 && noUpgrade.data?.error === 'upgrade_required',
     `${noUpgrade.status} ${noUpgrade.text}`,
   )
+  const foreignSocket = await upgradeStatus(`/api/rooms/${slug}/ws`, { Origin: OTHER_SITE })
+  check('WebSocket com Origin de outro site responde 403', foreignSocket === 403, `status ${foreignSocket}`)
+  const ownSocket = await upgradeStatus(`/api/rooms/${slug}/ws`, { Origin: base })
+  check('WebSocket com Origin do próprio site é aceito (101)', ownSocket === 101, `status ${ownSocket}`)
+
   const page = await api('GET', `/r/${slug}`)
   check('fora de /api quem responde é o site (index.html)', page.status === 200 && page.type.includes('text/html'), `${page.status} ${page.type}`)
+  const home = await api('GET', '/')
+  const csp = home.headers.get('content-security-policy') ?? ''
+  check(
+    'o site sai com política de conteúdo restrita ao próprio endereço',
+    ["default-src 'none'", "script-src 'self'", "connect-src 'self'", "frame-ancestors 'none'"].every((part) => csp.includes(part)) &&
+      !csp.includes('unsafe'),
+    csp || 'sem Content-Security-Policy',
+  )
+  check(
+    'o site sai com os demais cabeçalhos de segurança',
+    home.headers.get('x-content-type-options') === 'nosniff' &&
+      home.headers.get('x-frame-options') === 'DENY' &&
+      home.headers.get('referrer-policy') === 'no-referrer' &&
+      (home.headers.get('strict-transport-security') ?? '').includes('max-age=') &&
+      (home.headers.get('permissions-policy') ?? '').includes('camera=()'),
+    show(Object.fromEntries(home.headers)),
+  )
+  check(
+    'a página da sala pede para não ser indexada e leva a mesma política',
+    (page.headers.get('x-robots-tag') ?? '').includes('noindex') &&
+      (page.headers.get('content-security-policy') ?? '') === csp,
+    show(Object.fromEntries(page.headers)),
+  )
+  const hidden = await api('GET', '/_headers')
+  check('o arquivo de cabeçalhos não é publicado como página', !hidden.text.includes('Content-Security-Policy'), hidden.text.slice(0, 80))
 
   section('Entrada na sala')
   const guest = new Client('convidada', slug)
@@ -457,6 +543,24 @@ async function main() {
   await badHello.next('a recusa', (message) => message?.type === 'rejected' && message.reason === 'invalid')
   check('hello sem nome recebe rejected "invalid" e fecha com 4001', (await badHello.untilClosed()).code === CLOSE_REJECTED)
 
+  for (const [name, key] of Object.entries({ curta: 'curta', '"__proto__"': '__proto__', 'com espaço': `${randomUUID()} x` })) {
+    const badKey = new Client(`chave ${name}`, slug, key)
+    await badKey.opened
+    badKey.send({ type: 'hello', key, name: 'Intrusa', color: 'blue' })
+    await badKey.next('a recusa', (message) => message?.type === 'rejected' && message.reason === 'invalid')
+    check(`hello com chave ${name} recebe rejected "invalid" e fecha com 4001`, (await badKey.untilClosed()).code === CLOSE_REJECTED)
+  }
+  const afterBadKeys = await api('GET', `/api/rooms/${slug}`)
+  check(
+    'as chaves recusadas não ocuparam lugar na sala',
+    afterBadKeys.data?.members?.length === CAPACITY && !afterBadKeys.text.includes('Intrusa'),
+    afterBadKeys.text,
+  )
+
+  owner.send({ type: 'set_goal', text: 'Fechar\u202e o \u200bPR\u0007' })
+  const cleaned = await owner.state('a meta limpa', (state) => state.goal !== '')
+  check('caracteres invisíveis e de controle são tirados dos textos', cleaned.state.goal === 'Fechar o PR', show(cleaned.state.goal))
+
   const [kicked, leaver, hasty, flooder] = extras
   guest.send({ type: 'kick', memberId: kicked.id })
   await guest.error('not_allowed')
@@ -542,9 +646,25 @@ async function main() {
     }
     check(
       `criação em rajada responde 429 rate_limited (depois de ${made} salas)`,
-      limited?.data?.error === 'rate_limited',
+      limited?.data?.error === 'rate_limited' && limited.headers.get('retry-after') === '60',
       limited ? limited.text : 'nenhum 429 em 40 tentativas',
     )
+
+    section('Limite de consultas a salas (--burst)')
+    let blocked = null
+    let looked = 0
+    for (let index = 0; index < 200 && !blocked; index += 1) {
+      const probe = await api('GET', `/api/rooms/fumaca-de-teste-${fakeCode()}`)
+      if (probe.status === 429) blocked = probe
+      else looked += 1
+    }
+    check(
+      `testar endereços em rajada responde 429 rate_limited (depois de ${looked} consultas)`,
+      blocked?.data?.error === 'rate_limited' && blocked.headers.get('retry-after') === '60',
+      blocked ? blocked.text : 'nenhum 429 em 200 consultas',
+    )
+    const blockedSocket = await upgradeStatus(`/api/rooms/${slug}/ws`)
+    check('com o limite estourado, o WebSocket também responde 429', blockedSocket === 429, `status ${blockedSocket}`)
   }
 }
 

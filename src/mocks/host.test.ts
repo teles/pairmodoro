@@ -57,7 +57,7 @@ afterEach(() => {
 describe('servidor simulado', () => {
   it('cria salas com nome legível e mostra a prévia', () => {
     const { host, slug } = setup()
-    expect(slug).toMatch(/^[a-z]+-[a-z]+$/)
+    expect(slug).toMatch(/^[a-z]+-[a-z]+-[a-z0-9]{6}$/)
     expect(host.preview(slug)).toMatchObject({ slug, phase: 'lobby', members: [], full: false, capacity: 8 })
     expect(host.preview('nao-existe')).toBeNull()
     expect(host.preview('../etc')).toBeNull()
