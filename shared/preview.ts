@@ -1,0 +1,42 @@
+import { MAX_MEMBERS, RHYTHMS, type AvatarColor, type Phase, type RhythmId, type RoomState } from './protocol.ts'
+
+/** Corpo de `GET /api/rooms/{slug}`. Espelha o schema `RoomPreview` do OpenAPI. */
+export interface RoomPreview {
+  slug: string
+  name: string
+  rhythm: RhythmId
+  phase: Phase
+  cycle: number
+  cycles: number
+  phaseEndsAt: number | null
+  paused: boolean
+  now: number
+  goal: string
+  members: { name: string; color: AvatarColor; admin: boolean; connected: boolean }[]
+  capacity: number
+  full: boolean
+}
+
+/** O que quem ainda não entrou pode ver: nada de ids, tarefas ou chat. */
+export function toPreview(state: RoomState, now: number): RoomPreview {
+  return {
+    slug: state.slug,
+    name: state.name,
+    rhythm: state.rhythm,
+    phase: state.phase,
+    cycle: state.cycle,
+    cycles: RHYTHMS[state.rhythm].cycles,
+    phaseEndsAt: state.phaseEndsAt,
+    paused: state.paused !== null,
+    now,
+    goal: state.goal,
+    members: state.members.map((member) => ({
+      name: member.name,
+      color: member.color,
+      admin: member.id === state.adminId,
+      connected: member.connected,
+    })),
+    capacity: MAX_MEMBERS,
+    full: state.members.length >= MAX_MEMBERS,
+  }
+}

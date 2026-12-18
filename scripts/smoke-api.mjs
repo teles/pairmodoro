@@ -1,0 +1,561 @@
+#!/usr/bin/env node
+/**
+ * Teste de fumaça da API de verdade (Worker + Durable Object), de ponta a ponta.
+ *
+ *   node scripts/smoke-api.mjs [url-base] [--full] [--burst]
+ *
+ * Sem argumentos usa http://127.0.0.1:8787 (`wrangler dev`). Leva perto de um minuto,
+ * porque espera o alarme virar o foco de 40 s do ritmo "demo" em pausa.
+ *   --full   espera também o resto da sessão (pausa, segundo foco e fim): mais ~2 minutos.
+ *   --burst  cria salas em rajada até o limite por IP responder 429. Deixa salas vazias
+ *            para trás (somem em 24 h) e trava a criação por um minuto.
+ */
+import { randomBytes, randomUUID } from 'node:crypto'
+import http from 'node:http'
+import https from 'node:https'
+
+const args = process.argv.slice(2)
+const flags = new Set(args.filter((arg) => arg.startsWith('--')))
+const base = (args.find((arg) => !arg.startsWith('--')) ?? 'http://127.0.0.1:8787').replace(/\/+$/, '')
+const wsBase = base.replace(/^http/, 'ws')
+
+const CLOSE_REJECTED = 4001
+const CLOSE_KICKED = 4002
+const CLOSE_LEFT = 4003
+const CLOSE_POLICY_VIOLATION = 1008
+const CAPACITY = 8
+
+let passed = 0
+let failed = 0
+
+function check(name, ok, detail = '') {
+  if (ok) passed += 1
+  else failed += 1
+  console.log(`  ${ok ? 'ok    ' : 'FALHOU'}  ${name}${ok || !detail ? '' : `\n          ${detail}`}`)
+  return ok
+}
+
+function section(title) {
+  console.log(`\n${title}`)
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const show = (value) => JSON.stringify(value)
+
+async function api(method, path, body) {
+  const response = await fetch(base + path, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const text = await response.text()
+  let data = null
+  try {
+    data = JSON.parse(text)
+  } catch {
+    // Corpo que não é JSON (o site estático, por exemplo): fica só o texto.
+  }
+  return { status: response.status, type: response.headers.get('content-type') ?? '', data, text }
+}
+
+/** Faz o pedido de upgrade à mão para enxergar o status HTTP, que o WebSocket do Node esconde. */
+function upgradeStatus(path) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(base + path)
+    const request = (url.protocol === 'https:' ? https : http).request(url, {
+      headers: {
+        Connection: 'Upgrade',
+        Upgrade: 'websocket',
+        'Sec-WebSocket-Version': '13',
+        'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
+      },
+    })
+    request.on('response', (response) => {
+      response.resume()
+      resolve(response.statusCode)
+    })
+    request.on('upgrade', (response, socket) => {
+      socket.destroy()
+      resolve(response.statusCode)
+    })
+    request.on('error', reject)
+    request.end()
+  })
+}
+
+const clients = []
+
+class Client {
+  constructor(label, slug, key = `smoke-${label}-${randomUUID()}`) {
+    this.label = label
+    this.key = key
+    this.id = null
+    this.inbox = []
+    this.cursor = 0
+    this.closed = null
+    this.wake = () => {}
+    this.ws = new WebSocket(`${wsBase}/api/rooms/${slug}/ws`)
+    this.ws.addEventListener('message', (event) => {
+      let message = event.data
+      try {
+        message = JSON.parse(event.data)
+      } catch {
+        // "pong" chega como texto puro.
+      }
+      this.inbox.push(message)
+      this.wake()
+    })
+    this.ws.addEventListener('close', (event) => {
+      this.closed = { code: event.code, reason: event.reason }
+      this.wake()
+    })
+    this.opened = new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true })
+      this.ws.addEventListener('error', () => reject(new Error(`${label}: a conexão não abriu`)), {
+        once: true,
+      })
+    })
+    clients.push(this)
+  }
+
+  send(event) {
+    this.ws.send(typeof event === 'string' || event instanceof Uint8Array ? event : JSON.stringify(event))
+  }
+
+  /** Próxima mensagem, a partir da última lida, que passa em `match`. As anteriores são descartadas. */
+  async next(what, match, timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs
+    for (;;) {
+      while (this.cursor < this.inbox.length) {
+        const message = this.inbox[this.cursor]
+        this.cursor += 1
+        if (match(message)) return message
+      }
+      const left = deadline - Date.now()
+      if (left <= 0 || this.closed) {
+        const why = this.closed ? `conexão fechada com ${this.closed.code}` : `${timeoutMs} ms sem resposta`
+        throw new Error(`${this.label}: esperava ${what} (${why})`)
+      }
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, left)
+        this.wake = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+    }
+  }
+
+  state(what, match = () => true, timeoutMs) {
+    return this.next(what, (message) => message?.type === 'state' && match(message.state, message), timeoutMs)
+  }
+
+  error(code) {
+    return this.next(`erro ${code}`, (message) => message?.type === 'error' && message.code === code)
+  }
+
+  async hello(name, color = 'blue') {
+    await this.opened
+    this.send({ type: 'hello', key: this.key, name, color })
+    const message = await this.state(`o estado depois do hello de ${name}`)
+    this.id = message.you
+    return message
+  }
+
+  async untilClosed(timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs
+    while (!this.closed && Date.now() < deadline) await sleep(20)
+    if (!this.closed) throw new Error(`${this.label}: esperava a conexão fechar`)
+    return this.closed
+  }
+
+  close() {
+    if (this.ws.readyState <= WebSocket.OPEN) this.ws.close(1000)
+  }
+}
+
+/** Cria a sala; se o limite por IP estiver ativo (rodada anterior com --burst), espera a janela passar. */
+async function createRoom(rhythm, ownerKey) {
+  for (let attempt = 0; ; attempt += 1) {
+    const created = await api('POST', '/api/rooms', { rhythm, locale: 'pt-BR', ownerKey })
+    if (created.status !== 429 || attempt >= 7) return created
+    console.log('          (limite de criação ativo: esperando 10 s)')
+    await sleep(10_000)
+  }
+}
+
+async function main() {
+  console.log(`Pairmodoro · teste de fumaça em ${base}`)
+  const ownerKey = `smoke-owner-${randomUUID()}`
+
+  section('HTTP')
+  const health = await api('GET', '/api/health')
+  check('GET /api/health responde 200 { ok: true }', health.status === 200 && health.data?.ok === true, health.text)
+
+  const invalidBodies = {
+    'ritmo desconhecido': { rhythm: 'constructor', locale: 'pt-BR', ownerKey },
+    'idioma desconhecido': { rhythm: '25-5', locale: 'fr', ownerKey },
+    'ownerKey curta': { rhythm: '25-5', locale: 'pt-BR', ownerKey: 'curta' },
+    'corpo que não é JSON': 'rhythm=25-5',
+    'corpo grande demais': { rhythm: '25-5', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
+  }
+  for (const [name, body] of Object.entries(invalidBodies)) {
+    const refused = await api('POST', '/api/rooms', body)
+    check(
+      `POST /api/rooms com ${name} responde 400 invalid`,
+      refused.status === 400 && refused.data?.error === 'invalid',
+      `${refused.status} ${refused.text}`,
+    )
+  }
+
+  let demo = true
+  let created = await createRoom('demo', ownerKey)
+  if (created.status === 400) {
+    // Produção: ALLOW_DEMO_RHYTHM não é "true". O roteiro segue com 25-5 e troca de fase com `skip`.
+    demo = false
+    console.log('  aviso   ritmo "demo" recusado por este servidor: a virada de fase pelo alarme NÃO será testada')
+    created = await createRoom('25-5', ownerKey)
+  }
+  const slug = created.data?.slug
+  check(
+    `POST /api/rooms cria a sala ${demo ? 'demo' : '25-5'} com 201 { slug, name }`,
+    created.status === 201 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug ?? '') && typeof created.data?.name === 'string',
+    `${created.status} ${created.text}`,
+  )
+  if (created.status !== 201) throw new Error('sem sala não dá para continuar')
+  console.log(`          sala: ${created.data.name} (/r/${slug})`)
+  check('a resposta da criação não devolve a ownerKey', !created.text.includes(ownerKey))
+
+  const focusMs = demo ? 40_000 : 25 * 60_000
+  const breakMs = demo ? 45_000 : 5 * 60_000
+  const cycles = demo ? 2 : 4
+
+  const empty = await api('GET', `/api/rooms/${slug}`)
+  const p = empty.data ?? {}
+  check(
+    'prévia antes de alguém entrar: lobby, vazia, com os dados do ritmo',
+    empty.status === 200 &&
+      p.slug === slug &&
+      p.name === created.data.name &&
+      p.rhythm === (demo ? 'demo' : '25-5') &&
+      p.phase === 'lobby' &&
+      p.cycle === 1 &&
+      p.cycles === cycles &&
+      p.phaseEndsAt === null &&
+      p.paused === false &&
+      typeof p.now === 'number' &&
+      p.goal === '' &&
+      Array.isArray(p.members) &&
+      p.members.length === 0 &&
+      p.capacity === CAPACITY &&
+      p.full === false,
+    `${empty.status} ${empty.text}`,
+  )
+  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 13 && !empty.text.includes(ownerKey))
+
+  const ghost = `fumaca-${randomBytes(6).toString('hex')}`
+  const miss = await api('GET', `/api/rooms/${ghost}`)
+  check(
+    'prévia de sala desconhecida responde 404 not_found',
+    miss.status === 404 && miss.data?.error === 'not_found',
+    `${miss.status} ${miss.text}`,
+  )
+  const ghostUpgrade = await upgradeStatus(`/api/rooms/${ghost}/ws`)
+  check('WebSocket de sala desconhecida responde 404', ghostUpgrade === 404, `status ${ghostUpgrade}`)
+  const missAgain = await api('GET', `/api/rooms/${ghost}`)
+  check(
+    'a sala desconhecida continua 404 depois das consultas (nada foi criado)',
+    missAgain.status === 404 && missAgain.data?.error === 'not_found',
+    `${missAgain.status} ${missAgain.text}`,
+  )
+
+  const badSlug = await api('GET', '/api/rooms/Nome_Inválido')
+  check('endereço fora do padrão responde 404 not_found', badSlug.status === 404 && badSlug.data?.error === 'not_found')
+  const other = await api('GET', '/api/nada-aqui')
+  check('outro caminho em /api responde 404 em JSON', other.status === 404 && other.data?.error === 'not_found')
+  const wrongMethod = await api('DELETE', `/api/rooms/${slug}`)
+  check('método não previsto responde 404 em JSON', wrongMethod.status === 404 && wrongMethod.data?.error === 'not_found')
+  const noUpgrade = await api('GET', `/api/rooms/${slug}/ws`)
+  check(
+    'GET .../ws sem Upgrade responde 426 upgrade_required',
+    noUpgrade.status === 426 && noUpgrade.data?.error === 'upgrade_required',
+    `${noUpgrade.status} ${noUpgrade.text}`,
+  )
+  const page = await api('GET', `/r/${slug}`)
+  check('fora de /api quem responde é o site (index.html)', page.status === 200 && page.type.includes('text/html'), `${page.status} ${page.type}`)
+
+  section('Entrada na sala')
+  const guest = new Client('convidada', slug)
+  const owner = new Client('dona', slug, ownerKey)
+  await Promise.all([guest.opened, owner.opened])
+
+  owner.send({ type: 'start' })
+  await owner.error('not_joined')
+  check('evento antes do hello responde erro not_joined', true)
+
+  const guestAlone = await guest.hello('Bia', 'blue')
+  check(
+    'a convidada entra primeiro e fica com o controle provisório',
+    guestAlone.state.members.length === 1 && guestAlone.state.adminId === guest.id,
+    show(guestAlone.state),
+  )
+
+  const ownerJoined = await owner.hello('Ana', 'tomato')
+  const guestSawOwner = await guest.state('a entrada da dona', (state) => state.members.length === 2)
+  check(
+    'quem criou a sala entra com a mesma ownerKey e vira admin',
+    ownerJoined.state.adminId === owner.id && guestSawOwner.state.adminId === owner.id && owner.id !== guest.id,
+    `adminId ${ownerJoined.state.adminId}, dona ${owner.id}, convidada ${guest.id}`,
+  )
+  check(
+    'cada conexão recebe o próprio id em `you` e o relógio do servidor em `now`',
+    guestSawOwner.you === guest.id && ownerJoined.you === owner.id && typeof ownerJoined.now === 'number',
+  )
+  const wire = show(ownerJoined)
+  check(
+    'o estado enviado não carrega as chaves secretas',
+    !wire.includes(ownerKey) && !wire.includes(guest.key) && !('keys' in ownerJoined.state) && !('ownerKey' in ownerJoined.state),
+  )
+
+  section('Foco')
+  guest.send({ type: 'start' })
+  await guest.error('not_allowed')
+  check('start de quem não é admin responde erro not_allowed', true)
+
+  owner.send({ type: 'start' })
+  const [ownerFocus, guestFocus] = await Promise.all([
+    owner.state('o início do foco', (state) => state.phase === 'focus'),
+    guest.state('o início do foco', (state) => state.phase === 'focus'),
+  ])
+  const focusEndsAt = ownerFocus.state.phaseEndsAt
+  check(
+    'start da admin: as duas conexões recebem phase "focus" com phaseEndsAt',
+    guestFocus.state.phaseEndsAt === focusEndsAt && Math.abs(focusEndsAt - ownerFocus.now - focusMs) < 2000,
+    `phaseEndsAt ${focusEndsAt}, now ${ownerFocus.now}`,
+  )
+
+  guest.send({ type: 'chat', text: 'oi no meio do foco' })
+  await guest.error('wrong_phase')
+  check('chat durante o foco responde erro wrong_phase', true)
+
+  guest.send('ping')
+  await guest.next('pong', (message) => message === 'pong')
+  check('ping recebe pong', true)
+
+  const junk = {
+    'texto que não é JSON': 'isto não é json',
+    'tipo desconhecido': { type: 'voar' },
+    'campo com tipo errado': { type: 'away', on: 'sim' },
+    'ritmo que não existe': { type: 'set_rhythm', rhythm: 'constructor' },
+    'quadro maior que 2 KB': { type: 'set_task', text: 'x'.repeat(3000) },
+    'quadro binário': new Uint8Array([1, 2, 3]),
+  }
+  for (const [name, frame] of Object.entries(junk)) {
+    guest.send(frame)
+    await guest.error('invalid')
+    check(`${name} responde erro invalid`, true)
+  }
+
+  const secondTab = new Client('dona (2ª aba)', slug, ownerKey)
+  const tabJoined = await secondTab.hello('Ana', 'tomato')
+  check(
+    'segunda aba com a mesma chave é a mesma pessoa, não um membro novo',
+    tabJoined.you === owner.id && tabJoined.state.members.length === 2,
+    `you ${tabJoined.you}, membros ${tabJoined.state.members.length}`,
+  )
+  secondTab.close()
+  await secondTab.untilClosed()
+  await sleep(500)
+  const during = await api('GET', `/api/rooms/${slug}`)
+  const d = during.data ?? {}
+  check(
+    'fechar uma das abas não desconecta a pessoa',
+    d.members?.length === 2 && d.members.every((member) => member.connected),
+    during.text,
+  )
+  check(
+    'prévia durante o foco: fase, prazo e quem é admin',
+    d.phase === 'focus' &&
+      d.phaseEndsAt === focusEndsAt &&
+      d.members?.filter((member) => member.admin).map((member) => member.name).join() === 'Ana' &&
+      d.members.every((member) => Object.keys(member).length === 4),
+    during.text,
+  )
+
+  section('Pausa')
+  if (demo) {
+    const waitMs = Math.max(0, focusEndsAt - Date.now())
+    console.log(`          esperando ${Math.round(waitMs / 1000)} s em silêncio pelo fim do foco...`)
+  } else {
+    owner.send({ type: 'skip' })
+  }
+  const [ownerBreak, guestBreak] = await Promise.all([
+    owner.state('a pausa', (state) => state.phase === 'break', focusMs + 15_000),
+    guest.state('a pausa', (state) => state.phase === 'break', focusMs + 15_000),
+  ])
+  if (demo) {
+    const late = ownerBreak.now - focusEndsAt
+    check(
+      'o alarme vira a sala para "break" nas duas conexões, sem nenhuma mensagem dos navegadores',
+      guestBreak.state.phaseEndsAt === ownerBreak.state.phaseEndsAt && late >= 0 && late < 5000,
+      `chegou ${late} ms depois do fim do foco`,
+    )
+    console.log(`          a virada chegou ${late} ms depois do prazo`)
+    check(
+      'a pausa começa no fim exato do foco e dura 45 s',
+      ownerBreak.state.phaseStartedAt === focusEndsAt && ownerBreak.state.phaseEndsAt === focusEndsAt + breakMs,
+      show(ownerBreak.state),
+    )
+  } else {
+    check('skip da admin leva as duas conexões para "break"', guestBreak.state.phase === 'break')
+  }
+  check(
+    'depois de dormir, a sala ainda sabe que as duas pessoas estão conectadas',
+    ownerBreak.state.members.length === 2 && ownerBreak.state.members.every((member) => member.connected),
+    show(ownerBreak.state.members),
+  )
+
+  guest.send({ type: 'chat', text: 'café?' })
+  const hasChat = (state) => state.chat.some((line) => line.text === 'café?' && line.memberId === guest.id)
+  await Promise.all([owner.state('o chat da pausa', hasChat), guest.state('o chat da pausa', hasChat)])
+  check('chat na pausa chega às duas conexões', true)
+
+  owner.send({ type: 'react', emoji: 'coffee' })
+  const isReaction = (message) =>
+    message?.type === 'reaction' && message.memberId === owner.id && message.emoji === 'coffee'
+  await Promise.all([owner.next('a reação', isReaction), guest.next('a reação', isReaction)])
+  check('reação chega às duas conexões', true)
+
+  section('Lotação, expulsão e saída')
+  const extras = []
+  for (let index = 0; index < CAPACITY - 2; index += 1) {
+    const extra = new Client(`extra ${index + 1}`, slug)
+    await extra.hello(`Extra ${index + 1}`, 'green')
+    extras.push(extra)
+  }
+  const full = await api('GET', `/api/rooms/${slug}`)
+  check(
+    'com 8 pessoas a prévia diz full: true',
+    full.data?.members?.length === CAPACITY && full.data.full === true,
+    full.text,
+  )
+
+  const ninth = new Client('nona pessoa', slug)
+  await ninth.opened
+  ninth.send({ type: 'hello', key: ninth.key, name: 'Nona', color: 'pink' })
+  await ninth.next('a recusa', (message) => message?.type === 'rejected' && message.reason === 'full')
+  const ninthClosed = await ninth.untilClosed()
+  check(
+    'a nona pessoa recebe rejected "full" e a conexão fecha com 4001',
+    ninthClosed.code === CLOSE_REJECTED,
+    `código ${ninthClosed.code}`,
+  )
+
+  const badHello = new Client('hello inválido', slug)
+  await badHello.opened
+  badHello.send({ type: 'hello', key: badHello.key, name: '   ', color: 'blue' })
+  await badHello.next('a recusa', (message) => message?.type === 'rejected' && message.reason === 'invalid')
+  check('hello sem nome recebe rejected "invalid" e fecha com 4001', (await badHello.untilClosed()).code === CLOSE_REJECTED)
+
+  const [kicked, leaver, hasty, flooder] = extras
+  guest.send({ type: 'kick', memberId: kicked.id })
+  await guest.error('not_allowed')
+  check('kick de quem não é admin responde erro not_allowed', true)
+
+  owner.send({ type: 'kick', memberId: kicked.id })
+  await kicked.next('o aviso de expulsão', (message) => message?.type === 'rejected' && message.reason === 'kicked')
+  const kickedClosed = await kicked.untilClosed()
+  await owner.state('a sala sem a pessoa expulsa', (state) => !state.members.some((member) => member.id === kicked.id))
+  check(
+    'kick da admin: a pessoa recebe rejected "kicked" e a conexão fecha com 4002',
+    kickedClosed.code === CLOSE_KICKED,
+    `código ${kickedClosed.code}`,
+  )
+
+  leaver.send({ type: 'leave' })
+  const leaverClosed = await leaver.untilClosed()
+  await owner.state('a sala sem quem saiu', (state) => !state.members.some((member) => member.id === leaver.id))
+  check('leave fecha a conexão de quem saiu com 4003', leaverClosed.code === CLOSE_LEFT, `código ${leaverClosed.code}`)
+
+  section('Limites de abuso')
+  for (let index = 0; index < 25; index += 1) hasty.send({ type: 'away', on: index % 2 === 0 })
+  await hasty.error('too_fast')
+  check('mais de 20 eventos em 10 s na mesma conexão responde erro too_fast', true)
+  owner.send({ type: 'set_task', text: 'seguir trabalhando' })
+  await owner.state('a tarefa da dona', (state) =>
+    state.members.some((member) => member.id === owner.id && member.task === 'seguir trabalhando'),
+  )
+  check('o limite é por conexão: as outras pessoas seguem normalmente', true)
+
+  for (let index = 0; index < 130; index += 1) flooder.send({ type: 'toggle_done' })
+  const floodClosed = await flooder.untilClosed()
+  check(
+    'quem insiste (mais de 100 quadros em 10 s) perde a conexão com 1008',
+    floodClosed.code === CLOSE_POLICY_VIOLATION,
+    `código ${floodClosed.code}`,
+  )
+
+  section('Admin sem conexão')
+  owner.close()
+  const takeover = await guest.state(
+    'a queda da admin',
+    (state) => state.members.some((member) => member.id === owner.id && !member.connected),
+  )
+  check(
+    'quando a admin cai, a outra pessoa vira actingAdminId (e adminId não muda)',
+    takeover.state.actingAdminId === guest.id && takeover.state.adminId === owner.id,
+    `actingAdminId ${takeover.state.actingAdminId}, adminId ${takeover.state.adminId}`,
+  )
+  guest.send({ type: 'set_goal', text: 'terminar o relatório' })
+  await guest.state('a meta', (state) => state.goal === 'terminar o relatório')
+  check('quem assumiu consegue usar os controles de admin', true)
+
+  const ownerBack = new Client('dona (de volta)', slug, ownerKey)
+  const back = await ownerBack.hello('Ana', 'tomato')
+  check(
+    'a admin volta com a mesma chave, com o mesmo id, e retoma o controle',
+    back.you === owner.id && back.state.adminId === owner.id && back.state.actingAdminId === null,
+    `you ${back.you}, actingAdminId ${back.state.actingAdminId}`,
+  )
+
+  if (flags.has('--full') && demo) {
+    section('Resto da sessão (--full)')
+    console.log('          esperando a pausa, o segundo foco e o fim: perto de 2 minutos...')
+    const second = await guest.state('o segundo foco', (state) => state.phase === 'focus' && state.cycle === 2, breakMs + 15_000)
+    check('o alarme começa o segundo foco e apaga o chat da pausa', second.state.chat.length === 0, show(second.state.chat))
+    const ended = await guest.state('o fim da sessão', (state) => state.phase === 'ended', focusMs + 15_000)
+    check(
+      'o alarme encerra a sessão depois do último foco',
+      ended.state.phaseEndsAt === null && ended.state.focusedMs === 2 * focusMs,
+      `focusedMs ${ended.state.focusedMs}`,
+    )
+  }
+
+  if (flags.has('--burst')) {
+    section('Limite de criação de salas (--burst)')
+    let limited = null
+    let made = 0
+    for (let index = 0; index < 40 && !limited; index += 1) {
+      const burst = await api('POST', '/api/rooms', { rhythm: '25-5', locale: 'en', ownerKey })
+      if (burst.status === 429) limited = burst
+      else if (burst.status === 201) made += 1
+    }
+    check(
+      `criação em rajada responde 429 rate_limited (depois de ${made} salas)`,
+      limited?.data?.error === 'rate_limited',
+      limited ? limited.text : 'nenhum 429 em 40 tentativas',
+    )
+  }
+}
+
+try {
+  await main()
+} catch (error) {
+  failed += 1
+  console.log(`  FALHOU  interrompido: ${error instanceof Error ? error.message : error}`)
+} finally {
+  for (const client of clients) client.close()
+}
+
+console.log(`\n${passed + failed} verificações, ${failed} ${failed === 1 ? 'falha' : 'falhas'}`)
+process.exitCode = failed === 0 ? 0 : 1

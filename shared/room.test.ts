@@ -1,0 +1,396 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DISCONNECT_GRACE_MS,
+  EXTEND_MS,
+  MAX_MEMBERS,
+  RHYTHMS,
+  ROOM_TTL_MS,
+  type AvatarColor,
+} from './protocol.ts'
+import {
+  apply,
+  canControl,
+  controllerId,
+  createRoom,
+  disconnect,
+  isExpired,
+  join,
+  nextDeadline,
+  remainingMs,
+  tick,
+  type RoomRecord,
+} from './room.ts'
+
+const T0 = 1_700_000_000_000
+const FOCUS = RHYTHMS['25-5'].focusMs
+const BREAK = RHYTHMS['25-5'].breakMs
+
+function newRoom(): RoomRecord {
+  return createRoom({
+    slug: 'lontra-calma',
+    name: 'Lontra Calma',
+    rhythm: '25-5',
+    ownerKey: 'key-ana',
+    now: T0,
+  })
+}
+
+function enter(record: RoomRecord, who: string, now = T0, color: AvatarColor = 'tomato') {
+  const result = join(record, { key: `key-${who.toLowerCase()}`, name: who, color }, now)
+  if (!result.memberId) throw new Error(`entrada recusada: ${result.rejected}`)
+  return { record: result.record, id: result.memberId }
+}
+
+/** Sala com Ana (admin), Bruno, Carla e Diego. */
+function fourPeople() {
+  let record = newRoom()
+  const ids: Record<string, string> = {}
+  for (const who of ['Ana', 'Bruno', 'Carla', 'Diego']) {
+    const entered = enter(record, who, T0 + Object.keys(ids).length)
+    record = entered.record
+    ids[who] = entered.id
+  }
+  return { record, ids }
+}
+
+function must(result: ReturnType<typeof apply>): RoomRecord {
+  if (!result.ok) throw new Error(`evento recusado: ${result.error}`)
+  return result.record
+}
+
+describe('entrada na sala', () => {
+  it('faz de quem criou a sala a pessoa admin', () => {
+    const { record, ids } = fourPeople()
+    expect(record.state.adminId).toBe(ids.Ana)
+    expect(controllerId(record.state)).toBe(ids.Ana)
+    expect(record.state.members.map((member) => member.name)).toEqual([
+      'Ana',
+      'Bruno',
+      'Carla',
+      'Diego',
+    ])
+  })
+
+  it('devolve o controle a quem criou a sala, mesmo que tenha entrado depois', () => {
+    let record = newRoom()
+    const bruno = enter(record, 'Bruno')
+    record = bruno.record
+    expect(record.state.adminId).toBe(bruno.id)
+    const ana = enter(record, 'Ana', T0 + 10)
+    expect(ana.record.state.adminId).toBe(ana.id)
+  })
+
+  it('recusa a nona pessoa', () => {
+    let record = newRoom()
+    for (let index = 0; index < MAX_MEMBERS; index += 1) {
+      record = enter(record, `Pessoa${index}`).record
+    }
+    const extra = join(record, { key: 'key-extra', name: 'Extra', color: 'blue' }, T0)
+    expect(extra.memberId).toBeNull()
+    expect(extra.rejected).toBe('full')
+  })
+
+  it('recusa apelido vazio e cor desconhecida', () => {
+    const record = newRoom()
+    expect(join(record, { key: 'k', name: '   ', color: 'blue' }, T0).rejected).toBe('invalid')
+    expect(
+      join(record, { key: 'k', name: 'Ana', color: 'ciano' as AvatarColor }, T0).rejected,
+    ).toBe('invalid')
+  })
+
+  it('reconhece quem volta com a mesma chave em vez de criar outra pessoa', () => {
+    const { record, ids } = fourPeople()
+    const dropped = disconnect(record, ids.Bruno, T0 + 1000)
+    const back = join(dropped, { key: 'key-bruno', name: 'Bruno', color: 'blue' }, T0 + 2000)
+    expect(back.memberId).toBe(ids.Bruno)
+    expect(back.record.state.members).toHaveLength(4)
+    expect(back.record.state.members.find((member) => member.id === ids.Bruno)?.connected).toBe(
+      true,
+    )
+  })
+
+  it('não expõe as chaves secretas no estado público', () => {
+    const { record } = fourPeople()
+    expect(JSON.stringify(record.state)).not.toContain('key-ana')
+  })
+})
+
+describe('ciclo de foco e pausa', () => {
+  it('só quem controla o timer começa o foco', () => {
+    const { record, ids } = fourPeople()
+    expect(apply(record, ids.Bruno, { type: 'start' }, T0).error).toBe('not_allowed')
+    const started = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    expect(started.state.phase).toBe('focus')
+    expect(started.state.cycle).toBe(1)
+    expect(started.state.phaseEndsAt).toBe(T0 + FOCUS)
+  })
+
+  it('passa do foco para a pausa e da pausa para o foco seguinte sozinho', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+
+    const early = tick(room, T0 + FOCUS - 1)
+    expect(early.changed).toBe(false)
+
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.phase).toBe('break')
+    expect(room.state.phaseEndsAt).toBe(T0 + FOCUS + BREAK)
+    expect(room.state.focusedMs).toBe(FOCUS)
+
+    room = tick(room, T0 + FOCUS + BREAK).record
+    expect(room.state.phase).toBe('focus')
+    expect(room.state.cycle).toBe(2)
+  })
+
+  it('termina a sessão depois do último ciclo, sem pausa extra', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    const cycles = RHYTHMS['25-5'].cycles
+    // Um alarme muito atrasado alcança todas as fases de uma vez.
+    room = tick(room, T0 + cycles * FOCUS + (cycles - 1) * BREAK).record
+    expect(room.state.phase).toBe('ended')
+    expect(room.state.phaseEndsAt).toBeNull()
+    expect(room.state.focusedMs).toBe(cycles * FOCUS)
+    expect(room.state.restedMs).toBe((cycles - 1) * BREAK)
+  })
+
+  it('pausa o relógio de todos e retoma de onde parou', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'pause' }, T0 + 60_000))
+    expect(room.state.phaseEndsAt).toBeNull()
+    expect(room.state.paused).toEqual({ remainingMs: FOCUS - 60_000, by: ids.Ana })
+    expect(remainingMs(room.state, T0 + 999_999)).toBe(FOCUS - 60_000)
+    expect(tick(room, T0 + FOCUS * 2).changed).toBe(false)
+
+    room = must(apply(room, ids.Ana, { type: 'resume' }, T0 + 300_000))
+    expect(room.state.phaseEndsAt).toBe(T0 + 300_000 + FOCUS - 60_000)
+    expect(room.state.focusedMs).toBe(60_000)
+  })
+
+  it('estica a pausa em 5 minutos', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 1000))
+    expect(room.state.phase).toBe('break')
+    const before = room.state.phaseEndsAt ?? 0
+    room = must(apply(room, ids.Ana, { type: 'extend' }, T0 + 2000))
+    expect(room.state.phaseEndsAt).toBe(before + EXTEND_MS)
+  })
+
+  it('volta para o começo se a fase termina com a sala vazia', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    for (const id of Object.values(ids)) room = disconnect(room, id, T0 + 1000)
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.phaseEndsAt).toBeNull()
+  })
+
+  it('"mais uma rodada" limpa o resumo e mantém as pessoas', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'end' }, T0 + 5000))
+    expect(room.state.phase).toBe('ended')
+    room = must(apply(room, ids.Ana, { type: 'again' }, T0 + 6000))
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.focusedMs).toBe(0)
+    expect(room.state.members).toHaveLength(4)
+  })
+})
+
+describe('tarefas, check-in e resumo', () => {
+  it('guarda o que cada pessoa fez em cada ciclo', () => {
+    const { record, ids } = fourPeople()
+    let room = must(
+      apply(record, ids.Diego, { type: 'set_task', text: '  Corrigir   cálculo de frete ' }, T0),
+    )
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Diego, { type: 'toggle_done' }, T0 + 1000))
+    room = tick(room, T0 + FOCUS).record
+    const diego = room.state.members.find((member) => member.id === ids.Diego)
+    expect(diego?.log).toEqual([{ cycle: 1, task: 'Corrigir cálculo de frete', done: true }])
+  })
+
+  it('o check-in da pausa corrige o resumo do ciclo', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Bruno, { type: 'set_task', text: 'Testes do cupom' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    room = must(apply(room, ids.Bruno, { type: 'checkin', result: 'done' }, T0 + FOCUS + 1))
+    const bruno = room.state.members.find((member) => member.id === ids.Bruno)
+    expect(bruno?.checkin).toBe('done')
+    expect(bruno?.log[0].done).toBe(true)
+  })
+
+  it('quem terminou fica sem tarefa para escolher a próxima; quem volta atrás recupera', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Bruno, { type: 'set_task', text: 'Testes do cupom' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    const bruno = () => room.state.members.find((member) => member.id === ids.Bruno)
+
+    room = must(apply(room, ids.Bruno, { type: 'checkin', result: 'done' }, T0 + FOCUS + 1))
+    expect(bruno()?.task).toBe('')
+
+    room = must(apply(room, ids.Bruno, { type: 'checkin', result: 'continue' }, T0 + FOCUS + 2))
+    expect(bruno()?.task).toBe('Testes do cupom')
+    expect(bruno()?.log[0].done).toBe(false)
+  })
+
+  it('não aceita check-in fora da pausa', () => {
+    const { record, ids } = fourPeople()
+    expect(apply(record, ids.Bruno, { type: 'checkin', result: 'done' }, T0).error).toBe(
+      'wrong_phase',
+    )
+  })
+})
+
+describe('chat', () => {
+  it('fica fechado durante o foco e abre na pausa', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    expect(apply(room, ids.Diego, { type: 'chat', text: 'oi' }, T0 + 1).error).toBe('wrong_phase')
+
+    room = tick(room, T0 + FOCUS).record
+    room = must(
+      apply(room, ids.Diego, { type: 'chat', text: 'Frete resolvido, era arredondamento.' }, T0 + FOCUS + 1),
+    )
+    expect(room.state.chat).toHaveLength(1)
+    expect(room.state.chat[0]).toMatchObject({ name: 'Diego', text: 'Frete resolvido, era arredondamento.' })
+  })
+
+  it('some quando o foco seguinte começa', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    room = must(apply(room, ids.Carla, { type: 'chat', text: 'Boa!' }, T0 + FOCUS + 1))
+    room = tick(room, T0 + FOCUS + BREAK).record
+    expect(room.state.chat).toEqual([])
+  })
+})
+
+describe('pedidos de quem não controla o timer', () => {
+  it('participante pede pausa e a admin aceita', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Diego, { type: 'request', kind: 'pause' }, T0 + 1000))
+    room = must(apply(room, ids.Diego, { type: 'request', kind: 'pause' }, T0 + 1500))
+    expect(room.state.requests).toHaveLength(1)
+
+    const requestId = room.state.requests[0].id
+    room = must(apply(room, ids.Ana, { type: 'resolve_request', id: requestId, accept: true }, T0 + 2000))
+    expect(room.state.paused?.by).toBe(ids.Ana)
+    expect(room.state.requests).toEqual([])
+  })
+
+  it('participante pede mais 5 minutos e a admin recusa', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    const endsAt = room.state.phaseEndsAt
+    room = must(apply(room, ids.Diego, { type: 'request', kind: 'extend' }, T0 + FOCUS + 1))
+    const requestId = room.state.requests[0].id
+    room = must(
+      apply(room, ids.Ana, { type: 'resolve_request', id: requestId, accept: false }, T0 + FOCUS + 2),
+    )
+    expect(room.state.requests).toEqual([])
+    expect(room.state.phaseEndsAt).toBe(endsAt)
+  })
+
+  it('quem controla o timer não pede: decide', () => {
+    const { record, ids } = fourPeople()
+    const room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    expect(apply(room, ids.Ana, { type: 'request', kind: 'pause' }, T0 + 1).error).toBe(
+      'not_allowed',
+    )
+  })
+})
+
+describe('controle da sala', () => {
+  it('com "todos controlam", qualquer pessoa começa e pausa', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_control', control: 'everyone' }, T0))
+    expect(canControl(room.state, ids.Bruno)).toBe(true)
+    room = must(apply(room, ids.Bruno, { type: 'start' }, T0))
+    room = must(apply(room, ids.Carla, { type: 'pause' }, T0 + 1000))
+    expect(room.state.paused?.by).toBe(ids.Carla)
+  })
+
+  it('passa o controle para a pessoa mais antiga quando a admin cai, e devolve quando ela volta', () => {
+    const { record, ids } = fourPeople()
+    let room = disconnect(record, ids.Ana, T0 + 1000)
+    expect(room.state.adminId).toBe(ids.Ana)
+    expect(room.state.actingAdminId).toBe(ids.Bruno)
+    expect(canControl(room.state, ids.Bruno)).toBe(true)
+    expect(canControl(room.state, ids.Carla)).toBe(false)
+
+    room = join(room, { key: 'key-ana', name: 'Ana', color: 'tomato' }, T0 + 5000).record
+    expect(room.state.actingAdminId).toBeNull()
+    expect(controllerId(room.state)).toBe(ids.Ana)
+  })
+
+  it('promove de vez outra pessoa quando a admin passa do tempo de espera', () => {
+    const { record, ids } = fourPeople()
+    let room = disconnect(record, ids.Ana, T0)
+    room = tick(room, T0 + DISCONNECT_GRACE_MS).record
+    expect(room.state.members.map((member) => member.name)).toEqual(['Bruno', 'Carla', 'Diego'])
+    expect(room.state.adminId).toBe(ids.Bruno)
+    expect(room.state.actingAdminId).toBeNull()
+  })
+
+  it('a admin escolhe quem assume ao sair', () => {
+    const { record, ids } = fourPeople()
+    const result = apply(record, ids.Ana, { type: 'leave', successorId: ids.Carla }, T0)
+    expect(result.ok).toBe(true)
+    expect(result.record.state.adminId).toBe(ids.Carla)
+    expect(result.effects).toEqual([{ type: 'removed', memberId: ids.Ana, reason: 'left' }])
+  })
+
+  it('remove uma pessoa, que pode voltar pelo link', () => {
+    const { record, ids } = fourPeople()
+    expect(apply(record, ids.Bruno, { type: 'kick', memberId: ids.Diego }, T0).error).toBe(
+      'not_allowed',
+    )
+    const result = apply(record, ids.Ana, { type: 'kick', memberId: ids.Diego }, T0)
+    expect(result.record.state.members).toHaveLength(3)
+    expect(result.effects).toEqual([{ type: 'removed', memberId: ids.Diego, reason: 'kicked' }])
+
+    const back = join(result.record, { key: 'key-diego', name: 'Diego', color: 'green' }, T0 + 1)
+    expect(back.memberId).not.toBeNull()
+    expect(back.memberId).not.toBe(ids.Diego)
+  })
+
+  it('só troca o ritmo antes de começar', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: '50-10' }, T0))
+    expect(room.state.rhythm).toBe('50-10')
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    expect(room.state.phaseEndsAt).toBe(T0 + RHYTHMS['50-10'].focusMs)
+    expect(apply(room, ids.Ana, { type: 'set_rhythm', rhythm: '25-5' }, T0 + 1).error).toBe(
+      'wrong_phase',
+    )
+  })
+})
+
+describe('prazos', () => {
+  it('avisa quando o próximo alarme precisa tocar', () => {
+    const { record, ids } = fourPeople()
+    expect(nextDeadline(record)).toBe(record.state.lastActiveAt + ROOM_TTL_MS)
+
+    const started = must(apply(record, ids.Ana, { type: 'start' }, T0 + 10))
+    expect(nextDeadline(started)).toBe(T0 + 10 + FOCUS)
+
+    const dropped = disconnect(record, ids.Bruno, T0 + 500)
+    expect(nextDeadline(dropped)).toBe(T0 + 500 + DISCONNECT_GRACE_MS)
+  })
+
+  it('a sala sem conta expira depois de 24 horas sem uso', () => {
+    const { record, ids } = fourPeople()
+    let room = record
+    expect(isExpired(room, T0 + ROOM_TTL_MS * 2)).toBe(false)
+    for (const id of Object.values(ids)) room = disconnect(room, id, T0 + 1000)
+    expect(isExpired(room, room.state.lastActiveAt + ROOM_TTL_MS - 1)).toBe(false)
+    expect(isExpired(room, room.state.lastActiveAt + ROOM_TTL_MS)).toBe(true)
+  })
+})

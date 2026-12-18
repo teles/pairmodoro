@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { RoomConnection, type ConnectionOptions, type RoomSnapshot } from './connection'
+
+/** Abre a conexão da sala enquanto o componente estiver na tela. */
+export function useRoom(options: ConnectionOptions): {
+  snapshot: RoomSnapshot
+  connection: RoomConnection
+} {
+  const { slug, key, name, color } = options
+  // Criar a instância não abre nada: quem abre e fecha é o efeito abaixo.
+  const connection = useMemo(() => new RoomConnection({ slug, key, name, color }), [slug, key, name, color])
+
+  useEffect(() => {
+    connection.connect()
+    return () => connection.dispose()
+  }, [connection])
+
+  const snapshot = useSyncExternalStore(connection.subscribe, connection.getSnapshot)
+  return { snapshot, connection }
+}
+
+/** Relógio do servidor, atualizado algumas vezes por segundo para o timer andar liso. */
+export function useServerNow(clockOffset: number, intervalMs = 250): number {
+  const [now, setNow] = useState(() => Date.now() + clockOffset)
+  useEffect(() => {
+    const update = () => setNow(Date.now() + clockOffset)
+    update()
+    const id = setInterval(update, intervalMs)
+    return () => clearInterval(id)
+  }, [clockOffset, intervalMs])
+  return now
+}
+
+/**
+ * Campo de texto que salva sozinho: manda para a sala um pouco depois de a
+ * pessoa parar de digitar, ao sair do campo e no Enter. Enquanto o campo tem
+ * foco, o que vem do servidor não sobrescreve o que está sendo digitado.
+ */
+export function useDraft(serverValue: string, commit: (text: string) => void, delayMs = 700) {
+  const [text, setText] = useState(serverValue)
+  const [focused, setFocused] = useState(false)
+  const [seen, setSeen] = useState(serverValue)
+  const sent = useRef(serverValue)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const commitRef = useRef(commit)
+
+  // Valor novo vindo da sala: acompanha, a não ser que a pessoa esteja digitando.
+  if (serverValue !== seen) {
+    setSeen(serverValue)
+    if (!focused) setText(serverValue)
+  }
+
+  useEffect(() => {
+    commitRef.current = commit
+    sent.current = serverValue
+  }, [commit, serverValue])
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+
+  const flush = useCallback((value: string) => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const clean = value.replace(/\s+/g, ' ').trim()
+    if (clean === sent.current) return false
+    sent.current = clean
+    commitRef.current(clean)
+    return true
+  }, [])
+
+  return {
+    value: text,
+    onChange: (event: { target: { value: string } }) => {
+      const value = event.target.value
+      setText(value)
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = setTimeout(() => flush(value), delayMs)
+    },
+    onFocus: () => setFocused(true),
+    onBlur: () => {
+      // Nada a mandar: volta a mostrar o que a sala tem.
+      if (!flush(text)) setText(serverValue)
+      setFocused(false)
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== 'Enter') return
+      flush(text)
+      event.currentTarget.blur()
+    },
+  }
+}
+
+/** Texto "copiado" que volta ao normal sozinho. */
+export function useCopied(resetMs = 2000): [boolean, (text: string) => Promise<void>] {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+  const copy = useCallback(
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch {
+        return
+      }
+      setCopied(true)
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(false), resetMs)
+    },
+    [resetMs],
+  )
+  return [copied, copy]
+}
+
+export function useDocumentTitle(title: string): void {
+  useEffect(() => {
+    const before = document.title
+    document.title = title
+    return () => {
+      document.title = before
+    }
+  }, [title])
+}

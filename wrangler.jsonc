@@ -1,0 +1,34 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "pairmodoro",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		// Rotas do React (/r/lontra-calma) não existem como arquivo: devolvem o index.html.
+		"not_found_handling": "single-page-application",
+		// Só a API acorda o Worker; o site estático sai direto dos assets, sem gastar invocação.
+		"run_worker_first": ["/api/*"]
+	},
+	"durable_objects": {
+		"bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+	},
+	"migrations": [
+		// O plano gratuito só aceita Durable Objects com armazenamento SQLite.
+		{ "tag": "v1", "new_sqlite_classes": ["Room"] }
+	],
+	"ratelimits": [
+		{
+			// Freio na criação de salas, por IP. O número só precisa ser único dentro da conta.
+			"name": "CREATE_LIMITER",
+			"namespace_id": "1001",
+			"simple": { "limit": 10, "period": 60 }
+		}
+	],
+	"vars": {
+		// O ritmo "demo" (ciclos de segundos) fica desligado em produção.
+		// Em desenvolvimento, o arquivo .dev.vars troca este valor para "true".
+		"ALLOW_DEMO_RHYTHM": "false"
+	}
+}

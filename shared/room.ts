@@ -1,0 +1,588 @@
+/**
+ * Regras da sala, sem rede nem relógio: toda função recebe `now`.
+ * O Durable Object, o simulador do MSW e os testes usam este mesmo código.
+ */
+import {
+  AVATAR_COLORS,
+  DISCONNECT_GRACE_MS,
+  EXTEND_MS,
+  MAX_CHAT_HISTORY,
+  MAX_CHAT_LENGTH,
+  MAX_GOAL_LENGTH,
+  MAX_MEMBERS,
+  MAX_NAME_LENGTH,
+  MAX_TASK_LENGTH,
+  RHYTHMS,
+  ROOM_TTL_MS,
+  type AvatarColor,
+  type ErrorCode,
+  type Member,
+  type Reaction,
+  type RejectReason,
+  type RhythmId,
+  type RoomEvent,
+  type RoomState,
+} from './protocol.ts'
+
+/** Estado guardado pela sala. `keys` e `ownerKey` nunca saem do servidor. */
+export interface RoomRecord {
+  state: RoomState
+  /** Chave secreta de cada navegador, apontando para o id público da pessoa. */
+  keys: Record<string, string>
+  ownerKey: string
+  seq: number
+}
+
+export type Effect =
+  | { type: 'reaction'; memberId: string; emoji: Reaction }
+  | { type: 'removed'; memberId: string; reason: 'kicked' | 'left' }
+
+export interface Result {
+  record: RoomRecord
+  ok: boolean
+  error?: ErrorCode
+  effects: Effect[]
+}
+
+export interface JoinResult {
+  record: RoomRecord
+  memberId: string | null
+  rejected?: RejectReason
+}
+
+export function createRoom(input: {
+  slug: string
+  name: string
+  rhythm: RhythmId
+  ownerKey: string
+  now: number
+}): RoomRecord {
+  return {
+    ownerKey: input.ownerKey,
+    keys: {},
+    seq: 0,
+    state: {
+      slug: input.slug,
+      name: input.name,
+      createdAt: input.now,
+      lastActiveAt: input.now,
+      rhythm: input.rhythm,
+      control: 'admin',
+      goal: '',
+      goalResult: null,
+      phase: 'lobby',
+      cycle: 1,
+      phaseEndsAt: null,
+      phaseStartedAt: null,
+      paused: null,
+      adminId: null,
+      actingAdminId: null,
+      members: [],
+      chat: [],
+      requests: [],
+      focusedMs: 0,
+      restedMs: 0,
+    },
+  }
+}
+
+export function cleanText(value: unknown, max: number): string {
+  if (typeof value !== 'string') return ''
+  return value.replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+function isColor(value: unknown): value is AvatarColor {
+  return AVATAR_COLORS.includes(value as AvatarColor)
+}
+
+function clone(record: RoomRecord): RoomRecord {
+  return structuredClone(record)
+}
+
+function nextId(record: RoomRecord, prefix: string): string {
+  record.seq += 1
+  return `${prefix}${record.seq}`
+}
+
+function findMember(state: RoomState, id: string | null): Member | undefined {
+  return id ? state.members.find((member) => member.id === id) : undefined
+}
+
+function oldestConnected(state: RoomState, except?: string): Member | undefined {
+  return state.members
+    .filter((member) => member.connected && member.id !== except)
+    .sort((a, b) => a.joinedAt - b.joinedAt)[0]
+}
+
+/** Mantém a regra: sempre existe alguém com o controle enquanto há gente na sala. */
+function ensureAdmin(state: RoomState): void {
+  if (!findMember(state, state.adminId)) state.adminId = null
+  if (state.adminId === null) {
+    const heir = oldestConnected(state) ?? state.members[0]
+    state.adminId = heir ? heir.id : null
+  }
+  const admin = findMember(state, state.adminId)
+  if (!admin || admin.connected) {
+    state.actingAdminId = null
+    return
+  }
+  const acting = findMember(state, state.actingAdminId)
+  if (!acting || !acting.connected) {
+    state.actingAdminId = oldestConnected(state, admin.id)?.id ?? null
+  }
+}
+
+/** Quem toma as decisões do timer agora. */
+export function controllerId(state: RoomState): string | null {
+  return state.actingAdminId ?? state.adminId
+}
+
+export function canControl(state: RoomState, memberId: string): boolean {
+  if (!findMember(state, memberId)) return false
+  return state.control === 'everyone' || controllerId(state) === memberId
+}
+
+export function isController(state: RoomState, memberId: string): boolean {
+  return controllerId(state) === memberId
+}
+
+export function join(
+  input: RoomRecord,
+  hello: { key: string; name: string; color: AvatarColor },
+  now: number,
+): JoinResult {
+  const record = clone(input)
+  const state = record.state
+  const name = cleanText(hello.name, MAX_NAME_LENGTH)
+  if (!hello.key || !name || !isColor(hello.color)) {
+    return { record: input, memberId: null, rejected: 'invalid' }
+  }
+
+  const knownId = record.keys[hello.key]
+  const known = findMember(state, knownId)
+  if (known) {
+    known.connected = true
+    known.disconnectedAt = null
+    known.name = name
+    known.color = hello.color
+  } else {
+    if (state.members.length >= MAX_MEMBERS) {
+      return { record: input, memberId: null, rejected: 'full' }
+    }
+    const member: Member = {
+      id: nextId(record, 'm'),
+      name,
+      color: hello.color,
+      connected: true,
+      disconnectedAt: null,
+      away: false,
+      task: '',
+      taskDone: false,
+      checkin: null,
+      joinedAt: now,
+      log: [],
+    }
+    state.members.push(member)
+    record.keys[hello.key] = member.id
+  }
+
+  const memberId = record.keys[hello.key]
+  // Quem criou a sala é admin, mesmo que outra pessoa tenha entrado antes.
+  if (hello.key === record.ownerKey && !known) state.adminId = memberId
+  state.lastActiveAt = now
+  ensureAdmin(state)
+  return { record, memberId }
+}
+
+export function disconnect(input: RoomRecord, memberId: string, now: number): RoomRecord {
+  const record = clone(input)
+  const member = findMember(record.state, memberId)
+  if (!member) return input
+  member.connected = false
+  member.disconnectedAt = now
+  ensureAdmin(record.state)
+  return record
+}
+
+function removeMember(record: RoomRecord, memberId: string): void {
+  const state = record.state
+  state.members = state.members.filter((member) => member.id !== memberId)
+  state.requests = state.requests.filter((request) => request.memberId !== memberId)
+  for (const [key, id] of Object.entries(record.keys)) {
+    if (id === memberId) delete record.keys[key]
+  }
+  ensureAdmin(state)
+}
+
+function closeFocusClock(state: RoomState, at: number): void {
+  if (state.phase === 'focus' && state.phaseStartedAt !== null) {
+    state.focusedMs += Math.max(0, at - state.phaseStartedAt)
+  }
+  if (state.phase === 'break' && state.phaseStartedAt !== null) {
+    state.restedMs += Math.max(0, at - state.phaseStartedAt)
+  }
+  state.phaseStartedAt = null
+}
+
+function writeLogs(state: RoomState): void {
+  for (const member of state.members) {
+    if (!member.task) continue
+    member.log = member.log.filter((entry) => entry.cycle !== state.cycle)
+    member.log.push({ cycle: state.cycle, task: member.task, done: member.taskDone })
+  }
+}
+
+function startFocus(state: RoomState, cycle: number, at: number): void {
+  closeFocusClock(state, at)
+  const rhythm = RHYTHMS[state.rhythm]
+  state.phase = 'focus'
+  state.cycle = cycle
+  state.phaseStartedAt = at
+  state.phaseEndsAt = at + rhythm.focusMs
+  state.paused = null
+  state.chat = []
+  state.requests = []
+  for (const member of state.members) {
+    // Quem marcou "continuo no próximo" mantém a tarefa; o resto recomeça em aberto.
+    member.taskDone = false
+    member.checkin = null
+  }
+}
+
+function endSession(state: RoomState, at: number): void {
+  closeFocusClock(state, at)
+  state.phase = 'ended'
+  state.phaseEndsAt = null
+  state.paused = null
+  state.requests = []
+  state.chat = []
+}
+
+function endFocus(state: RoomState, at: number): void {
+  writeLogs(state)
+  const rhythm = RHYTHMS[state.rhythm]
+  if (state.cycle >= rhythm.cycles) {
+    endSession(state, at)
+    return
+  }
+  closeFocusClock(state, at)
+  state.phase = 'break'
+  state.phaseStartedAt = at
+  state.phaseEndsAt = at + rhythm.breakMs
+  state.paused = null
+  state.chat = []
+  state.requests = []
+  for (const member of state.members) member.checkin = null
+}
+
+function resetToLobby(state: RoomState): void {
+  state.phase = 'lobby'
+  state.cycle = 1
+  state.phaseEndsAt = null
+  state.phaseStartedAt = null
+  state.paused = null
+  state.chat = []
+  state.requests = []
+  state.goalResult = null
+  state.focusedMs = 0
+  state.restedMs = 0
+  for (const member of state.members) {
+    member.taskDone = false
+    member.checkin = null
+    member.log = []
+  }
+}
+
+function pauseFocus(state: RoomState, by: string, now: number): void {
+  if (state.phase !== 'focus' || state.paused || state.phaseEndsAt === null) return
+  const remainingMs = Math.max(0, state.phaseEndsAt - now)
+  closeFocusClock(state, now)
+  state.paused = { remainingMs, by }
+  state.phaseEndsAt = null
+  state.requests = state.requests.filter((request) => request.kind !== 'pause')
+}
+
+function extendBreak(state: RoomState): void {
+  if (state.phase !== 'break' || state.phaseEndsAt === null) return
+  state.phaseEndsAt += EXTEND_MS
+  state.requests = state.requests.filter((request) => request.kind !== 'extend')
+}
+
+function fail(record: RoomRecord, error: ErrorCode): Result {
+  return { record, ok: false, error, effects: [] }
+}
+
+export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now: number): Result {
+  const record = clone(input)
+  const state = record.state
+  const me = findMember(state, memberId)
+  if (!me) return fail(input, 'not_joined')
+
+  const effects: Effect[] = []
+  const done = (): Result => {
+    state.lastActiveAt = now
+    return { record, ok: true, effects }
+  }
+  const controls = canControl(state, memberId)
+  const admin = isController(state, memberId)
+
+  switch (event.type) {
+    case 'set_task': {
+      if (state.phase === 'ended') return fail(input, 'wrong_phase')
+      me.task = cleanText(event.text, MAX_TASK_LENGTH)
+      me.taskDone = false
+      return done()
+    }
+    case 'toggle_done': {
+      if (state.phase !== 'focus' || !me.task) return fail(input, 'wrong_phase')
+      me.taskDone = !me.taskDone
+      return done()
+    }
+    case 'set_goal': {
+      if (!admin) return fail(input, 'not_allowed')
+      if (state.phase === 'ended') return fail(input, 'wrong_phase')
+      state.goal = cleanText(event.text, MAX_GOAL_LENGTH)
+      return done()
+    }
+    case 'set_rhythm': {
+      if (!admin) return fail(input, 'not_allowed')
+      if (state.phase !== 'lobby') return fail(input, 'wrong_phase')
+      if (!(event.rhythm in RHYTHMS)) return fail(input, 'invalid')
+      state.rhythm = event.rhythm
+      return done()
+    }
+    case 'set_control': {
+      if (!admin) return fail(input, 'not_allowed')
+      if (event.control !== 'admin' && event.control !== 'everyone') return fail(input, 'invalid')
+      state.control = event.control
+      return done()
+    }
+    case 'start': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'lobby') return fail(input, 'wrong_phase')
+      state.focusedMs = 0
+      state.restedMs = 0
+      state.goalResult = null
+      for (const member of state.members) member.log = []
+      startFocus(state, 1, now)
+      return done()
+    }
+    case 'pause': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'focus' || state.paused) return fail(input, 'wrong_phase')
+      pauseFocus(state, memberId, now)
+      return done()
+    }
+    case 'resume': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'focus' || !state.paused) return fail(input, 'wrong_phase')
+      state.phaseEndsAt = now + state.paused.remainingMs
+      state.phaseStartedAt = now
+      state.paused = null
+      return done()
+    }
+    case 'skip': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase === 'focus') endFocus(state, now)
+      else if (state.phase === 'break') startFocus(state, state.cycle + 1, now)
+      else return fail(input, 'wrong_phase')
+      return done()
+    }
+    case 'extend': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'break') return fail(input, 'wrong_phase')
+      extendBreak(state)
+      return done()
+    }
+    case 'end': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'focus' && state.phase !== 'break') return fail(input, 'wrong_phase')
+      if (state.phase === 'focus') writeLogs(state)
+      endSession(state, now)
+      return done()
+    }
+    case 'again': {
+      if (!controls) return fail(input, 'not_allowed')
+      if (state.phase !== 'ended') return fail(input, 'wrong_phase')
+      resetToLobby(state)
+      return done()
+    }
+    case 'set_goal_result': {
+      if (!admin) return fail(input, 'not_allowed')
+      if (state.phase !== 'ended') return fail(input, 'wrong_phase')
+      if (!['reached', 'partial', 'later'].includes(event.result)) return fail(input, 'invalid')
+      state.goalResult = event.result
+      return done()
+    }
+    case 'away': {
+      me.away = Boolean(event.on)
+      return done()
+    }
+    case 'checkin': {
+      if (state.phase !== 'break') return fail(input, 'wrong_phase')
+      if (!['done', 'continue', 'distracted'].includes(event.result)) return fail(input, 'invalid')
+      me.checkin = event.result
+      const last = me.log.find((entry) => entry.cycle === state.cycle)
+      if (last) {
+        last.done = event.result === 'done'
+        // Quem terminou escolhe outra tarefa para o próximo ciclo; quem não terminou segue na mesma.
+        if (event.result === 'done' && me.task === last.task) me.task = ''
+        if (event.result !== 'done' && !me.task) me.task = last.task
+      }
+      return done()
+    }
+    case 'chat': {
+      if (state.phase !== 'break') return fail(input, 'wrong_phase')
+      const text = cleanText(event.text, MAX_CHAT_LENGTH)
+      if (!text) return fail(input, 'invalid')
+      state.chat.push({
+        id: nextId(record, 'c'),
+        memberId,
+        name: me.name,
+        color: me.color,
+        text,
+        at: now,
+      })
+      state.chat = state.chat.slice(-MAX_CHAT_HISTORY)
+      return done()
+    }
+    case 'request': {
+      if (controls) return fail(input, 'not_allowed')
+      const wanted = event.kind === 'pause' ? 'focus' : event.kind === 'extend' ? 'break' : null
+      if (!wanted) return fail(input, 'invalid')
+      if (state.phase !== wanted || state.paused) return fail(input, 'wrong_phase')
+      const exists = state.requests.some(
+        (request) => request.memberId === memberId && request.kind === event.kind,
+      )
+      if (!exists) {
+        state.requests.push({ id: nextId(record, 'r'), memberId, kind: event.kind, at: now })
+      }
+      return done()
+    }
+    case 'resolve_request': {
+      if (!controls) return fail(input, 'not_allowed')
+      const request = state.requests.find((item) => item.id === event.id)
+      if (!request) return fail(input, 'invalid')
+      if (!event.accept) {
+        state.requests = state.requests.filter((item) => item.id !== event.id)
+      } else if (request.kind === 'pause') {
+        pauseFocus(state, memberId, now)
+      } else {
+        extendBreak(state)
+      }
+      return done()
+    }
+    case 'react': {
+      if (event.emoji !== 'thumbs_up' && event.emoji !== 'coffee') return fail(input, 'invalid')
+      effects.push({ type: 'reaction', memberId, emoji: event.emoji })
+      return done()
+    }
+    case 'kick': {
+      if (!admin) return fail(input, 'not_allowed')
+      if (event.memberId === memberId || event.memberId === state.adminId) {
+        return fail(input, 'not_allowed')
+      }
+      if (!findMember(state, event.memberId)) return fail(input, 'invalid')
+      removeMember(record, event.memberId)
+      effects.push({ type: 'removed', memberId: event.memberId, reason: 'kicked' })
+      return done()
+    }
+    case 'transfer_admin': {
+      if (state.adminId !== memberId) return fail(input, 'not_allowed')
+      if (!findMember(state, event.memberId)) return fail(input, 'invalid')
+      state.adminId = event.memberId
+      ensureAdmin(state)
+      return done()
+    }
+    case 'leave': {
+      const wasAdmin = state.adminId === memberId
+      removeMember(record, memberId)
+      if (wasAdmin && event.successorId && findMember(state, event.successorId)) {
+        state.adminId = event.successorId
+        ensureAdmin(state)
+      }
+      effects.push({ type: 'removed', memberId, reason: 'left' })
+      return done()
+    }
+    default:
+      return fail(input, 'invalid')
+  }
+}
+
+/** Avança o que depende do relógio: fim de fase e saída de quem caiu há muito tempo. */
+export function tick(input: RoomRecord, now: number): { record: RoomRecord; changed: boolean } {
+  const record = clone(input)
+  const state = record.state
+  let changed = false
+
+  // Um alarme atrasado pode ter passado por mais de uma fase: alcança todas.
+  for (let guard = 0; guard < 32; guard += 1) {
+    if (state.phaseEndsAt === null || state.phaseEndsAt > now) break
+    const at = state.phaseEndsAt
+    if (!state.members.some((member) => member.connected)) {
+      // Sala vazia não fica rodando ciclos sozinha.
+      closeFocusClock(state, at)
+      resetToLobby(state)
+    } else if (state.phase === 'focus') {
+      endFocus(state, at)
+    } else if (state.phase === 'break') {
+      startFocus(state, state.cycle + 1, at)
+    } else {
+      state.phaseEndsAt = null
+    }
+    changed = true
+  }
+
+  const gone = state.members.filter(
+    (member) =>
+      !member.connected &&
+      member.disconnectedAt !== null &&
+      member.disconnectedAt + DISCONNECT_GRACE_MS <= now,
+  )
+  for (const member of gone) {
+    removeMember(record, member.id)
+    changed = true
+  }
+
+  return changed ? { record, changed } : { record: input, changed }
+}
+
+export function isExpired(record: RoomRecord, now: number): boolean {
+  const state = record.state
+  if (state.members.some((member) => member.connected)) return false
+  return state.lastActiveAt + ROOM_TTL_MS <= now
+}
+
+/** Próximo instante em que `tick` ou `isExpired` precisam rodar de novo. */
+export function nextDeadline(record: RoomRecord): number {
+  const state = record.state
+  const times: number[] = [state.lastActiveAt + ROOM_TTL_MS]
+  if (state.phaseEndsAt !== null) times.push(state.phaseEndsAt)
+  for (const member of state.members) {
+    if (!member.connected && member.disconnectedAt !== null) {
+      times.push(member.disconnectedAt + DISCONNECT_GRACE_MS)
+    }
+  }
+  return Math.min(...times)
+}
+
+/** Tempo que falta na fase, já considerando o foco pausado. */
+export function remainingMs(state: RoomState, now: number): number {
+  if (state.paused) return state.paused.remainingMs
+  if (state.phaseEndsAt === null) {
+    return state.phase === 'lobby' ? RHYTHMS[state.rhythm].focusMs : 0
+  }
+  return Math.max(0, state.phaseEndsAt - now)
+}
+
+export function phaseDurationMs(state: RoomState): number {
+  const rhythm = RHYTHMS[state.rhythm]
+  if (state.phase === 'break') {
+    // A pausa pode ter sido esticada: usa o intervalo real quando ele é maior.
+    if (state.phaseStartedAt !== null && state.phaseEndsAt !== null) {
+      return Math.max(rhythm.breakMs, state.phaseEndsAt - state.phaseStartedAt)
+    }
+    return rhythm.breakMs
+  }
+  return rhythm.focusMs
+}

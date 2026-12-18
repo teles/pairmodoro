@@ -1,0 +1,2 @@
+# Copie para .dev.vars. Libera o ritmo de segundos ("demo") no servidor local.
+ALLOW_DEMO_RHYTHM=true

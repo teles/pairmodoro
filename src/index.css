@@ -1,0 +1,161 @@
+@import '@fontsource-variable/manrope';
+@import 'tailwindcss';
+
+/*
+ * Tokens do design system. A regra da marca: um único vermelho, o tomate
+ * #F4442E, sempre chapado. Nada de vermelho escuro nem degradê.
+ */
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-tomato: #f4442e;
+  --color-tomato-soft: #ffdad3;
+  --color-tomato-tint: #fff1ee;
+
+  --color-cream: #fbf9f8;
+  --color-mist: #f5f3f2;
+  --color-fog: #efedec;
+  --color-ash: #e4e2e1;
+  --color-line: #f0e3df;
+
+  --color-ink: #1b1c1b;
+  --color-ink-soft: #5c403a;
+  --color-ink-mute: #906f69;
+
+  --color-break: #f97316;
+  --color-break-soft: #ffe8dc;
+  --color-go: #16a34a;
+  --color-go-soft: #dcfce7;
+  --color-sky: #006190;
+
+  /* Cores de avatar: uma por pessoa, fixa durante a sessão. */
+  --color-avatar-tomato: #f4442e;
+  --color-avatar-blue: #006190;
+  --color-avatar-orange: #f97316;
+  --color-avatar-green: #16a34a;
+  --color-avatar-purple: #7c3aed;
+  --color-avatar-pink: #db2777;
+  --color-avatar-cyan: #0891b2;
+  --color-avatar-brown: #a33d29;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --shadow-card: 0 1px 2px rgb(27 28 27 / 0.04), 0 12px 32px rgb(244 68 46 / 0.06);
+  --shadow-cta: 0 10px 22px rgb(244 68 46 / 0.28);
+  --shadow-float: 0 18px 48px rgb(27 28 27 / 0.22);
+
+  --animate-rise: rise 2.4s ease-out forwards;
+  --animate-pop: pop 180ms ease-out;
+
+  @keyframes rise {
+    0% {
+      opacity: 0;
+      transform: translateY(6px) scale(0.8);
+    }
+    15% {
+      opacity: 1;
+      transform: translateY(0) scale(1.15);
+    }
+    80% {
+      opacity: 1;
+      transform: translateY(-4px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-10px) scale(1);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role='radio'],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Sobre o tomate o contorno escuro some: troca para branco. */
+  .on-tomato :focus-visible {
+    outline-color: #fff;
+  }
+
+  dialog::backdrop {
+    background: rgb(27 28 27 / 0.45);
+  }
+
+  ::placeholder {
+    color: var(--color-ink-mute);
+    opacity: 0.75;
+  }
+}
+
+/* Títulos de tela, de cartão e de diálogo, e os dígitos do timer. */
+@utility title {
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+@utility digits {
+  font-weight: 800;
+  font-style: italic;
+  /* Todos os dígitos com a mesma largura: o relógio não treme quando 00:08 vira 00:07. */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  /*
+   * A Manrope não tem itálico de verdade: o navegador inclina as letras a partir
+   * da base, e o corpo dos dígitos vai uns 0,09em para a direita. O espaçamento
+   * negativo depois do último dígito soma mais 0,015em. Este recuo devolve o
+   * relógio ao centro. Só vale em elementos de bloco (use o componente Clock).
+   */
+  translate: -0.105em 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

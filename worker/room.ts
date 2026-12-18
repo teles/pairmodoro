@@ -1,0 +1,358 @@
+/**
+ * Uma sala = um Durable Object. As regras moram em `shared/room.ts`; aqui ficam
+ * só o transporte (WebSocket com hibernação), a gravação e o alarme.
+ */
+import { DurableObject } from 'cloudflare:workers'
+import {
+  CLOSE_KICKED,
+  CLOSE_LEFT,
+  CLOSE_REJECTED,
+  MAX_MEMBERS,
+  PING,
+  PONG,
+  type RejectReason,
+  type RhythmId,
+  type ServerMessage,
+} from '../shared/protocol.ts'
+import { toPreview, type RoomPreview } from '../shared/preview.ts'
+import {
+  apply,
+  createRoom,
+  disconnect,
+  isExpired,
+  join,
+  nextDeadline,
+  tick,
+  type Effect,
+  type RoomRecord,
+} from '../shared/room.ts'
+import { fitsInFrame, isRhythmAllowed, parseEvent } from './events.ts'
+import { fail } from './http.ts'
+
+const RECORD_KEY = 'record'
+
+const THROTTLE_WINDOW_MS = 10_000
+const THROTTLE_EVENTS = 20
+/** Quem insiste muito além do limite perde a conexão: cada quadro recebido conta na cota diária. */
+const FLOOD_EVENTS = 100
+const CLOSE_POLICY_VIOLATION = 1008
+
+/** Folga para várias abas por pessoa e para quem chega com a sala cheia e precisa ouvir o "não". */
+const MAX_SOCKETS = MAX_MEMBERS * 4
+const HELLO_TIMEOUT_MS = 10_000
+const IDLE_RECHECK_MS = 60 * 60 * 1000
+
+export interface NewRoom {
+  slug: string
+  name: string
+  rhythm: RhythmId
+  ownerKey: string
+}
+
+/** O que cada conexão carrega consigo e sobrevive à hibernação. */
+interface Session {
+  /** `null` até o `hello` ser aceito. */
+  memberId: string | null
+  since: number
+}
+
+function sessionOf(ws: WebSocket): Session {
+  return (ws.deserializeAttachment() as Session | null) ?? { memberId: null, since: 0 }
+}
+
+function send(ws: WebSocket, message: ServerMessage): void {
+  try {
+    ws.send(JSON.stringify(message))
+  } catch {
+    // A conexão já estava fechando: não há para quem entregar.
+  }
+}
+
+function close(ws: WebSocket, code?: number, reason?: string): void {
+  try {
+    ws.close(code, reason)
+  } catch {
+    // Já fechada.
+  }
+}
+
+function reject(ws: WebSocket, reason: RejectReason): void {
+  send(ws, { type: 'rejected', reason })
+  close(ws, CLOSE_REJECTED, reason)
+}
+
+export class Room extends DurableObject<Env> {
+  /** Cópia do que está gravado. `undefined`: ainda não leu. `null`: a sala não existe. */
+  private record: RoomRecord | null | undefined = undefined
+  /** Alarme que esta instância sabe que está agendado. */
+  private alarmAt: number | null = null
+  private readonly windows = new WeakMap<WebSocket, { start: number; count: number }>()
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    // Quem responde ao `ping` é o runtime: a sala continua dormindo e não gasta cota.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
+  }
+
+  /** Cria a sala neste endereço. Devolve `false` se já existe uma sala viva aqui. */
+  async create(input: NewRoom): Promise<boolean> {
+    const now = Date.now()
+    const existing = this.load()
+    if (existing) {
+      if (!isExpired(existing, now)) return false
+      await this.destroy()
+    }
+    const record = createRoom({ ...input, now })
+    this.store(record)
+    await this.schedule(record)
+    return true
+  }
+
+  preview(): RoomPreview | null {
+    const now = Date.now()
+    const stored = this.load()
+    if (!stored || isExpired(stored, now)) return null
+    // Só para a vista: se o alarme estiver atrasado, a prévia já mostra a fase certa.
+    // Nada é gravado aqui; quem grava a virada é o alarme.
+    return toPreview(tick(stored, now).record.state, now)
+  }
+
+  /** Só recebe o upgrade de WebSocket; o Worker já conferiu o cabeçalho. */
+  fetch(): Response {
+    const now = Date.now()
+    const stored = this.load()
+    if (!stored || isExpired(stored, now)) return fail(404, 'not_found')
+
+    const hasRoom = this.hasRoomForSocket(now)
+    const pair = new WebSocketPair()
+    this.ctx.acceptWebSocket(pair[1])
+    pair[1].serializeAttachment({ memberId: null, since: now } satisfies Session)
+    if (!hasRoom) reject(pair[1], 'full')
+    return new Response(null, { status: 101, webSocket: pair[0] })
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    // Depois de uma recusa ou expulsão, o navegador ainda pode mandar o que estava na fila.
+    if (ws.readyState !== WebSocket.OPEN) return
+    const now = Date.now()
+
+    const pace = this.pace(ws, now)
+    if (pace === 'flood') return close(ws, CLOSE_POLICY_VIOLATION, 'too_fast')
+    if (pace === 'limited') return send(ws, { type: 'error', code: 'too_fast' })
+
+    const event = typeof message === 'string' && fitsInFrame(message) ? parseEvent(message) : null
+    if (!event) return send(ws, { type: 'error', code: 'invalid' })
+
+    const stored = this.load()
+    if (!stored || isExpired(stored, now)) return reject(ws, 'not_found')
+    // O alarme pode atrasar: põe as fases em dia antes de julgar o evento.
+    const record = tick(stored, now).record
+    const session = sessionOf(ws)
+
+    let next = record
+    let reply: ServerMessage | null = null
+    let effects: Effect[] = []
+
+    if (session.memberId === null) {
+      if (event.type !== 'hello') {
+        reply = { type: 'error', code: 'not_joined' }
+      } else {
+        const result = join(record, event, now)
+        if (result.memberId === null) {
+          reply = { type: 'rejected', reason: result.rejected ?? 'invalid' }
+        } else {
+          next = result.record
+          ws.serializeAttachment({ ...session, memberId: result.memberId } satisfies Session)
+        }
+      }
+    } else if (
+      event.type === 'hello' ||
+      (event.type === 'set_rhythm' && !isRhythmAllowed(event.rhythm, this.env))
+    ) {
+      reply = { type: 'error', code: 'invalid' }
+    } else {
+      const result = apply(record, session.memberId, event, now)
+      if (result.ok) {
+        next = result.record
+        effects = result.effects
+      } else {
+        reply = { type: 'error', code: result.error ?? 'invalid' }
+      }
+    }
+
+    await this.commit(next, now)
+    if (reply?.type === 'rejected') reject(ws, reply.reason)
+    else if (reply) send(ws, reply)
+    for (const effect of effects) this.perform(next, effect)
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    // A documentação pede a resposta ao Close nas conexões com hibernação. Os códigos
+    // reservados não podem ser reenviados: nesses casos a resposta vai sem código.
+    const sendable = code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)
+    if (sendable) close(ws, code, reason)
+    else close(ws)
+    await this.release(ws)
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    close(ws, 1011, 'error')
+    await this.release(ws)
+  }
+
+  async alarm(): Promise<void> {
+    this.alarmAt = null
+    const now = Date.now()
+    let record = this.load()
+    if (!record) return
+
+    // Se o aviso de uma conexão fechada se perder (queda da instância, por exemplo), a
+    // pessoa ficaria "conectada" para sempre e a sala nunca expiraria.
+    for (const memberId of this.ghosts(record)) record = disconnect(record, memberId, now)
+
+    if (isExpired(record, now)) {
+      await this.destroy()
+      return
+    }
+    record = tick(record, now).record
+    if (record !== this.record) {
+      this.store(record)
+      this.broadcast(record, now)
+    }
+    // Depois do `tick`, o único prazo que pode continuar vencido é o de expiração, quando
+    // ainda há alguém conectado numa sala parada há mais de 24 h. Sem este piso, o alarme
+    // voltaria a disparar na hora, em laço.
+    await this.schedule(record, nextDeadline(record) <= now ? now + IDLE_RECHECK_MS : 0)
+  }
+
+  private load(): RoomRecord | null {
+    if (this.record === undefined) {
+      this.record = this.ctx.storage.kv.get<RoomRecord>(RECORD_KEY) ?? null
+    }
+    return this.record
+  }
+
+  private store(record: RoomRecord): void {
+    this.ctx.storage.kv.put(RECORD_KEY, record)
+    this.record = record
+  }
+
+  /** Grava o que mudou, reagenda o alarme e avisa quem está na sala. */
+  private async commit(next: RoomRecord, now: number): Promise<void> {
+    if (next === this.record) return
+    // Só acontece quando a última pessoa sai de uma sala parada há mais de 24 h.
+    if (isExpired(next, now)) return this.destroy()
+    this.store(next)
+    await this.schedule(next)
+    this.broadcast(next, now)
+  }
+
+  private async schedule(record: RoomRecord, notBefore = 0): Promise<void> {
+    const at = Math.max(nextDeadline(record), notBefore)
+    // Alarme adiantado não faz mal: acorda, não acha nada vencido e reagenda. Por isso só
+    // regrava quando o novo prazo é mais cedo, o que poupa uma escrita em quase todo evento.
+    if (this.alarmAt !== null && this.alarmAt <= at) return
+    this.alarmAt = at
+    await this.ctx.storage.setAlarm(at)
+  }
+
+  private async destroy(): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) reject(ws, 'not_found')
+    this.record = null
+    this.alarmAt = null
+    await this.ctx.storage.deleteAlarm()
+    await this.ctx.storage.deleteAll()
+  }
+
+  /** Marca a pessoa como desconectada, mas só quando a última aba dela fecha. */
+  private async release(ws: WebSocket): Promise<void> {
+    const { memberId } = sessionOf(ws)
+    const stored = this.load()
+    if (memberId === null || !stored) return
+
+    const hasAnotherTab = this.ctx
+      .getWebSockets()
+      .some(
+        (other) =>
+          other !== ws &&
+          other.readyState === WebSocket.OPEN &&
+          sessionOf(other).memberId === memberId,
+      )
+    // Erro e fechamento podem chegar para a mesma conexão: a segunda vez não muda nada.
+    const member = stored.state.members.find((item) => item.id === memberId)
+    if (hasAnotherTab || !member?.connected) return
+
+    const now = Date.now()
+    await this.commit(disconnect(tick(stored, now).record, memberId, now), now)
+  }
+
+  /** Quem a sala dá como conectado, mas não tem nenhuma conexão aberta. */
+  private ghosts(record: RoomRecord): string[] {
+    const online = new Set<string>()
+    for (const [, memberId] of this.audience(record)) online.add(memberId)
+    return record.state.members
+      .filter((member) => member.connected && !online.has(member.id))
+      .map((member) => member.id)
+  }
+
+  /** Conexões abertas de quem está na sala. Quem ainda não disse `hello` fica de fora. */
+  private audience(record: RoomRecord): [WebSocket, string][] {
+    const members = new Set(record.state.members.map((member) => member.id))
+    const out: [WebSocket, string][] = []
+    for (const ws of this.ctx.getWebSockets()) {
+      const { memberId } = sessionOf(ws)
+      if (memberId !== null && members.has(memberId) && ws.readyState === WebSocket.OPEN) {
+        out.push([ws, memberId])
+      }
+    }
+    return out
+  }
+
+  private broadcast(record: RoomRecord, now: number): void {
+    for (const [ws, you] of this.audience(record)) {
+      send(ws, { type: 'state', state: record.state, you, now })
+    }
+  }
+
+  private perform(record: RoomRecord, effect: Effect): void {
+    if (effect.type === 'reaction') {
+      for (const [ws] of this.audience(record)) send(ws, effect)
+      return
+    }
+    for (const ws of this.ctx.getWebSockets()) {
+      if (sessionOf(ws).memberId !== effect.memberId) continue
+      if (effect.reason === 'kicked') {
+        send(ws, { type: 'rejected', reason: 'kicked' })
+        close(ws, CLOSE_KICKED, 'kicked')
+      } else {
+        close(ws, CLOSE_LEFT, 'left')
+      }
+    }
+  }
+
+  /** Diz se cabe mais uma conexão, dispensando antes as que abriram e nunca disseram `hello`. */
+  private hasRoomForSocket(now: number): boolean {
+    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN)
+    if (open.length < MAX_SOCKETS) return true
+    let freed = 0
+    for (const ws of open) {
+      const session = sessionOf(ws)
+      if (session.memberId === null && now - session.since > HELLO_TIMEOUT_MS) {
+        reject(ws, 'invalid')
+        freed += 1
+      }
+    }
+    return open.length - freed < MAX_SOCKETS
+  }
+
+  private pace(ws: WebSocket, now: number): 'ok' | 'limited' | 'flood' {
+    let window = this.windows.get(ws)
+    if (!window || now - window.start >= THROTTLE_WINDOW_MS) {
+      window = { start: now, count: 0 }
+      this.windows.set(ws, window)
+    }
+    window.count += 1
+    if (window.count > FLOOD_EVENTS) return 'flood'
+    return window.count > THROTTLE_EVENTS ? 'limited' : 'ok'
+  }
+}

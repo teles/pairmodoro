@@ -1,0 +1,201 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'wouter'
+import type { RoomPreview } from '@shared/preview'
+import { getRoomPreview } from '../api/client'
+import { useT } from '../i18n'
+import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
+import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
+import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
+import { formatClock } from '../room/time'
+import { roomUrl } from '../room/view'
+import { remainingMs } from '@shared/room'
+import { WARNING_MS } from '@shared/protocol'
+import { RoomError, RoomFull, RoomKicked, RoomLoading, RoomMissing } from './ClosedScreen'
+import { JoinScreen } from './JoinScreen'
+import type { ActiveReaction } from './room/context'
+import { RoomScreen } from './room/RoomScreen'
+
+type Stage =
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  | { kind: 'missing' }
+  | { kind: 'kicked' }
+  | { kind: 'join'; preview: RoomPreview; clockOffset: number }
+  | { kind: 'full'; preview: RoomPreview }
+  | { kind: 'room'; profile: Profile }
+
+const PREVIEW_REFRESH_MS = 8000
+
+/** Tudo o que acontece em `/r/:slug`: prévia, antessala, a sala e os becos sem saída. */
+export function RoomRoute({ slug }: { slug: string }) {
+  const [, navigate] = useLocation()
+  const [stage, setStage] = useState<Stage>(() => {
+    const profile = loadProfile()
+    // Quem já entrou nesta aba (ou acabou de criar a sala) volta direto, sem antessala.
+    return hasJoined(slug) && profile ? { kind: 'room', profile } : { kind: 'loading' }
+  })
+
+  const look = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const preview = await getRoomPreview(slug, signal)
+        if (!preview) return setStage({ kind: 'missing' })
+        // A diferença entre o relógio do servidor e o daqui é medida quando a prévia chega.
+        const clockOffset = preview.now - Date.now()
+        setStage((current) => {
+          if (current.kind === 'room' || current.kind === 'kicked') return current
+          return preview.full ? { kind: 'full', preview } : { kind: 'join', preview, clockOffset }
+        })
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setStage((current) => (current.kind === 'loading' ? { kind: 'error' } : current))
+      }
+    },
+    [slug],
+  )
+
+  // Fora da sala, a prévia é renovada para a contagem e as vagas não ficarem velhas.
+  const watching = stage.kind === 'loading' || stage.kind === 'join' || stage.kind === 'full'
+  useEffect(() => {
+    if (!watching) return
+    const controller = new AbortController()
+    // oxlint-disable-next-line react/set-state-in-effect -- busca de dados: o estado só muda quando a resposta chega
+    void look(controller.signal)
+    const id = setInterval(() => void look(controller.signal), PREVIEW_REFRESH_MS)
+    return () => {
+      controller.abort()
+      clearInterval(id)
+    }
+  }, [watching, look])
+
+  const closed = useCallback(
+    (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => {
+      markJoined(slug, false)
+      if (reason === 'left') navigate('/')
+      else if (reason === 'kicked') setStage({ kind: 'kicked' })
+      else if (reason === 'not_found') setStage({ kind: 'missing' })
+      else setStage({ kind: 'loading' })
+    },
+    [slug, navigate],
+  )
+
+  switch (stage.kind) {
+    case 'loading':
+      return <RoomLoading />
+    case 'error':
+      return <RoomError onRetry={() => setStage({ kind: 'loading' })} />
+    case 'missing':
+      return <RoomMissing />
+    case 'kicked':
+      return <RoomKicked onRejoin={() => setStage({ kind: 'loading' })} />
+    case 'full':
+      return <RoomFull preview={stage.preview} />
+    case 'join':
+      return (
+        <Antechamber
+          preview={stage.preview}
+          clockOffset={stage.clockOffset}
+          onJoin={(profile) => {
+            saveProfile(profile)
+            markJoined(slug, true)
+            setStage({ kind: 'room', profile })
+          }}
+        />
+      )
+    case 'room':
+      return <ConnectedRoom slug={slug} profile={stage.profile} onClosed={closed} />
+  }
+}
+
+function Antechamber({
+  preview,
+  clockOffset,
+  onJoin,
+}: {
+  preview: RoomPreview
+  clockOffset: number
+  onJoin: (profile: Profile) => void
+}) {
+  const now = useServerNow(clockOffset, 500)
+  return <JoinScreen preview={preview} now={now} initial={loadProfile()} onJoin={onJoin} />
+}
+
+function ConnectedRoom({
+  slug,
+  profile,
+  onClosed,
+}: {
+  slug: string
+  profile: Profile
+  onClosed: (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => void
+}) {
+  const t = useT()
+  const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile })
+  const now = useServerNow(snapshot.clockOffset)
+  const [sound, setSound] = useState(soundEnabled)
+  const [reactions, setReactions] = useState<ActiveReaction[]>([])
+  const { state, status, closedReason } = snapshot
+
+  useEffect(() => {
+    if (status === 'closed' && closedReason) onClosed(closedReason)
+  }, [status, closedReason, onClosed])
+
+  // Reações passam pela tela e somem: não fazem parte do estado da sala.
+  useEffect(() => {
+    let next = 0
+    return connection.onReaction((event) => {
+      const id = (next += 1)
+      setReactions((list) => [...list, { id, ...event }])
+      setTimeout(() => setReactions((list) => list.filter((item) => item.id !== id)), 2400)
+    })
+  }, [connection])
+
+  const remaining = state ? remainingMs(state, now) : 0
+  const phase = state?.phase
+  const cycle = state?.cycle
+  const warning = phase === 'break' && remaining <= WARNING_MS
+
+  // Som nas viradas de fase. A primeira fase vista ao entrar não toca nada.
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (!phase) return
+    const mark = `${phase}:${cycle}`
+    const before = seen.current
+    seen.current = mark
+    if (before === null || before === mark || !sound) return
+    if (phase === 'focus') playCue('focus')
+    else if (phase === 'break') playCue('break')
+    else if (phase === 'ended') playCue('end')
+  }, [phase, cycle, sound])
+
+  useEffect(() => {
+    if (warning && sound) playCue('warning')
+  }, [warning, sound])
+
+  const label =
+    !state || phase === 'lobby' || phase === 'ended'
+      ? (state?.name ?? 'Pairmodoro')
+      : `${formatClock(remaining)} · ${phase === 'focus' ? t.room.phase.focus : t.room.phase.break} · ${state.name}`
+  useDocumentTitle(state ? `${label} | Pairmodoro` : 'Pairmodoro')
+
+  if (!state || !snapshot.you) return <RoomLoading />
+
+  return (
+    <RoomScreen
+      state={state}
+      you={snapshot.you}
+      now={now}
+      reconnecting={status === 'reconnecting'}
+      lastError={snapshot.lastError}
+      reactions={reactions}
+      sound={sound}
+      shareUrl={roomUrl(slug)}
+      send={(event) => connection.send(event)}
+      onLeave={(successorId) => connection.leave(successorId)}
+      onToggleSound={() => {
+        setSoundEnabled(!sound)
+        setSound(!sound)
+      }}
+    />
+  )
+}

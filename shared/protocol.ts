@@ -1,0 +1,172 @@
+/**
+ * Contrato entre o navegador e a sala (Durable Object ou simulador do MSW).
+ * Este arquivo só tem tipos e constantes: a lógica fica em `room.ts`.
+ */
+
+export const MAX_MEMBERS = 8
+export const ROOM_TTL_MS = 24 * 60 * 60 * 1000
+export const DISCONNECT_GRACE_MS = 2 * 60 * 1000
+export const EXTEND_MS = 5 * 60 * 1000
+export const WARNING_MS = 30 * 1000
+
+export const MAX_NAME_LENGTH = 24
+export const MAX_TASK_LENGTH = 80
+export const MAX_GOAL_LENGTH = 80
+export const MAX_CHAT_LENGTH = 280
+export const MAX_CHAT_HISTORY = 50
+
+export type RhythmId = '25-5' | '50-10' | 'demo'
+
+export interface Rhythm {
+  id: RhythmId
+  focusMs: number
+  breakMs: number
+  cycles: number
+}
+
+const MINUTE = 60 * 1000
+
+export const RHYTHMS: Record<RhythmId, Rhythm> = {
+  '25-5': { id: '25-5', focusMs: 25 * MINUTE, breakMs: 5 * MINUTE, cycles: 4 },
+  '50-10': { id: '50-10', focusMs: 50 * MINUTE, breakMs: 10 * MINUTE, cycles: 2 },
+  // Só para desenvolvimento: ciclos de segundos, para ver a sala mudar de fase.
+  demo: { id: 'demo', focusMs: 40 * 1000, breakMs: 45 * 1000, cycles: 2 },
+}
+
+export const PUBLIC_RHYTHMS: RhythmId[] = ['25-5', '50-10']
+
+export type Phase = 'lobby' | 'focus' | 'break' | 'ended'
+export type Control = 'admin' | 'everyone'
+export type Checkin = 'done' | 'continue' | 'distracted'
+export type GoalResult = 'reached' | 'partial' | 'later'
+export type Reaction = 'thumbs_up' | 'coffee'
+export type RequestKind = 'pause' | 'extend'
+
+export const AVATAR_COLORS = [
+  'tomato',
+  'blue',
+  'orange',
+  'green',
+  'purple',
+  'pink',
+  'cyan',
+  'brown',
+] as const
+export type AvatarColor = (typeof AVATAR_COLORS)[number]
+
+export interface CycleLog {
+  cycle: number
+  task: string
+  done: boolean
+}
+
+export interface Member {
+  id: string
+  name: string
+  color: AvatarColor
+  connected: boolean
+  disconnectedAt: number | null
+  /** "Volto já": a pessoa saiu da mesa, o timer do grupo continua. */
+  away: boolean
+  /** Tarefa do ciclo atual, ou do próximo quando a sala está na pausa. */
+  task: string
+  taskDone: boolean
+  /** Resposta de "Como foi o seu foco?" na pausa atual. */
+  checkin: Checkin | null
+  joinedAt: number
+  log: CycleLog[]
+}
+
+export interface ChatMessage {
+  id: string
+  memberId: string
+  name: string
+  color: AvatarColor
+  text: string
+  at: number
+}
+
+export interface RoomRequest {
+  id: string
+  memberId: string
+  kind: RequestKind
+  at: number
+}
+
+export interface RoomState {
+  slug: string
+  name: string
+  createdAt: number
+  lastActiveAt: number
+  rhythm: RhythmId
+  control: Control
+  goal: string
+  goalResult: GoalResult | null
+  phase: Phase
+  /** Ciclo atual, de 1 até `RHYTHMS[rhythm].cycles`. */
+  cycle: number
+  /** Hora (epoch ms) em que a fase termina. `null` fora de foco e pausa, ou com o foco pausado. */
+  phaseEndsAt: number | null
+  phaseStartedAt: number | null
+  paused: { remainingMs: number; by: string } | null
+  adminId: string | null
+  /** Quem controla o timer enquanto a pessoa admin está sem conexão. */
+  actingAdminId: string | null
+  members: Member[]
+  /** Só existe durante a pausa: some quando o foco começa. */
+  chat: ChatMessage[]
+  requests: RoomRequest[]
+  focusedMs: number
+  restedMs: number
+}
+
+export type ClientEvent =
+  | { type: 'hello'; key: string; name: string; color: AvatarColor }
+  | { type: 'set_task'; text: string }
+  | { type: 'toggle_done' }
+  | { type: 'set_goal'; text: string }
+  | { type: 'set_rhythm'; rhythm: RhythmId }
+  | { type: 'set_control'; control: Control }
+  | { type: 'start' }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'skip' }
+  | { type: 'extend' }
+  | { type: 'end' }
+  | { type: 'again' }
+  | { type: 'set_goal_result'; result: GoalResult }
+  | { type: 'away'; on: boolean }
+  | { type: 'checkin'; result: Checkin }
+  | { type: 'chat'; text: string }
+  | { type: 'request'; kind: RequestKind }
+  | { type: 'resolve_request'; id: string; accept: boolean }
+  | { type: 'react'; emoji: Reaction }
+  | { type: 'kick'; memberId: string }
+  | { type: 'transfer_admin'; memberId: string }
+  | { type: 'leave'; successorId?: string }
+
+export type RoomEvent = Exclude<ClientEvent, { type: 'hello' }>
+
+export type RejectReason = 'full' | 'not_found' | 'kicked' | 'invalid'
+
+export type ErrorCode =
+  | 'not_allowed'
+  | 'wrong_phase'
+  | 'invalid'
+  | 'not_joined'
+  | 'too_fast'
+
+export type ServerMessage =
+  | { type: 'state'; state: RoomState; you: string; now: number }
+  | { type: 'reaction'; memberId: string; emoji: Reaction }
+  | { type: 'rejected'; reason: RejectReason }
+  | { type: 'error'; code: ErrorCode }
+
+/** Mensagens de manutenção da conexão, respondidas sem acordar a sala. */
+export const PING = 'ping'
+export const PONG = 'pong'
+
+/** Códigos de fechamento do WebSocket usados pela sala. */
+export const CLOSE_REJECTED = 4001
+export const CLOSE_KICKED = 4002
+export const CLOSE_LEFT = 4003

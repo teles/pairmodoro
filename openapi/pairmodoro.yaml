@@ -1,0 +1,252 @@
+openapi: 3.1.0
+info:
+  title: Pairmodoro API
+  version: 1.0.0
+  summary: Salas de pomodoro em grupo, sem cadastro.
+  description: |
+    A API HTTP cria salas e mostra a prévia de uma sala para quem recebeu o link.
+    Tudo o que acontece dentro da sala (timer, tarefas, chat da pausa) passa por um
+    WebSocket por sala. As mensagens desse WebSocket estão tipadas em
+    `shared/protocol.ts` (`ClientEvent` e `ServerMessage`).
+  license:
+    name: UNLICENSED
+    identifier: UNLICENSED
+servers:
+  - url: /
+    description: Mesmo domínio do site
+tags:
+  - name: rooms
+    description: Salas
+  - name: meta
+    description: Estado do serviço
+paths:
+  /api/health:
+    get:
+      tags: [meta]
+      operationId: getHealth
+      summary: Diz se o serviço está no ar
+      responses:
+        '200':
+          description: Serviço no ar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /api/rooms:
+    post:
+      tags: [rooms]
+      operationId: createRoom
+      summary: Cria uma sala temporária
+      description: |
+        A sala nasce vazia. Quem criou entra em seguida pelo WebSocket com a mesma
+        `ownerKey` e vira admin. Sem uso por 24 horas, a sala deixa de existir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomRequest'
+      responses:
+        '201':
+          description: Sala criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: Não foi possível achar um endereço livre para a sala
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/rooms/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags: [rooms]
+      operationId: getRoomPreview
+      summary: Prévia da sala para quem vai entrar
+      responses:
+        '200':
+          description: Sala encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomPreview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/rooms/{slug}/ws:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags: [rooms]
+      operationId: connectRoom
+      summary: Abre o WebSocket da sala
+      description: |
+        Depois de conectar, a primeira mensagem do navegador é
+        `{"type":"hello","key":"...","name":"...","color":"..."}`. A sala responde
+        com `{"type":"state",...}` a cada mudança. O texto `ping` é respondido com
+        `pong` sem acordar a sala.
+      responses:
+        '101':
+          description: Conexão aceita
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          description: O pedido não é um upgrade de WebSocket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: Endereço da sala, como em `/r/lontra-calma`
+      schema:
+        type: string
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+        minLength: 3
+        maxLength: 48
+      example: lontra-calma
+  responses:
+    BadRequest:
+      description: Pedido inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: A sala não existe ou expirou
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Muitas salas criadas em pouco tempo
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Health:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid, not_found, rate_limited, unavailable, upgrade_required]
+        message:
+          type: string
+    RhythmId:
+      type: string
+      description: '`demo` (ciclos de segundos) só é aceito em desenvolvimento.'
+      enum: ['25-5', '50-10', demo]
+    Locale:
+      type: string
+      enum: [pt-BR, en, es]
+    Phase:
+      type: string
+      enum: [lobby, focus, break, ended]
+    AvatarColor:
+      type: string
+      enum: [tomato, blue, orange, green, purple, pink, cyan, brown]
+    CreateRoomRequest:
+      type: object
+      required: [rhythm, locale, ownerKey]
+      properties:
+        rhythm:
+          $ref: '#/components/schemas/RhythmId'
+        locale:
+          $ref: '#/components/schemas/Locale'
+        ownerKey:
+          type: string
+          description: Chave secreta do navegador de quem cria. Nunca é devolvida.
+          minLength: 16
+          maxLength: 64
+    CreatedRoom:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          example: lontra-calma
+        name:
+          type: string
+          example: Lontra Calma
+    PreviewMember:
+      type: object
+      required: [name, color, admin, connected]
+      properties:
+        name:
+          type: string
+        color:
+          $ref: '#/components/schemas/AvatarColor'
+        admin:
+          type: boolean
+        connected:
+          type: boolean
+    RoomPreview:
+      type: object
+      required:
+        - slug
+        - name
+        - rhythm
+        - phase
+        - cycle
+        - cycles
+        - phaseEndsAt
+        - paused
+        - now
+        - goal
+        - members
+        - capacity
+        - full
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        rhythm:
+          $ref: '#/components/schemas/RhythmId'
+        phase:
+          $ref: '#/components/schemas/Phase'
+        cycle:
+          type: integer
+          minimum: 1
+        cycles:
+          type: integer
+          minimum: 1
+        phaseEndsAt:
+          description: Hora em que a fase termina, em milissegundos desde 1970. Nulo fora de foco e pausa.
+          type: [integer, 'null']
+          format: int64
+        paused:
+          type: boolean
+        now:
+          description: Relógio do servidor, para o navegador acertar a contagem.
+          type: integer
+          format: int64
+        goal:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewMember'
+        capacity:
+          type: integer
+          example: 8
+        full:
+          type: boolean
