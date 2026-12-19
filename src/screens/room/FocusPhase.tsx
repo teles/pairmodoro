@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil } from 'lucide-react'
+import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_TASK_LENGTH } from '@shared/protocol'
 import { phaseDurationMs } from '@shared/room'
@@ -11,7 +11,7 @@ import type { PhaseProps } from './context'
 import { PersonRow } from './People'
 
 /** Foco: relógio grande e a conversa da sessão só para leitura. Escrever, só na pausa. */
-export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: PhaseProps) {
+export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, ambient, onAmbient }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, controller, iControlTimer, remaining, lastCycle } = view
   const paused = state.paused
@@ -70,7 +70,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
 
         <div
           className={cx(
-            'mt-6 w-full max-w-md rounded-lg bg-surface p-4 text-left text-ink',
+            'on-surface mt-6 w-full max-w-md rounded-lg bg-surface p-4 text-left text-ink',
             onTomato ? 'shadow-float' : 'border border-line shadow-card',
           )}
         >
@@ -116,13 +116,25 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
           >
             ☕
           </Button>
+          {/* Som ambiente: só de quem clica, então funciona mesmo sem conexão. */}
+          <Button
+            variant="inverse"
+            size="lg"
+            aria-pressed={ambient.on}
+            aria-label={t.focus.ambientToggle(t.settings.ambientOption[ambient.kind])}
+            className={cx('!min-h-12 !px-4 text-sm', ambient.on && 'ring-2 ring-ink')}
+            icon={ambient.on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+            onClick={() => onAmbient({ ...ambient, on: !ambient.on })}
+          >
+            {t.settings.ambientOption[ambient.kind]}
+          </Button>
         </div>
         {me.away && (
           <p className="mt-3 rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-ink">{t.focus.awayNote}</p>
         )}
       </section>
 
-      <Card tone={onTomato ? 'cream' : 'plain'} className="text-ink">
+      <Card tone={onTomato ? 'cream' : 'plain'} className="on-surface text-ink">
         <CardHeader
           title={t.focus.nowTitle}
           aside={<Chip tone="white" className="border border-line">{t.common.people(state.members.length)}</Chip>}

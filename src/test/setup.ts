@@ -6,6 +6,8 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
   sessionStorage.clear()
+  // O tema escolhido num teste não vaza para o próximo.
+  delete document.documentElement.dataset.theme
 })
 
 // O jsdom ainda não abre <dialog> como modal.

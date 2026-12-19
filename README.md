@@ -15,6 +15,12 @@ pausa. Quem liga os avisos recebe uma notificação do navegador quando o foco e
 se a aba não estiver à vista. Isso funciona com a aba aberta em segundo plano; com ela fechada,
 não. No iPhone, só com o site adicionado à tela de início.
 
+O botão "Ajustes" da sala junta o que vale só para quem está olhando: som ambiente (chuva, café
+ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do navegador e tema
+(claro, escuro ou o do sistema). O som ambiente toca só durante o foco e é gerado no próprio
+navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
+num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
+
 ## Rodando
 
 Precisa de Node 22 ou mais novo e de pnpm 10.
@@ -100,7 +106,9 @@ Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão vi
 - Avatares são um círculo de cor sólida com a inicial; a cor é fixa por pessoa.
 - Seletores retangulares: a escolha fica tomate, as outras cinza claro.
 - Sobre o fundo tomate do foco, texto pequeno vai em pílulas ou cartões brancos.
-- Modo escuro: segue a preferência do sistema, sem botão. O fundo é um marrom quase preto e o
+- Modo escuro: segue a preferência do sistema, ou a escolha feita no botão de tema. A escolha
+  vira o atributo `data-theme` do `<html>`, aplicado antes da primeira pintura por
+  `public/theme.js` para a tela não piscar. O fundo é um marrom quase preto e o
   tomate, o laranja e o verde não mudam. Fundos de cartão, campo e diálogo usam `bg-surface`
   (nunca `bg-white`), para trocarem de cor sozinhos. No escuro, a tela de foco não fica toda
   tomate: o fundo é escuro e o tomate vai só para o anel do relógio (`useTomatoFocus`).

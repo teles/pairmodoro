@@ -1,5 +1,6 @@
 import type { Reaction, RoomEvent } from '@shared/protocol'
 import type { Member } from '@shared/protocol'
+import type { AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
 import type { RoomView } from '../../room/view'
 
@@ -24,6 +25,9 @@ export interface PhaseProps {
   /** Avisos do navegador no fim do foco e da pausa. */
   notify: NotifyStatus
   onToggleNotify: () => void
+  /** Som ambiente de quem está olhando: a pílula do foco liga e desliga. */
+  ambient: AmbientSettings
+  onAmbient: (next: AmbientSettings) => void
 }
 
 export const EMOJI: Record<Reaction, string> = { thumbs_up: '👍', coffee: '☕' }

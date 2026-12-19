@@ -99,15 +99,44 @@
 }
 
 /*
- * Modo escuro: segue a preferência do sistema, sem botão. Só as cores trocam; o tomate,
+ * Modo escuro: segue a preferência do sistema, ou a escolha feita em Ajustes (atributo
+ * data-theme no <html>, veja src/design/scheme.ts). Só as cores trocam; o tomate,
  * o laranja e o verde continuam os mesmos. Fundo marrom quase preto, puxado para o
  * vermelho como o resto da paleta. Contrastes conferidos: texto 14,7:1 sobre cartão,
  * texto apagado 7,4:1 ou mais, texto pequeno em tomate 6,1:1 ou mais.
  * A tela de foco deixa de ser toda tomate: fundo escuro, anel tomate (veja useTomatoFocus).
  */
 @layer base {
+  /* Tema escuro escolhido em Ajustes. Mesmos valores do bloco do sistema, logo abaixo:
+     src/design/scheme.test.ts confere que os dois continuam iguais. */
+  :root[data-theme='dark'] {
+    --color-surface: #251a17;
+    --color-cream: #1a1210;
+    --color-mist: #2e211e;
+    --color-fog: #352723;
+    --color-ash: #45332f;
+    --color-line: #3d2c28;
+
+    --color-ink: #f7edea;
+    --color-ink-soft: #cdb5af;
+    --color-ink-mute: #b39a94;
+
+    --color-tomato-soft: #5a2620;
+    --color-tomato-tint: #3a1d18;
+    --color-tomato-ink: #ff7c69;
+    --color-break-soft: #3d2414;
+    --color-break-ink: #ffa066;
+    --color-go-soft: #14301f;
+    --color-go-ink: #4ade80;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25);
+    --shadow-cta: 0 10px 22px rgb(244 68 46 / 0.22);
+    --shadow-float: 0 18px 48px rgb(0 0 0 / 0.45);
+  }
+
+  /* Tema do sistema: escuro quando o sistema pede e ninguém escolheu o claro. */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme='light']) {
       --color-surface: #251a17;
       --color-cream: #1a1210;
       --color-mist: #2e211e;
@@ -131,13 +160,21 @@
       --shadow-cta: 0 10px 22px rgb(244 68 46 / 0.22);
       --shadow-float: 0 18px 48px rgb(0 0 0 / 0.45);
     }
-
   }
 
   html {
     color-scheme: light dark;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+
+  /* Barras de rolagem e controles nativos seguem o tema escolhido. */
+  html[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  html[data-theme='dark'] {
+    color-scheme: dark;
   }
 
   body {
@@ -170,12 +207,21 @@
     outline-color: #fff;
   }
 
+  /* Cartão ou painel claro em cima do tomate: o contorno volta a ser escuro. */
+  .on-tomato .on-surface :focus-visible {
+    outline-color: var(--color-ink);
+  }
+
   dialog::backdrop {
     background: rgb(27 28 27 / 0.45);
   }
 
+  :root[data-theme='dark'] dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+
   @media (prefers-color-scheme: dark) {
-    dialog::backdrop {
+    :root:not([data-theme='light']) dialog::backdrop {
       background: rgb(0 0 0 / 0.6);
     }
   }

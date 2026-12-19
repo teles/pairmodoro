@@ -1,29 +1,30 @@
-import { Bell, BellOff, Check, Copy, LogOut, Volume2, VolumeX } from 'lucide-react'
+import { Check, Copy, LogOut } from 'lucide-react'
 import { Button, cx, Logo } from '../../design'
 import { useT } from '../../i18n'
 import { useCopied, useTomatoFocus } from '../../room/hooks'
+import type { AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
 import type { RoomView } from '../../room/view'
+import { SettingsMenu } from './SettingsMenu'
 
 export interface RoomHeaderProps {
   view: RoomView
   shareUrl: string
   sound: boolean
   notify: NotifyStatus
+  ambient: AmbientSettings
   onToggleSound: () => void
   onToggleNotify: () => void
+  onAmbient: (next: AmbientSettings) => void
   onLeave: () => void
 }
 
-/** Cabeçalho de dentro da sala: logo, bolinha de status e nome da sala; link, som, avisos e sair. */
-export function RoomHeader({ view, shareUrl, sound, notify, onToggleSound, onToggleNotify, onLeave }: RoomHeaderProps) {
+/** Cabeçalho de dentro da sala: logo, bolinha de status e nome da sala; link, ajustes e sair. */
+export function RoomHeader({ view, shareUrl, onLeave, ...settings }: RoomHeaderProps) {
   const t = useT()
   const [copied, copy] = useCopied()
   const onTomato = useTomatoFocus(view.state.phase)
   const variant = onTomato ? 'inverse' : 'outline'
-  const SoundIcon = sound ? Volume2 : VolumeX
-  const notifyOn = notify === 'on'
-  const NotifyIcon = notifyOn ? Bell : BellOff
 
   return (
     <header className={cx(!onTomato && 'border-b border-line')}>
@@ -47,29 +48,7 @@ export function RoomHeader({ view, shareUrl, sound, notify, onToggleSound, onTog
           >
             <span className="max-md:sr-only">{copied ? t.common.copied : t.common.copyLink}</span>
           </Button>
-          <Button
-            size="sm"
-            className="max-sm:px-2.5"
-            variant={variant}
-            aria-pressed={sound}
-            onClick={onToggleSound}
-            icon={<SoundIcon className="size-4" aria-hidden="true" />}
-          >
-            <span className="max-md:sr-only">{sound ? t.common.soundOn : t.common.soundOff}</span>
-          </Button>
-          {notify !== 'unsupported' && (
-            <Button
-              size="sm"
-              className="max-sm:px-2.5"
-              variant={variant}
-              aria-pressed={notifyOn}
-              title={notify === 'denied' ? t.lobby.notifyDenied : undefined}
-              onClick={onToggleNotify}
-              icon={<NotifyIcon className="size-4" aria-hidden="true" />}
-            >
-              <span className="max-md:sr-only">{notifyOn ? t.common.notifyOn : t.common.notifyOff}</span>
-            </Button>
-          )}
+          <SettingsMenu {...settings} variant={variant} />
           <Button size="sm" variant={variant} className="max-sm:px-2.5" onClick={onLeave} icon={<LogOut className="size-4" aria-hidden="true" />}>
             <span className="max-sm:sr-only">{t.common.leave}</span>
           </Button>

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
 import { renderApp } from '../../test/render'
@@ -168,12 +168,28 @@ describe('Sala em foco', () => {
     expect(screen.queryByText('Frete resolvido, era arredondamento.')).not.toBeInTheDocument()
   })
 
-  it('liga os avisos pela antessala e mostra o estado no cabeçalho', async () => {
+  it('liga os avisos pela antessala e mostra o estado em Ajustes', async () => {
     const onToggleNotify = vi.fn()
     const { user } = open('Bruno', new Scenario(), { onToggleNotify })
-    expect(button('Avisos desligados')).toHaveAttribute('aria-pressed', 'false')
     await user.click(button('Ativar avisos'))
     expect(onToggleNotify).toHaveBeenCalledTimes(1)
+    await user.click(button('Ajustes'))
+    expect(screen.getByRole('switch', { name: 'Avisos do navegador' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('a pílula do som ambiente liga e desliga o som de quem clica, mesmo sem conexão', async () => {
+    const onAmbient = vi.fn()
+    const { user, send } = open('Bruno', new Scenario().focus(), { onAmbient, reconnecting: true })
+    const pill = button('Som ambiente: Chuva')
+    expect(pill).toHaveAttribute('aria-pressed', 'false')
+    await user.click(pill)
+    expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'rain', volume: 0.5 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('a pílula mostra o último som escolhido', () => {
+    open('Bruno', new Scenario().focus(), { ambient: { on: true, kind: 'brown', volume: 0.3 } })
+    expect(button('Som ambiente: Ruído marrom')).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('com os avisos bloqueados, explica onde liberar', () => {
@@ -325,5 +341,86 @@ describe('Pessoas e saída', () => {
     const dialog = screen.getByRole('dialog', { name: 'Encerrar a sessão para todos?' })
     await user.click(within(dialog).getByRole('button', { name: 'Encerrar sessão' }))
     expect(send).toHaveBeenCalledWith({ type: 'end' })
+  })
+})
+
+describe('Ajustes', () => {
+  it('abre o painel com o som ambiente desligado e escolhe um som', async () => {
+    const onAmbient = vi.fn()
+    const { user } = open('Bruno', new Scenario(), { onAmbient })
+    await user.click(button('Ajustes'))
+    const panel = screen.getByRole('dialog', { name: 'Ajustes' })
+    expect(panel).toHaveFocus()
+    expect(within(panel).getByRole('radio', { name: 'Desligado' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(panel).getByRole('slider', { name: 'Volume do som ambiente' })).toBeDisabled()
+    await user.click(within(panel).getByRole('radio', { name: 'Café' }))
+    expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'cafe', volume: 0.5 })
+  })
+
+  it('desliga o som ambiente e muda o volume', async () => {
+    const onAmbient = vi.fn()
+    const ambient = { on: true, kind: 'rain' as const, volume: 0.5 }
+    const { user } = open('Bruno', new Scenario().focus(), { onAmbient, ambient })
+    await user.click(button('Ajustes'))
+    const volume = screen.getByRole('slider', { name: 'Volume do som ambiente' })
+    expect(volume).toHaveValue('50')
+    // O jsdom não move o controle deslizante pelo teclado: o valor muda direto.
+    fireEvent.change(volume, { target: { value: '55' } })
+    expect(onAmbient).toHaveBeenLastCalledWith({ ...ambient, volume: 0.55 })
+    await user.click(screen.getByRole('radio', { name: 'Desligado' }))
+    expect(onAmbient).toHaveBeenLastCalledWith({ ...ambient, on: false })
+  })
+
+  it('liga e desliga os sinais sonoros e os avisos', async () => {
+    const onToggleSound = vi.fn()
+    const onToggleNotify = vi.fn()
+    const { user } = open('Bruno', new Scenario().focus(), { onToggleSound, onToggleNotify, notify: 'on' })
+    await user.click(button('Ajustes'))
+    const cues = screen.getByRole('switch', { name: 'Sinais sonoros' })
+    expect(cues).toHaveAttribute('aria-checked', 'true')
+    expect(cues).toHaveAccessibleDescription('Um toque curto quando o foco e a pausa começam.')
+    await user.click(cues)
+    expect(onToggleSound).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('switch', { name: 'Avisos do navegador' }))
+    expect(onToggleNotify).toHaveBeenCalledTimes(1)
+  })
+
+  it('com os avisos bloqueados, o interruptor fica desligado e explica onde liberar', async () => {
+    const { user } = open('Bruno', new Scenario(), { notify: 'denied' })
+    await user.click(button('Ajustes'))
+    const alerts = screen.getByRole('switch', { name: 'Avisos do navegador' })
+    expect(alerts).toBeDisabled()
+    expect(alerts).toHaveAccessibleDescription('Bloqueados neste navegador. Dá para liberar nas configurações do site.')
+  })
+
+  it('sem suporte a avisos, a linha some', async () => {
+    const { user } = open('Bruno', new Scenario(), { notify: 'unsupported' })
+    await user.click(button('Ajustes'))
+    expect(screen.queryByRole('switch', { name: 'Avisos do navegador' })).not.toBeInTheDocument()
+  })
+
+  it('troca o tema da tela e guarda a escolha', async () => {
+    const { user } = open('Bruno', new Scenario())
+    await user.click(button('Ajustes'))
+    expect(screen.getByRole('radio', { name: 'Sistema' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('radio', { name: 'Escuro' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('pairmodoro:theme')).toBe('dark')
+    await user.click(screen.getByRole('radio', { name: 'Sistema' }))
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(localStorage.getItem('pairmodoro:theme')).toBeNull()
+  })
+
+  it('fecha com Esc, devolvendo o foco ao botão, e com um clique fora', async () => {
+    const { user } = open('Bruno', new Scenario())
+    const trigger = button('Ajustes')
+    await user.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    await user.click(trigger)
+    await user.click(screen.getByRole('main'))
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).not.toBeInTheDocument()
   })
 })

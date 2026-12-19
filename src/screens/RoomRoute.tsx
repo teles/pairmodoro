@@ -6,6 +6,16 @@ import { useT } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
+import {
+  loadAmbient,
+  playAmbient,
+  previewAmbient,
+  saveAmbient,
+  stopAmbient,
+  stopSessionAmbient,
+  warmAmbient,
+  type AmbientSettings,
+} from '../room/ambient'
 import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
 import { formatClock } from '../room/time'
 import { roomUrl, shortDuration } from '../room/view'
@@ -135,6 +145,7 @@ function ConnectedRoom({
   const now = useServerNow(snapshot.clockOffset)
   const [sound, setSound] = useState(soundEnabled)
   const [notify, setNotify] = useState(notifyStatus)
+  const [ambient, setAmbient] = useState(loadAmbient)
   const [reactions, setReactions] = useState<ActiveReaction[]>([])
   const { state, status, closedReason } = snapshot
 
@@ -187,6 +198,24 @@ function ConnectedRoom({
     if (warning && sound) playCue('warning')
   }, [warning, sound])
 
+  // Som ambiente: toca no foco e para fora dele. Com o som escolhido, o trecho já é
+  // calculado na entrada, para entrar sem espera quando o foco começar.
+  useEffect(() => {
+    if (ambient.on) warmAmbient(ambient.kind)
+  }, [ambient.on, ambient.kind])
+  useEffect(() => {
+    if (phase === 'focus' && ambient.on) playAmbient(ambient.kind, ambient.volume)
+    else stopSessionAmbient()
+  }, [phase, ambient.on, ambient.kind, ambient.volume])
+  useEffect(() => () => stopAmbient(0.3), [])
+
+  const changeAmbient = (next: AmbientSettings) => {
+    saveAmbient(next)
+    setAmbient(next)
+    // Fora do foco, quem escolhe um som ouve uma amostra de poucos segundos.
+    if (phase !== 'focus' && next.on) previewAmbient(next.kind, next.volume)
+  }
+
   const label =
     !state || phase === 'lobby' || phase === 'ended'
       ? (state?.name ?? 'Pairmodoro')
@@ -212,6 +241,8 @@ function ConnectedRoom({
         setSound(!sound)
       }}
       notify={notify}
+      ambient={ambient}
+      onAmbient={changeAmbient}
       onToggleNotify={() => {
         if (notify === 'on') setNotify(disableNotify())
         else void enableNotify().then(setNotify)

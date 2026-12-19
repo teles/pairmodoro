@@ -1,0 +1,159 @@
+import { SlidersHorizontal, Volume2 } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
+import { Button, Segmented, Switch, THEME_CHOICES, usePopover, useThemeChoice, type ThemeChoice } from '../../design'
+import { useT } from '../../i18n'
+import type { AmbientKind, AmbientSettings } from '../../room/ambient'
+import type { NotifyStatus } from '../../room/notify'
+
+export interface SettingsMenuProps {
+  sound: boolean
+  notify: NotifyStatus
+  ambient: AmbientSettings
+  onToggleSound: () => void
+  onToggleNotify: () => void
+  onAmbient: (next: AmbientSettings) => void
+  /** Estilo do botão: branco sobre o tomate, contornado no resto. */
+  variant: 'inverse' | 'outline'
+}
+
+const AMBIENT_OPTIONS: ('off' | AmbientKind)[] = ['off', 'rain', 'cafe', 'brown']
+
+/**
+ * Botão "Ajustes" do cabeçalho da sala e o painel que ele abre: som ambiente, sinais
+ * sonoros, avisos do navegador e tema. Tudo vale só para quem está olhando.
+ */
+export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNotify, onAmbient, variant }: SettingsMenuProps) {
+  const t = useT()
+  const { open, setOpen, root, trigger } = usePopover()
+  const [theme, setTheme] = useThemeChoice()
+  const panel = useRef<HTMLDivElement>(null)
+  const id = useId()
+
+  // Ao abrir, o foco vai para o painel, para o leitor de tela anunciar "Ajustes".
+  useEffect(() => {
+    if (open) panel.current?.focus({ preventScroll: true })
+  }, [open])
+
+  return (
+    <div ref={root} className="relative">
+      <Button
+        ref={trigger}
+        size="sm"
+        variant={variant}
+        className="max-sm:px-2.5"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-panel` : undefined}
+        onClick={() => setOpen(!open)}
+        icon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
+      >
+        <span className="max-md:sr-only">{t.common.settings}</span>
+      </Button>
+
+      {open && (
+        <div
+          ref={panel}
+          id={`${id}-panel`}
+          role="dialog"
+          aria-labelledby={`${id}-title`}
+          tabIndex={-1}
+          className="on-surface absolute top-full right-0 z-40 mt-2 w-[min(22.5rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-5 text-left text-ink shadow-float focus:outline-none"
+        >
+          <h2 id={`${id}-title`} className="title text-lg">
+            {t.settings.title}
+          </h2>
+
+          <section className="mt-4" aria-labelledby={`${id}-ambient`}>
+            <h3 id={`${id}-ambient`} className="text-sm font-extrabold">
+              {t.settings.ambient}
+            </h3>
+            <Segmented
+              label={t.settings.ambient}
+              value={ambient.on ? ambient.kind : 'off'}
+              columns={2}
+              className="mt-2"
+              options={AMBIENT_OPTIONS.map((value) => ({ value, label: t.settings.ambientOption[value] }))}
+              onChange={(value) => onAmbient(value === 'off' ? { ...ambient, on: false } : { ...ambient, on: true, kind: value })}
+            />
+            <label className="mt-3 flex items-center gap-3">
+              <Volume2 className="size-4 shrink-0 text-ink-soft" aria-hidden="true" />
+              <span className="sr-only">{t.settings.volume}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(ambient.volume * 100)}
+                disabled={!ambient.on}
+                onChange={(event) => onAmbient({ ...ambient, volume: Number(event.target.value) / 100 })}
+                className="h-6 w-full cursor-pointer accent-tomato disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </label>
+            <p className="mt-2 text-xs text-ink-soft">{t.settings.ambientNote}</p>
+          </section>
+
+          <SwitchRow title={t.settings.cues} note={t.settings.cuesNote} checked={sound} onChange={onToggleSound} />
+
+          {notify !== 'unsupported' && (
+            <SwitchRow
+              title={t.settings.notify}
+              note={notify === 'denied' ? t.settings.notifyDenied : t.settings.notifyNote}
+              checked={notify === 'on'}
+              disabled={notify === 'denied'}
+              onChange={onToggleNotify}
+            />
+          )}
+
+          <section className="mt-4 border-t border-line pt-4" aria-labelledby={`${id}-theme`}>
+            <h3 id={`${id}-theme`} className="text-sm font-extrabold">
+              {t.settings.theme}
+            </h3>
+            <Segmented<ThemeChoice>
+              label={t.settings.theme}
+              value={theme}
+              className="mt-2"
+              options={THEME_CHOICES.map((value) => ({ value, label: t.common.themeOption[value] }))}
+              onChange={setTheme}
+            />
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SwitchRow({
+  title,
+  note,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string
+  note: string
+  checked: boolean
+  disabled?: boolean
+  onChange: () => void
+}) {
+  const id = useId()
+  return (
+    <div className="mt-4 flex items-start justify-between gap-4 border-t border-line pt-4">
+      <div className="min-w-0">
+        <p id={`${id}-label`} className="text-sm font-extrabold">
+          {title}
+        </p>
+        <p id={`${id}-note`} className="mt-1 text-xs text-ink-soft">
+          {note}
+        </p>
+      </div>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-note`}
+        className="mt-0.5"
+      />
+    </div>
+  )
+}

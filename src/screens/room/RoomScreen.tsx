@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
 import { Avatar, Button, cx, Dialog, Notice } from '../../design'
 import { useT } from '../../i18n'
+import { DEFAULT_AMBIENT, type AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
 import { useTomatoFocus } from '../../room/hooks'
 import { buildView, type RoomView } from '../../room/view'
@@ -25,11 +26,13 @@ export interface RoomScreenProps {
   reactions?: ActiveReaction[]
   sound?: boolean
   notify?: NotifyStatus
+  ambient?: AmbientSettings
   shareUrl: string
   send: (event: RoomEvent) => void
   onLeave: (successorId?: string) => void
   onToggleSound?: () => void
   onToggleNotify?: () => void
+  onAmbient?: (next: AmbientSettings) => void
 }
 
 /**
@@ -45,11 +48,13 @@ export function RoomScreen({
   reactions = [],
   sound = true,
   notify = 'off',
+  ambient = DEFAULT_AMBIENT,
   shareUrl,
   send,
   onLeave,
   onToggleSound = () => {},
   onToggleNotify = () => {},
+  onAmbient = () => {},
 }: RoomScreenProps) {
   const t = useT()
   const [managing, setManaging] = useState<string | null>(null)
@@ -81,6 +86,8 @@ export function RoomScreen({
     shareUrl,
     notify,
     onToggleNotify,
+    ambient,
+    onAmbient,
     onMember: (member: Member) => setManaging(member.id),
     onEnd: () => setEnding(true),
   }
@@ -92,8 +99,10 @@ export function RoomScreen({
         shareUrl={shareUrl}
         sound={sound}
         notify={notify}
+        ambient={ambient}
         onToggleSound={onToggleSound}
         onToggleNotify={onToggleNotify}
+        onAmbient={onAmbient}
         onLeave={leave}
       />
 

@@ -14,6 +14,8 @@ export interface SegmentedProps<T extends string> {
   /** Só mostra a escolha, sem deixar trocar. */
   readOnly?: boolean
   size?: 'md' | 'lg'
+  /** Quebra as opções em duas colunas, para rótulos longos num espaço estreito. */
+  columns?: 2
   className?: string
 }
 
@@ -28,6 +30,7 @@ export function Segmented<T extends string>({
   onChange,
   readOnly,
   size = 'md',
+  columns,
   className,
 }: SegmentedProps<T>) {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -49,7 +52,7 @@ export function Segmented<T extends string>({
       aria-readonly={readOnly || undefined}
       onKeyDown={move}
       // Colunas iguais por classe, sem `style`: a política de segurança do site proíbe estilos embutidos.
-      className={cx('grid auto-cols-fr grid-flow-col gap-2', className)}
+      className={cx('grid gap-2', columns === 2 ? 'grid-cols-2' : 'auto-cols-fr grid-flow-col', className)}
     >
       {options.map((option) => {
         const selected = option.value === value
