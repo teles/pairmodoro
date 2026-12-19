@@ -10,6 +10,7 @@ import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identi
 import { durationParts } from '../room/time'
 import { sessionFacts, shortDuration } from '../room/view'
 import { InstallBanner } from './InstallBanner'
+import { RecentRooms } from './RecentRooms'
 import { SiteHeader } from './shell'
 
 export interface HomeProps {
@@ -64,6 +65,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12">
+        <RecentRooms />
         <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white">
           <h1 className="display text-[2.125rem]">{t.home.title}</h1>
           <p className="mt-3 text-base leading-[1.45] text-pretty">{t.home.subtitle}</p>

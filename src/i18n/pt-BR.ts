@@ -51,6 +51,9 @@ export const ptBR = {
   home: {
     title: 'Pomodoro em grupo, no mesmo relógio.',
     subtitle: 'Crie uma sala, mande o link e foquem juntos. Sem cadastro.',
+    /** Salas em que a pessoa esteve neste navegador e que ainda existem. */
+    recentTitle: (count: number): string => (count === 1 ? 'Voltar para a sala' : 'Voltar para uma sala'),
+    recentNobody: 'ninguém agora',
     nickname: 'Seu apelido',
     nicknamePlaceholder: 'Ex.: Ana, Dev_Lucas, Mari',
     nicknameRequired: 'Escreva um apelido para criar a sala.',

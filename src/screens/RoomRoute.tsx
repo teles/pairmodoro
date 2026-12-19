@@ -4,6 +4,7 @@ import type { RoomPreview } from '@shared/preview'
 import { getRoomPreview } from '../api/client'
 import { useT } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
+import { forgetRoom, rememberRoom } from '../room/recent'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
 import {
@@ -49,7 +50,10 @@ export function RoomRoute({ slug }: { slug: string }) {
     async (signal?: AbortSignal) => {
       try {
         const preview = await getRoomPreview(slug, signal)
-        if (!preview) return setStage({ kind: 'missing' })
+        if (!preview) {
+          forgetRoom(slug)
+          return setStage({ kind: 'missing' })
+        }
         // A diferença entre o relógio do servidor e o daqui é medida quando a prévia chega.
         const clockOffset = preview.now - Date.now()
         setStage((current) => {
@@ -81,6 +85,8 @@ export function RoomRoute({ slug }: { slug: string }) {
   const closed = useCallback(
     (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => {
       markJoined(slug, false)
+      // Quem saiu de vez, foi removido ou achou a sala vazia não vê mais o "Voltar" na página inicial.
+      if (reason === 'left' || reason === 'kicked' || reason === 'not_found') forgetRoom(slug)
       if (reason === 'left') navigate('/')
       else if (reason === 'kicked') setStage({ kind: 'kicked' })
       else if (reason === 'not_found') setStage({ kind: 'missing' })
@@ -147,6 +153,12 @@ function ConnectedRoom({
   const [ambient, setAmbient] = useState(loadAmbient)
   const [reactions, setReactions] = useState<ActiveReaction[]>([])
   const { state, status, closedReason } = snapshot
+
+  // A sala entra no topo do "Voltar para a sala" da página inicial.
+  const roomName = state?.name
+  useEffect(() => {
+    if (roomName) rememberRoom({ slug, name: roomName })
+  }, [slug, roomName])
 
   useEffect(() => {
     if (status === 'closed' && closedReason) onClosed(closedReason)

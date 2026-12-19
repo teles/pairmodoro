@@ -40,6 +40,8 @@ export const en: Dictionary = {
   home: {
     title: 'Group pomodoro, on the same clock.',
     subtitle: 'Create a room, send the link and focus together. No sign-up.',
+    recentTitle: (count) => (count === 1 ? 'Back to your room' : 'Back to one of your rooms'),
+    recentNobody: 'nobody right now',
     nickname: 'Your nickname',
     nicknamePlaceholder: 'E.g. Ana, Dev_Lucas, Mari',
     nicknameRequired: 'Type a nickname to create the room.',

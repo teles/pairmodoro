@@ -40,6 +40,8 @@ export const es: Dictionary = {
   home: {
     title: 'Pomodoro en grupo, con el mismo reloj.',
     subtitle: 'Crea una sala, envía el enlace y concéntrense juntos. Sin registro.',
+    recentTitle: (count) => (count === 1 ? 'Volver a la sala' : 'Volver a una de tus salas'),
+    recentNobody: 'nadie ahora',
     nickname: 'Tu apodo',
     nicknamePlaceholder: 'Ej.: Ana, Dev_Lucas, Mari',
     nicknameRequired: 'Escribe un apodo para crear la sala.',
