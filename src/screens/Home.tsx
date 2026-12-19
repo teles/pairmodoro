@@ -166,7 +166,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
           </div>
         </div>
 
-        <InstallBanner className="mx-4 mt-10 lg:mx-0 lg:mt-14 lg:max-w-xl" />
+        <InstallBanner className="mx-4 mt-10 lg:mx-0 lg:mt-12 lg:px-6" />
 
         <section className="mt-12 px-4 lg:mt-20 lg:px-0" aria-labelledby="how-title">
           <h2 id="how-title" className="title text-2xl">

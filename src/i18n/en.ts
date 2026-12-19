@@ -314,6 +314,7 @@ export const en: Dictionary = {
     titleMobile: 'Pairmodoro on your phone',
     titleDesktop: 'Pairmodoro as an app',
     note: 'Opens from its icon, full screen.',
+    noteDesktop: 'Opens in its own window, without the browser tabs.',
     noteIos: 'Opens from its icon, full screen. On iPhone, it is what turns alerts on.',
     button: 'Install',
     dismiss: 'Dismiss',

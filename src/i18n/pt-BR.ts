@@ -331,6 +331,7 @@ export const ptBR = {
     titleMobile: 'Pairmodoro no seu celular',
     titleDesktop: 'Pairmodoro como app',
     note: 'Abre pelo ícone, em tela cheia.',
+    noteDesktop: 'Abre numa janela própria, sem as abas do navegador.',
     noteIos: 'Abre pelo ícone, em tela cheia. No iPhone, é o que liga os avisos.',
     button: 'Instalar',
     dismiss: 'Dispensar',

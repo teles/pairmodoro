@@ -39,10 +39,11 @@ describe('faixa de instalar na página inicial', () => {
     expect(screen.queryByRole('button', { name: 'Instalar' })).not.toBeInTheDocument()
   })
 
-  it('no Android, o botão abre a janela do navegador', async () => {
+  it('no Chrome do computador, fala em janela própria e o botão abre a janela do navegador', async () => {
     const { user } = renderApp(<InstallBanner />)
     const event = chromeOffersInstall()
-    expect(screen.getByText('Abre pelo ícone, em tela cheia.')).toBeInTheDocument()
+    expect(screen.getByText('Pairmodoro como app')).toBeInTheDocument()
+    expect(screen.getByText('Abre numa janela própria, sem as abas do navegador.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Instalar' }))
     expect(event.prompt).toHaveBeenCalledTimes(1)
   })
