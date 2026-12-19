@@ -8,7 +8,7 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-/** Sala sem conta some depois de 24 horas sem uso. */
+/** Sala sem conta some depois de 7 dias sem uso. */
 export const Expired = meta.story({ render: () => <RoomMissing /> })
 
 /** Oito pessoas é o limite. A tela se atualiza sozinha quando abre vaga. */

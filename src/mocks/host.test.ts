@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CLOSE_KICKED, CLOSE_LEFT, CLOSE_REJECTED, PING, PONG, type ServerMessage } from '@shared/protocol'
+import { CLOSE_KICKED, CLOSE_LEFT, CLOSE_REJECTED, PING, PONG, ROOM_TTL_MS, type ServerMessage } from '@shared/protocol'
 import { stepBots } from './bots'
 import { MockRoomHost, parseRhythm, type MockClient } from './host'
 
@@ -180,9 +180,11 @@ describe('servidor simulado', () => {
     expect(second.last.state.members[0].connected).toBe(true)
   })
 
-  it('a sala some depois de 24 horas sem uso', () => {
+  it('a sala some depois de 7 dias sem uso, e não antes', () => {
     const { host, slug } = setup()
-    vi.advanceTimersByTime(24 * 60 * 60_000 + 1)
+    vi.advanceTimersByTime(ROOM_TTL_MS - 60_000)
+    expect(host.preview(slug)).not.toBeNull()
+    vi.advanceTimersByTime(60_000 + 1)
     expect(host.preview(slug)).toBeNull()
   })
 

@@ -140,7 +140,7 @@ export const ptBR = {
   },
   closed: {
     expiredTitle: 'Esta sala não existe mais',
-    expiredBody: 'Salas somem depois de 24 horas sem uso.',
+    expiredBody: 'Salas somem depois de 7 dias sem uso.',
     createNew: 'Criar uma sala nova',
     fullTitle: (room: string) => `A sala ${room} está cheia`,
     fullBody: (capacity: number) => `Cabem ${capacity} pessoas e todas as vagas estão ocupadas.`,
@@ -384,7 +384,7 @@ export const ptBR = {
     doneLabel: 'Concluiu',
     openLabel: 'Em aberto',
     nothingLogged: 'Não escreveu tarefas.',
-    temporary: 'Esta sala é temporária. Ela expira depois de 24 horas sem uso.',
+    temporary: 'Esta sala é temporária. Ela expira depois de 7 dias sem uso.',
     summaryGoal: (goal: string, result: string) => `Meta: ${goal} (${result})`,
     summaryNoResult: 'sem resposta',
     rateQuestion: 'Como foi focar com o grupo?',

@@ -125,7 +125,7 @@ export const es: Dictionary = {
   },
   closed: {
     expiredTitle: 'Esta sala ya no existe',
-    expiredBody: 'Las salas desaparecen después de 24 horas sin uso.',
+    expiredBody: 'Las salas desaparecen después de 7 días sin uso.',
     createNew: 'Crear una sala nueva',
     fullTitle: (room) => `La sala ${room} está llena`,
     fullBody: (capacity) => `Caben ${capacity} personas y todos los lugares están ocupados.`,
@@ -367,7 +367,7 @@ export const es: Dictionary = {
     doneLabel: 'Terminó',
     openLabel: 'Pendiente',
     nothingLogged: 'No escribió tareas.',
-    temporary: 'Esta sala es temporal. Expira después de 24 horas sin uso.',
+    temporary: 'Esta sala es temporal. Expira después de 7 días sin uso.',
     summaryGoal: (goal, result) => `Meta: ${goal} (${result})`,
     summaryNoResult: 'sin respuesta',
     rateQuestion: '¿Qué tal enfocarte con el grupo?',

@@ -40,6 +40,14 @@ describe('Voltar para a sala', () => {
     expect(hasJoined(SLUG)).toBe(true)
   })
 
+  it('não conta quem fechou a aba e ainda guarda o lugar', async () => {
+    rememberRoom({ slug: SLUG, name: 'Lontra Calma' })
+    preview.mockResolvedValue(new Scenario().focus().drop('Diego').preview())
+    renderApp(<Home />)
+    const link = screen.getByRole('link', { name: /Lontra Calma/ })
+    await waitFor(() => expect(link).toHaveTextContent('Em foco · 3 pessoas'))
+  })
+
   it('some e esquece a sala que já expirou', async () => {
     rememberRoom({ slug: SLUG, name: 'Lontra Calma' })
     preview.mockResolvedValue(null)
@@ -48,7 +56,7 @@ describe('Voltar para a sala', () => {
     expect(loadRecent()).toEqual([])
   })
 
-  it('sala visitada há mais de um dia só aparece se ainda existir', async () => {
+  it('sala visitada fora do prazo só aparece se ainda existir', async () => {
     rememberRoom({ slug: SLUG, name: 'Lontra Calma' }, Date.now() - ROOM_TTL_MS - 1)
     let answer: (value: ReturnType<Scenario['preview']>) => void = () => {}
     preview.mockReturnValue(new Promise((resolve) => (answer = resolve)))

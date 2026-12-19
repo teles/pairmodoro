@@ -32,7 +32,7 @@ function HomeButton({ label, primary }: { label: string; primary?: boolean }) {
   )
 }
 
-/** A sala não existe (nunca existiu ou ficou 24 horas sem uso). */
+/** A sala não existe (nunca existiu ou ficou 7 dias sem uso). */
 export function RoomMissing() {
   const t = useT()
   return (

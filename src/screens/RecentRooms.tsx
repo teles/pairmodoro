@@ -14,7 +14,7 @@ interface Entry {
   preview: RoomPreview | null
 }
 
-/** Visitada há menos de um dia: a própria visita conta como uso, então a sala ainda existe. */
+/** Visitada dentro do prazo da sala: a própria visita conta como uso, então a sala ainda existe. */
 function fresh(room: RecentRoom, now: number): boolean {
   return now - room.at < ROOM_TTL_MS
 }
@@ -22,7 +22,7 @@ function fresh(room: RecentRoom, now: number): boolean {
 /**
  * "Voltar para a sala", no topo da página inicial: as salas em que a pessoa esteve neste
  * navegador e que ainda existem, com a fase e quantas pessoas estão nelas. Sem conta: a
- * lista fica no navegador. As visitadas há menos de um dia aparecem na hora; as outras,
+ * lista fica no navegador. As visitadas dentro do prazo aparecem na hora; as outras,
  * só se a prévia confirmar que a sala segue de pé.
  */
 export function RecentRooms() {
@@ -70,7 +70,8 @@ export function RecentRooms() {
       <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:gap-3">
         {entries.map(({ room, preview }) => {
           const phase = preview ? (preview.paused ? 'paused' : preview.phase) : null
-          const people = preview?.members.length ?? 0
+          // Quem fechou a aba fica uns minutos guardando o lugar, mas já não está na sala.
+          const people = preview?.members.filter((member) => member.connected).length ?? 0
           return (
             <li key={room.slug}>
               <Link

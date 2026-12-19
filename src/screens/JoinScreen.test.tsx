@@ -22,6 +22,11 @@ describe('Antessala', () => {
     expect(screen.getByText('Fechar o fluxo de checkout')).toBeInTheDocument()
   })
 
+  it('mostra só quem está na sala agora, não quem fechou a aba há pouco', () => {
+    open(new Scenario().focus().drop('Diego'))
+    expect(screen.getByText('Ana (admin), Bruno e Carla')).toBeInTheDocument()
+  })
+
   it('pede o apelido antes de entrar', async () => {
     const { user, onJoin } = open(new Scenario({ people: 2 }))
     await user.click(screen.getByRole('button', { name: 'Entrar na sala' }))

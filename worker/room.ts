@@ -143,9 +143,12 @@ export class Room extends DurableObject<Env> {
     const now = Date.now()
     const stored = this.load()
     if (!stored || isExpired(stored, now)) return null
-    // Só para a vista: se o alarme estiver atrasado, a prévia já mostra a fase certa.
-    // Nada é gravado aqui; quem grava a virada é o alarme.
-    return toPreview(tick(stored, now).record.state, now)
+    // Só para a vista: se o alarme estiver atrasado, a prévia já mostra a fase certa, e quem
+    // ficou "conectado" sem conexão aberta (aviso de fechamento perdido) já aparece fora.
+    // Nada é gravado aqui; quem grava a virada e a faxina é o alarme.
+    let view = tick(stored, now).record
+    for (const memberId of this.ghosts(view)) view = disconnect(view, memberId, now)
+    return toPreview(view.state, now)
   }
 
   /** Só recebe o upgrade de WebSocket; o Worker já conferiu o cabeçalho. */
@@ -259,7 +262,7 @@ export class Room extends DurableObject<Env> {
     }
     this.integrations.alarm(record, now)
     // Depois do `tick`, o único prazo que pode continuar vencido é o de expiração, quando
-    // ainda há alguém conectado numa sala parada há mais de 24 h. Sem este piso, o alarme
+    // ainda há alguém conectado numa sala parada há mais de 7 dias. Sem este piso, o alarme
     // voltaria a disparar na hora, em laço.
     await this.schedule(record, nextDeadline(record) <= now ? now + IDLE_RECHECK_MS : 0)
   }
@@ -284,7 +287,7 @@ export class Room extends DurableObject<Env> {
   /** Grava o que mudou, reagenda o alarme e avisa quem está na sala. */
   private async commit(next: RoomRecord, now: number): Promise<void> {
     if (next === this.record) return
-    // Só acontece quando a última pessoa sai de uma sala parada há mais de 24 h.
+    // Só acontece quando a última pessoa sai de uma sala parada há mais de 7 dias.
     if (isExpired(next, now)) return this.destroy()
     this.store(next, now)
     await this.schedule(next)

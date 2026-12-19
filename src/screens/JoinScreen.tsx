@@ -46,7 +46,9 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
           ? t.join.statusEnded
           : t.join.statusLobby
 
-  const names = preview.members.map((member) =>
+  // Quem fechou a aba fica uns minutos guardando o lugar, mas já não está na sala.
+  const here = preview.members.filter((member) => member.connected)
+  const names = here.map((member) =>
     member.admin ? `${member.name} (${t.common.admin})` : member.name,
   )
 
@@ -67,12 +69,12 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
         <div className="my-6 border-t border-line" />
 
         <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-          {preview.members.length > 0 ? (
+          {here.length > 0 ? (
             <>
-              <AvatarStack people={preview.members} />
+              <AvatarStack people={here} />
               <p className="text-ink-soft">
                 <strong className="font-bold text-ink">{list(names)}</strong>{' '}
-                {t.join.alreadyHere(preview.members.length)}
+                {t.join.alreadyHere(here.length)}
               </p>
             </>
           ) : (

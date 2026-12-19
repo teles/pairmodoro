@@ -4,7 +4,8 @@
  */
 
 export const MAX_MEMBERS = 8
-export const ROOM_TTL_MS = 24 * 60 * 60 * 1000
+/** Sala parada por uma semana some: o link do time sobrevive ao fim de semana. */
+export const ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const DISCONNECT_GRACE_MS = 2 * 60 * 1000
 export const EXTEND_MS = 5 * 60 * 1000
 export const WARNING_MS = 30 * 1000

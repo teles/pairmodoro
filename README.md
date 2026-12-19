@@ -246,7 +246,7 @@ O que o código faz, pelos itens do OWASP Top 10 de 2025:
 | A03 Cadeia de dependências | Instalação travada pelo `pnpm-lock.yaml`. Versões novas esperam 7 dias (`pnpm-workspace.yaml` e Dependabot). Scripts de instalação só dos pacotes liberados em `package.json`. Ações do CI fixadas por commit. `pnpm audit` a cada push. |
 | A04 Criptografia | Chaves e códigos vêm de `crypto.getRandomValues`. Nenhuma senha é guardada. O HTTPS fica com a Cloudflare. |
 | A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado, e a única chamada a outro servidor é o envio da medição de uso, para um endereço fixo. |
-| A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 24 h. |
+| A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 7 dias. |
 | A07 Autenticação | Sem contas na v1. A chave do navegador tem formato e tamanho conferidos na entrada e nunca vai para as outras pessoas. |
 | A08 Integridade | Nenhum script, fonte ou estilo vem de terceiros: tudo sai do próprio build. |
 | A09 Registro e alerta | O Worker registra recusas por origem, limites estourados e conexões derrubadas por excesso, sem guardar IP nem endereço de sala. Os registros ficam no painel (Workers Logs). |
