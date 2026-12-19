@@ -8,9 +8,10 @@ const meta = preview.meta({
   argTypes: { tone: { control: 'inline-radio', options: ['tomato', 'white'] } },
 })
 
+/** O par de tomates e o nome: "Pair" na cor do texto do tema, "modoro" sempre tomate. */
 export const Tomato = meta.story()
 
-/** Sobre o fundo tomate, o quadrado fica branco e o relógio, tomate. */
+/** Sobre o fundo tomate (a tela de foco no tema claro), os tomates e o nome ficam brancos. */
 export const White = meta.story({
   args: { tone: 'white' },
   decorators: [

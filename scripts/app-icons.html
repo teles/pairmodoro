@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  Fonte dos ícones do app em public/: o par de tomates do logo sobre um quadro escuro.
+  Para gerar de novo, com o Chrome instalado e a partir da raiz do projeto:
+
+    C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    for kind in any maskable apple; do
+      "$C" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=512,512 \
+        --default-background-color=00000000 --screenshot="$PWD/icon-$kind.png" \
+        "file://$PWD/scripts/app-icons.html#$kind"
+    done
+    mv icon-any.png public/icon-512.png
+    sips -z 192 192 public/icon-512.png --out public/icon-192.png
+    mv icon-maskable.png public/icon-maskable-512.png
+    sips -z 180 180 icon-apple.png --out public/apple-touch-icon.png && rm icon-apple.png
+
+  any: quadro de cantos redondos, fundo transparente (computador e lista de apps).
+  maskable: quadro de ponta a ponta, par menor, dentro do círculo que o Android recorta.
+  apple: quadro de ponta a ponta; o iPhone arredonda os cantos sozinho.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 512px; height: 512px; overflow: hidden; background: transparent; }
+  .tile { position: absolute; inset: 0; display: grid; place-items: center; background: #1A1210; }
+  .any .tile { border-radius: 112px; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+  <div class="tile">
+    <svg id="mark" viewBox="6 24 108 70" aria-hidden="true">
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#F4442E" transform="translate(33.5 73) scale(0.565) translate(-60 -75)"/>
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#F4442E" transform="translate(86.5 73) scale(0.565) translate(-60 -75)"/>
+      <g fill="#3A8F3E">
+        <rect x="57.4" y="26" width="5.2" height="20" rx="2.6"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-150) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-30) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(165) scale(1.05)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(15) scale(1.05)"/>
+      </g>
+    </svg>
+  </div>
+  <script>
+    // O tipo vem depois do #. O maskable fica menor: o Android pode recortar até um círculo.
+    const kind = location.hash.slice(1) || 'any'
+    document.body.className = kind
+    const width = kind === 'maskable' ? 300 : 340
+    const mark = document.getElementById('mark')
+    mark.setAttribute('width', width)
+    mark.setAttribute('height', Math.round((width * 70) / 108))
+  </script>
+</body>
+</html>

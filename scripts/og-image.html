@@ -12,11 +12,12 @@
 <meta charset="utf-8">
 <style>
   @font-face { font-family: 'Manrope'; src: url('../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-style: normal; }
+  @font-face { font-family: 'Bricolage Grotesque'; src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2'); font-weight: 200 800; font-style: normal; }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1200px; height: 630px; overflow: hidden; }
   body { background: #F4442E; color: #fff; font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
-  .logo { position: absolute; left: 80px; top: 74px; display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
-  .logo svg { width: 64px; height: 64px; overflow: visible; }
+  .logo { position: absolute; left: 80px; top: 74px; display: flex; align-items: center; gap: 16px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .logo svg { width: 74px; height: 48px; overflow: visible; }
   h1 { position: absolute; left: 80px; top: 196px; width: 600px; font-size: 84px; line-height: 1.02; font-weight: 800; font-style: italic; letter-spacing: -0.035em; }
   .sub { position: absolute; left: 80px; bottom: 72px; font-size: 32px; font-weight: 600; letter-spacing: -0.01em; }
   .dial { position: absolute; right: 84px; top: 105px; width: 420px; height: 420px; }
@@ -29,12 +30,24 @@
 </head>
 <body>
   <div class="logo">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#fff"/>
-      <circle cx="16" cy="17" r="8" fill="none" stroke="#F4442E" stroke-width="2.4"/>
-      <path d="M16 12.4V17l3.1 2" fill="none" stroke="#F4442E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M16.8 2.4C17.4-1.4 21.6-3.4 27-2.4 26.4 1.8 22.4 3.8 16.8 2.4ZM15.2 2.4C14.6-1.4 10.4-3.4 5-2.4 5.6 1.8 9.6 3.8 15.2 2.4ZM16 2.8C13.6.4 13.8-3 16-5.4 18.2-3 18.4.4 16 2.8Z" fill="#fff" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
-      <path d="M16.8 2.4C17.4-1.4 21.6-3.4 27-2.4 26.4 1.8 22.4 3.8 16.8 2.4ZM15.2 2.4C14.6-1.4 10.4-3.4 5-2.4 5.6 1.8 9.6 3.8 15.2 2.4ZM16 2.8C13.6.4 13.8-3 16-5.4 18.2-3 18.4.4 16 2.8Z" fill="#2E7D32"/>
+    <!-- O par do logo sobre o tomate: tomates brancos e folhas com contorno branco (src/design/Logo.tsx). -->
+    <svg viewBox="6 24 108 70" aria-hidden="true">
+      <g fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round">
+        <rect x="57.4" y="26" width="5.2" height="20" rx="2.6"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-150) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-30) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(165) scale(1.05)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(15) scale(1.05)"/>
+      </g>
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#fff" transform="translate(33.5 73) scale(0.565) translate(-60 -75)"/>
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#fff" transform="translate(86.5 73) scale(0.565) translate(-60 -75)"/>
+      <g fill="#2E7D32">
+        <rect x="57.4" y="26" width="5.2" height="20" rx="2.6"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-150) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-30) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(165) scale(1.05)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(15) scale(1.05)"/>
+      </g>
     </svg>
     Pairmodoro
   </div>

@@ -54,7 +54,7 @@
   /* Texto pequeno em verde: 4,6:1 sobre go-soft. */
   --color-go-ink: #15803d;
   --color-sky: #006190;
-  /* O verde da folha do tomate. Só no logo e no favicon. */
+  /* O verde das folhas do logo. Só no logo, no favicon e nos ícones do app. */
   --color-leaf: #2e7d32;
 
   /* Cores de avatar: uma por pessoa, fixa durante a sessão. */
@@ -142,6 +142,8 @@
     --color-break-ink: #ffa066;
     --color-go-soft: #14301f;
     --color-go-ink: #4ade80;
+    /* Folha do logo um tom acima, para não sumir no fundo escuro. */
+    --color-leaf: #3a8f3e;
 
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25);
     --shadow-cta: 0 10px 22px rgb(244 68 46 / 0.22);
@@ -170,6 +172,8 @@
       --color-break-ink: #ffa066;
       --color-go-soft: #14301f;
       --color-go-ink: #4ade80;
+    /* Folha do logo um tom acima, para não sumir no fundo escuro. */
+    --color-leaf: #3a8f3e;
 
       --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25);
       --shadow-cta: 0 10px 22px rgb(244 68 46 / 0.22);

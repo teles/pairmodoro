@@ -105,12 +105,16 @@ com as regras de verdade (`src/test/scenario.ts`).
 
 Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão visual:
 
-- Um único vermelho, o tomate `#F4442E`, sempre chapado, em fundos, botões, ícones e títulos.
+- O tomate `#F4442E`, sempre chapado, em ícones, bordas, marcas de seleção e destaques. Onde o
+  vermelho é fundo de texto branco (botão principal, faixa da página inicial, selos), ele vira o
+  tomate-forte `#D8341F`, que passa de 4,5:1 de contraste. A tela de foco continua no tomate.
 - Texto pequeno colorido sobre fundo claro usa as cores `-ink` (`tomato-ink`, `break-ink`,
   `go-ink`): a mesma matiz, escurecida até passar de 4,5:1 de contraste. Elas nunca viram fundo.
-- O logo é um tomate-relógio: o quadrado tomate com um mostrador e três folhas em verde-folha
-  `#2E7D32` no topo. O verde só aparece ali e no favicon.
-- Manrope. Títulos e dígitos do timer em negrito itálico.
+- O logo é um par de tomates com uma folha em comum, em verde-folha `#2E7D32` (`#3A8F3E` no
+  escuro), seguido do nome em Bricolage Grotesque: "Pair" na cor do texto, "modoro" sempre
+  tomate. No favicon fica um tomate só. Os ícones do app saem de `scripts/app-icons.html`.
+- Manrope no texto e nas telas da sala, com títulos e dígitos do timer em negrito itálico.
+  Bricolage Grotesque no nome do logo e nos títulos da página inicial.
 - Avatares são um círculo de cor sólida com a inicial; a cor é fixa por pessoa.
 - Seletores retangulares: a escolha fica tomate, as outras cinza claro.
 - Sobre o fundo tomate do foco, texto pequeno vai em pílulas ou cartões brancos.
