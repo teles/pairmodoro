@@ -79,6 +79,18 @@ export type GoalResult = 'reached' | 'partial' | 'later'
 export type Reaction = 'thumbs_up' | 'coffee'
 export type RequestKind = 'pause' | 'extend'
 
+/** Nota da sessão, de 1 a 5, dada por cada pessoa na tela final. */
+export type Score = 1 | 2 | 3 | 4 | 5
+export const SCORES: Score[] = [1, 2, 3, 4, 5]
+/** O que pesou na nota. Opções de toque, sem texto livre: nada pessoal sai daqui. */
+export const RATING_REASONS = ['clock_helped', 'chat_helped', 'chat_distracted', 'too_few', 'too_short', 'too_long'] as const
+export type RatingReason = (typeof RATING_REASONS)[number]
+/**
+ * Onde a pessoa está na avaliação: `rated` deu a nota, `done` também respondeu (ou pulou)
+ * o que pesou. A nota em si não fica aqui: o estado vai para a sala inteira.
+ */
+export type Feedback = 'rated' | 'done'
+
 export const AVATAR_COLORS = [
   'tomato',
   'blue',
@@ -110,6 +122,8 @@ export interface Member {
   taskDone: boolean
   /** Resposta de "Como foi o seu foco?" na pausa atual. */
   checkin: Checkin | null
+  /** Avaliação da sessão na tela final. Salas guardadas antes dela não têm o campo. */
+  feedback?: Feedback | null
   joinedAt: number
   log: CycleLog[]
 }
@@ -174,6 +188,8 @@ export type ClientEvent =
   | { type: 'set_goal_result'; result: GoalResult }
   | { type: 'away'; on: boolean }
   | { type: 'checkin'; result: Checkin }
+  | { type: 'rate'; score: Score }
+  | { type: 'rate_reasons'; reasons: RatingReason[] }
   | { type: 'chat'; text: string }
   | { type: 'request'; kind: RequestKind }
   | { type: 'resolve_request'; id: string; accept: boolean }

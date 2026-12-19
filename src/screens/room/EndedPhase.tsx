@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { useCopied } from '../../room/hooks'
 import { longDuration, shortDuration, summaryText, unique } from '../../room/view'
 import type { PhaseProps } from './context'
+import { RatingCard } from './RatingCard'
 
 /** Fim da sessão: quanto o grupo focou, o que cada pessoa fez e se a meta saiu. */
 export function EndedPhase({ view, send, offline }: PhaseProps) {
@@ -27,6 +28,8 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
           {t.ended.chip}
         </Chip>
         <h1 className="title mt-4 text-4xl sm:text-5xl">{t.ended.title(state.cycle, longDuration(state.focusedMs, t))}</h1>
+
+        <RatingCard me={view.me} send={send} offline={offline} />
 
         <Card className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">

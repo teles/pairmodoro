@@ -484,3 +484,78 @@ describe('chaves com nome de coisa que todo objeto tem', () => {
     expect(new Set(record.state.members.map((member) => member.id)).size).toBe(3)
   })
 })
+
+describe('nota da sessão', () => {
+  function ended() {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'end' }, T0 + 5000))
+    return { room, ids }
+  }
+  const bruno = (room: RoomRecord, id: string) => room.state.members.find((member) => member.id === id)
+
+  it('só vale na tela final', () => {
+    const { record, ids } = fourPeople()
+    expect(apply(record, ids.Bruno, { type: 'rate', score: 4 }, T0).error).toBe('wrong_phase')
+  })
+
+  it('cada pessoa dá uma nota, que fica fora do estado da sala', () => {
+    const { room, ids } = ended()
+    const rated = must(apply(room, ids.Bruno, { type: 'rate', score: 2 }, T0 + 6000))
+    expect(bruno(rated, ids.Bruno)?.feedback).toBe('rated')
+    expect(rated.ratings?.[ids.Bruno]).toEqual({ score: 2, reasons: null })
+    // O estado vai para todo mundo: nele está só que a pessoa respondeu, nunca a nota.
+    expect(JSON.stringify(rated.state)).not.toContain('score')
+    expect(apply(rated, ids.Bruno, { type: 'rate', score: 5 }, T0 + 7000).error).toBe('not_allowed')
+  })
+
+  it('recusa nota fora de 1 a 5', () => {
+    const { room, ids } = ended()
+    expect(apply(room, ids.Bruno, { type: 'rate', score: 0 as 1 }, T0 + 6000).error).toBe('invalid')
+    expect(apply(room, ids.Bruno, { type: 'rate', score: 6 as 1 }, T0 + 6000).error).toBe('invalid')
+  })
+
+  it('o que pesou vem depois da nota, uma vez, e só entre as opções fixas', () => {
+    const { room, ids } = ended()
+    expect(apply(room, ids.Bruno, { type: 'rate_reasons', reasons: ['too_few'] }, T0 + 6000).error).toBe('not_allowed')
+    const rated = must(apply(room, ids.Bruno, { type: 'rate', score: 3 }, T0 + 6000))
+    expect(
+      apply(rated, ids.Bruno, { type: 'rate_reasons', reasons: ['segredo' as 'too_few'] }, T0 + 7000).error,
+    ).toBe('invalid')
+    const done = must(apply(rated, ids.Bruno, { type: 'rate_reasons', reasons: ['too_long', 'clock_helped'] }, T0 + 7000))
+    expect(bruno(done, ids.Bruno)?.feedback).toBe('done')
+    expect(done.ratings?.[ids.Bruno]).toEqual({ score: 3, reasons: ['clock_helped', 'too_long'] })
+    expect(apply(done, ids.Bruno, { type: 'rate_reasons', reasons: [] }, T0 + 8000).error).toBe('not_allowed')
+  })
+
+  it('pular termina a avaliação sem motivos', () => {
+    const { room, ids } = ended()
+    let done = must(apply(room, ids.Carla, { type: 'rate', score: 5 }, T0 + 6000))
+    done = must(apply(done, ids.Carla, { type: 'rate_reasons', reasons: [] }, T0 + 7000))
+    expect(done.ratings?.[ids.Carla]).toEqual({ score: 5, reasons: [] })
+  })
+
+  it('"mais uma rodada" abre uma avaliação nova', () => {
+    const { room, ids } = ended()
+    let next = must(apply(room, ids.Bruno, { type: 'rate', score: 4 }, T0 + 6000))
+    next = must(apply(next, ids.Ana, { type: 'again' }, T0 + 7000))
+    expect(bruno(next, ids.Bruno)?.feedback).toBeNull()
+    expect(next.ratings).toEqual({})
+  })
+
+  it('quem sai leva a nota junto', () => {
+    const { room, ids } = ended()
+    let next = must(apply(room, ids.Bruno, { type: 'rate', score: 4 }, T0 + 6000))
+    next = must(apply(next, ids.Bruno, { type: 'leave' }, T0 + 7000))
+    expect(next.ratings?.[ids.Bruno]).toBeUndefined()
+  })
+
+  it('aceita sala guardada antes da avaliação existir', () => {
+    const { room, ids } = ended()
+    const old = structuredClone(room)
+    delete old.ratings
+    for (const member of old.state.members) delete member.feedback
+    const rated = must(apply(old, ids.Bruno, { type: 'rate', score: 4 }, T0 + 6000))
+    expect(rated.ratings?.[ids.Bruno]).toEqual({ score: 4, reasons: null })
+  })
+})

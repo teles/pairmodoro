@@ -5,10 +5,14 @@
 import {
   isValidKey,
   PUBLIC_RHYTHMS,
+  RATING_REASONS,
+  SCORES,
   toRhythmId,
   type AvatarColor,
   type ClientEvent,
+  type RatingReason,
   type RhythmId,
+  type Score,
 } from '../shared/protocol.ts'
 
 export const MAX_FRAME_BYTES = 2048
@@ -91,6 +95,14 @@ export function parseEvent(raw: string): ClientEvent | null {
       return oneOf(input.result, ['done', 'continue', 'distracted'])
         ? { type: 'checkin', result: input.result }
         : null
+    case 'rate':
+      return SCORES.includes(input.score as Score) ? { type: 'rate', score: input.score as Score } : null
+    case 'rate_reasons': {
+      const reasons = input.reasons
+      if (!Array.isArray(reasons) || reasons.length > RATING_REASONS.length) return null
+      if (!reasons.every((reason) => oneOf(reason, RATING_REASONS))) return null
+      return { type: 'rate_reasons', reasons: [...new Set(reasons as RatingReason[])] }
+    }
     case 'request':
       return oneOf(input.kind, ['pause', 'extend']) ? { type: 'request', kind: input.kind } : null
     case 'resolve_request':

@@ -285,6 +285,37 @@ describe('Fim da sessão', () => {
     expect(noButton('Mais uma rodada')).not.toBeInTheDocument()
     expect(screen.getByText('Ana pode começar outra rodada.')).toBeInTheDocument()
   })
+
+  it('cada pessoa dá a sua nota com um toque', async () => {
+    const { user, send } = open('Bruno', new Scenario().ended())
+    expect(screen.getByRole('heading', { name: 'Como foi focar com o grupo?' })).toBeInTheDocument()
+    expect(screen.getByText('O grupo não vê a sua nota.')).toBeInTheDocument()
+    await user.click(button('Nota 4 de 5'))
+    expect(send).toHaveBeenLastCalledWith({ type: 'rate', score: 4 })
+  })
+
+  it('depois da nota, marca o que pesou ou pula', async () => {
+    const { user, send } = open('Bruno', new Scenario().ended().act('Bruno', { type: 'rate', score: 4 }))
+    expect(button('Nota 4 de 5')).toBeDisabled()
+    expect(button('Enviar')).toBeDisabled()
+    await user.click(button('O relógio junto ajudou'))
+    await user.click(button('Faltou gente'))
+    expect(button('Faltou gente')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(button('Enviar'))
+    expect(send).toHaveBeenLastCalledWith({ type: 'rate_reasons', reasons: ['clock_helped', 'too_few'] })
+    await user.click(button('Pular'))
+    expect(send).toHaveBeenLastCalledWith({ type: 'rate_reasons', reasons: [] })
+  })
+
+  it('quem já respondeu vê só o agradecimento', () => {
+    const scenario = new Scenario()
+      .ended()
+      .act('Bruno', { type: 'rate', score: 5 })
+      .act('Bruno', { type: 'rate_reasons', reasons: [] })
+    open('Bruno', scenario)
+    expect(screen.getByText('Valeu! Isso ajuda a melhorar o Pairmodoro.')).toBeInTheDocument()
+    expect(noButton('Nota 5 de 5')).not.toBeInTheDocument()
+  })
 })
 
 describe('Pessoas e saída', () => {

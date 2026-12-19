@@ -41,6 +41,21 @@ describe('o que chega pelo WebSocket', () => {
     expect(parseEvent('{"type":"leave"}')).toEqual({ type: 'leave' })
   })
 
+  it('nota da sessão: de 1 a 5, e motivos só da lista fixa', () => {
+    expect(parseEvent('{"type":"rate","score":3}')).toEqual({ type: 'rate', score: 3 })
+    for (const score of [0, 6, 2.5, '3', null]) {
+      expect(parseEvent(JSON.stringify({ type: 'rate', score }))).toBeNull()
+    }
+    expect(parseEvent('{"type":"rate_reasons","reasons":["too_few","too_few","chat_helped"]}')).toEqual({
+      type: 'rate_reasons',
+      reasons: ['too_few', 'chat_helped'],
+    })
+    expect(parseEvent('{"type":"rate_reasons","reasons":[]}')).toEqual({ type: 'rate_reasons', reasons: [] })
+    for (const reasons of [['texto livre'], 'too_few', [1], Array(7).fill('too_few'), null]) {
+      expect(parseEvent(JSON.stringify({ type: 'rate_reasons', reasons }))).toBeNull()
+    }
+  })
+
   it('mede o quadro em bytes, não em caracteres', () => {
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES))).toBe(true)
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES + 1))).toBe(false)

@@ -87,6 +87,45 @@ describe('o que a sala mede', () => {
     ])
   })
 
+  it('na tela final: a nota e o que pesou, cada um no seu evento', () => {
+    const { started, ana, bruno } = focusing()
+    const ended = apply(started, ana, { type: 'end' }, T0 + 1000).record
+    const rated = apply(ended, bruno, { type: 'rate', score: 4 }, T0 + 2000).record
+    expect(measure(ended, rated, 'event')).toEqual([
+      {
+        event: 'session_rated',
+        key: BRUNO,
+        properties: { rhythm: 'long', members: 2, score: 4, cycle: 1, focused_minutes: 0 },
+      },
+    ])
+    const explained = apply(rated, bruno, { type: 'rate_reasons', reasons: ['too_short', 'chat_helped'] }, T0 + 3000).record
+    expect(measure(rated, explained, 'event')).toEqual([
+      {
+        event: 'session_feedback',
+        key: BRUNO,
+        properties: {
+          rhythm: 'long',
+          members: 2,
+          score: 4,
+          reason_clock_helped: false,
+          reason_chat_helped: true,
+          reason_chat_distracted: false,
+          reason_too_few: false,
+          reason_too_short: true,
+          reason_too_long: false,
+        },
+      },
+    ])
+  })
+
+  it('pular o que pesou não gera evento', () => {
+    const { started, ana } = focusing()
+    const ended = apply(started, ana, { type: 'end' }, T0 + 1000).record
+    const rated = apply(ended, ana, { type: 'rate', score: 2 }, T0 + 2000).record
+    const skipped = apply(rated, ana, { type: 'rate_reasons', reasons: [] }, T0 + 3000).record
+    expect(measure(rated, skipped, 'event')).toEqual([])
+  })
+
   it('sem mudança, nada a medir', () => {
     const { started } = focusing()
     expect(measure(started, started, 'clock')).toEqual([])

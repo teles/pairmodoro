@@ -190,13 +190,16 @@ limites por IP.
 ### Medição de uso
 
 O servidor avisa o PostHog (região europeia) quando algo relevante acontece: sala criada,
-pessoa entrou, foco começou, ciclo concluído, resposta de "como foi o foco", mensagem no chat
-e sessão encerrada. O código está em `worker/metrics.ts`.
+pessoa entrou, foco começou, ciclo concluído, resposta de "como foi o foco", mensagem no chat,
+sessão encerrada e a nota da sessão (de 1 a 5, com o que pesou, escolhido entre opções fixas).
+O código está em `worker/metrics.ts`.
 
 - **Nada roda no navegador:** não há script de terceiros, cookie nem identificador novo no
   aparelho. A política de conteúdo continua fechada.
 - **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
-  de foco).
+  de foco, nota da sessão).
+- **A nota é só de quem deu:** ela fica no servidor, fora do estado que vai para a sala, então
+  ninguém vê a nota dos outros, nem pelo navegador.
 - **O que nunca vai:** endereço e nome da sala, apelidos, metas, tarefas, texto do chat e IP.
 - **Pessoas e salas viram códigos:** cada pessoa aparece como um código derivado da chave do
   navegador, sem volta para a chave, o que permite ver quem retorna sem saber quem é.

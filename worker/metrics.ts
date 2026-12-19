@@ -7,7 +7,7 @@
  *
  * Sem o segredo `POSTHOG_KEY` (desenvolvimento local, por exemplo), nada é enviado.
  */
-import { RHYTHMS } from '../shared/protocol.ts'
+import { RATING_REASONS, RHYTHMS } from '../shared/protocol.ts'
 import type { RoomRecord } from '../shared/room.ts'
 
 export interface Metric {
@@ -80,6 +80,24 @@ export function measure(before: RoomRecord, after: RoomRecord, cause: Cause): Me
     for (const member of now.members) {
       if (member.checkin !== null && known.get(member.id)?.checkin !== member.checkin) {
         push('checkin_answered', member.id, { result: member.checkin })
+      }
+    }
+    // A nota vai assim que é dada; o que pesou vai depois, num segundo evento, com a nota junto.
+    const oldRatings = before.ratings ?? {}
+    for (const [memberId, rating] of Object.entries(after.ratings ?? {})) {
+      const old = oldRatings[memberId]
+      if (!old) {
+        push('session_rated', memberId, {
+          score: rating.score,
+          cycle: now.cycle,
+          focused_minutes: Math.round(now.focusedMs / 60_000),
+        })
+      } else if (old.reasons === null && rating.reasons && rating.reasons.length > 0) {
+        const reasons = rating.reasons
+        push('session_feedback', memberId, {
+          score: rating.score,
+          ...Object.fromEntries(RATING_REASONS.map((reason) => [`reason_${reason}`, reasons.includes(reason)])),
+        })
       }
     }
   }

@@ -12,26 +12,41 @@ import {
   MAX_MEMBERS,
   MAX_NAME_LENGTH,
   MAX_TASK_LENGTH,
+  RATING_REASONS,
   RHYTHMS,
+  SCORES,
   breakMsAfter,
   ROOM_TTL_MS,
   type AvatarColor,
   type ErrorCode,
   type Member,
+  type RatingReason,
   type Reaction,
   type RejectReason,
   type RhythmId,
   type RoomEvent,
   type RoomState,
+  type Score,
 } from './protocol.ts'
 
-/** Estado guardado pela sala. `keys` e `ownerKey` nunca saem do servidor. */
+/** A avaliação de uma pessoa: a nota e, se respondeu, o que pesou. */
+export interface Rating {
+  score: Score
+  reasons: RatingReason[] | null
+}
+
+/** Estado guardado pela sala. `keys`, `ownerKey` e `ratings` nunca saem do servidor. */
 export interface RoomRecord {
   state: RoomState
   /** Chave secreta de cada navegador, apontando para o id público da pessoa. */
   keys: Record<string, string>
   ownerKey: string
   seq: number
+  /**
+   * Avaliações da sessão, por pessoa. Ficam fora do estado para ninguém ver a nota dos
+   * outros, nem pelo navegador. Salas guardadas antes delas não têm o campo.
+   */
+  ratings?: Record<string, Rating>
 }
 
 export type Effect =
@@ -62,6 +77,7 @@ export function createRoom(input: {
     ownerKey: input.ownerKey,
     keys: {},
     seq: 0,
+    ratings: {},
     state: {
       slug: input.slug,
       name: input.name,
@@ -197,6 +213,7 @@ export function join(
       task: '',
       taskDone: false,
       checkin: null,
+      feedback: null,
       joinedAt: now,
       log: [],
     }
@@ -229,6 +246,7 @@ function removeMember(record: RoomRecord, memberId: string): void {
   for (const [key, id] of Object.entries(record.keys)) {
     if (id === memberId) delete record.keys[key]
   }
+  if (record.ratings) delete record.ratings[memberId]
   ensureAdmin(state)
 }
 
@@ -307,6 +325,7 @@ function resetToLobby(state: RoomState): void {
   for (const member of state.members) {
     member.taskDone = false
     member.checkin = null
+    member.feedback = null
     member.log = []
   }
 }
@@ -423,6 +442,8 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase !== 'ended') return fail(input, 'wrong_phase')
       resetToLobby(state)
+      // Cada rodada tem a sua avaliação.
+      record.ratings = {}
       return done()
     }
     case 'set_goal_result': {
@@ -447,6 +468,27 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
         if (event.result === 'done' && me.task === last.task) me.task = ''
         if (event.result !== 'done' && !me.task) me.task = last.task
       }
+      return done()
+    }
+    case 'rate': {
+      if (state.phase !== 'ended') return fail(input, 'wrong_phase')
+      if (!SCORES.includes(event.score)) return fail(input, 'invalid')
+      // Uma nota por pessoa e por rodada.
+      if ((me.feedback ?? null) !== null) return fail(input, 'not_allowed')
+      me.feedback = 'rated'
+      record.ratings = { ...record.ratings, [memberId]: { score: event.score, reasons: null } }
+      return done()
+    }
+    case 'rate_reasons': {
+      if (state.phase !== 'ended') return fail(input, 'wrong_phase')
+      const rating = record.ratings?.[memberId]
+      if (me.feedback !== 'rated' || !rating) return fail(input, 'not_allowed')
+      if (!Array.isArray(event.reasons) || !event.reasons.every((reason) => RATING_REASONS.includes(reason))) {
+        return fail(input, 'invalid')
+      }
+      me.feedback = 'done'
+      // Lista vazia é "pular": a pessoa termina sem dizer o que pesou.
+      rating.reasons = RATING_REASONS.filter((reason) => event.reasons.includes(reason))
       return done()
     }
     case 'chat': {
