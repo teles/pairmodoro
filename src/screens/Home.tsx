@@ -2,12 +2,12 @@ import { ArrowRight, Link2, ListTodo, LogIn, MessagesSquare, Timer } from 'lucid
 import { useState, type FormEvent } from 'react'
 import { useLocation } from 'wouter'
 import { slugFromInput } from '@shared/names'
-import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, type RhythmId } from '@shared/protocol'
+import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, type RhythmId } from '@shared/protocol'
 import { createRoom } from '../api/client'
 import { Button, Card, cx, Segmented, TextField } from '../design'
 import { useI18n } from '../i18n'
 import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identity'
-import { shortDuration } from '../room/view'
+import { sessionFacts, shortDuration } from '../room/view'
 import { SiteHeader } from './shell'
 
 export interface HomeProps {
@@ -20,7 +20,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
   const { t, locale } = useI18n()
   const [, navigate] = useLocation()
   const [name, setName] = useState(() => loadProfile()?.name ?? '')
-  const [rhythm, setRhythm] = useState<RhythmId>('25-5')
+  const [rhythm, setRhythm] = useState<RhythmId>('long')
   const [creating, setCreating] = useState(false)
   const [nameMissing, setNameMissing] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
@@ -28,8 +28,13 @@ export function Home({ demoRhythm = false }: HomeProps) {
   const [linkInvalid, setLinkInvalid] = useState(false)
 
   const rhythms: RhythmId[] = demoRhythm ? [...PUBLIC_RHYTHMS, 'demo'] : PUBLIC_RHYTHMS
-  const label = (id: RhythmId) =>
-    t.home.rhythmOption(shortDuration(RHYTHMS[id].focusMs, t), shortDuration(RHYTHMS[id].breakMs, t))
+  const label = (id: RhythmId) => (
+    <span className="block py-1">
+      <span className="block text-base font-extrabold">{t.home.sessionName[id]}</span>
+      <span className="mt-1 block text-xs font-semibold text-balance">{t.home.sessionDetail(sessionFacts(id, t))}</span>
+      <span className="mt-1 block text-xs font-extrabold">{t.home.sessionTotal(sessionFacts(id, t).total)}</span>
+    </span>
+  )
 
   const create = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,7 +70,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
           <p className="mt-4 max-w-xl text-base font-medium sm:text-lg">{t.home.subtitle}</p>
 
           <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <form onSubmit={create} noValidate className="rounded-lg bg-white p-5 text-ink shadow-float sm:p-6">
+            <form onSubmit={create} noValidate className="rounded-lg bg-surface p-5 text-ink shadow-float sm:p-6">
               <TextField
                 label={t.home.nickname}
                 tone="tint"
@@ -137,7 +142,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
                   }}
                 />
                 {linkInvalid && (
-                  <p role="alert" className="mt-2 rounded-md bg-white px-3 py-2 text-xs font-bold text-ink">
+                  <p role="alert" className="mt-2 rounded-md bg-surface px-3 py-2 text-xs font-bold text-ink">
                     {t.home.linkInvalid}
                   </p>
                 )}
@@ -195,20 +200,20 @@ export function Home({ demoRhythm = false }: HomeProps) {
 /** A sessão inteira do ritmo escolhido, bloco a bloco. */
 function Timeline({ rhythm }: { rhythm: RhythmId }) {
   const { t } = useI18n()
-  const { focusMs, breakMs, cycles } = RHYTHMS[rhythm]
-  const blocks: { kind: 'focus' | 'break' | 'end'; label: string; value: string }[] = []
+  const current = RHYTHMS[rhythm]
+  const { focusMs, cycles } = current
+  const blocks: { kind: 'focus' | 'break' | 'final'; label: string; value: string }[] = []
   for (let cycle = 1; cycle <= cycles; cycle += 1) {
     blocks.push({ kind: 'focus', label: t.home.cycleLabel(cycle), value: t.home.focusBlock(shortDuration(focusMs, t)) })
-    if (cycle < cycles) {
-      blocks.push({ kind: 'break', label: t.home.breakLabel(cycle), value: shortDuration(breakMs, t) })
-    }
+    const rest = shortDuration(breakMsAfter(current, cycle), t)
+    if (cycle < cycles) blocks.push({ kind: 'break', label: t.home.breakLabel(cycle), value: rest })
+    else blocks.push({ kind: 'final', label: t.home.finalBreakLabel(cycles > 1), value: rest })
   }
-  blocks.push({ kind: 'end', label: t.home.endLabel, value: t.home.endBlock })
 
   return (
     <Card as="div" className="mt-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">{t.home.timeline(cycles)}</p>
+        <p className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">{t.home.timeline(t.home.sessionNoun[rhythm])}</p>
         <p className="flex gap-4 text-xs font-bold">
           <span className="flex items-center gap-1.5 text-tomato-ink">
             <span className="size-2 rounded-full bg-tomato" aria-hidden="true" />
@@ -228,7 +233,7 @@ function Timeline({ rhythm }: { rhythm: RhythmId }) {
               'min-w-24 flex-1 rounded-md px-3 py-2.5',
               block.kind === 'focus' && 'bg-tomato text-white',
               block.kind === 'break' && 'border border-break-soft bg-break-soft text-break-ink',
-              block.kind === 'end' && 'bg-break text-ink',
+              block.kind === 'final' && 'bg-break text-charcoal',
             )}
           >
             <span className="block text-[10px] font-semibold">{block.label}</span>

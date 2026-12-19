@@ -1,4 +1,4 @@
-import { RHYTHMS, WARNING_MS, type Member, type Rhythm, type RoomState } from '@shared/protocol'
+import { RHYTHMS, WARNING_MS, breakMsAfter, sessionMs, type Member, type Rhythm, type RhythmId, type RoomState } from '@shared/protocol'
 import { controllerId, remainingMs } from '@shared/room'
 import type { Dictionary } from '../i18n'
 import { durationParts } from './time'
@@ -19,7 +19,12 @@ export interface RoomView {
   remaining: number
   /** Últimos 30 segundos da pausa. */
   warning: boolean
+  /** O foco em andamento (ou o que acabou de terminar) é o último da sessão. */
   lastCycle: boolean
+  /** A pausa em andamento é a última: quando zerar, vem o resumo. */
+  finalBreak: boolean
+  /** Duração da pausa que vem depois do foco atual. */
+  nextBreakMs: number
 }
 
 export function buildView(state: RoomState, you: string, now: number): RoomView | null {
@@ -39,6 +44,8 @@ export function buildView(state: RoomState, you: string, now: number): RoomView 
     remaining,
     warning: state.phase === 'break' && remaining <= WARNING_MS,
     lastCycle: state.cycle >= rhythm.cycles,
+    finalBreak: state.phase === 'break' && state.cycle >= rhythm.cycles,
+    nextBreakMs: breakMsAfter(rhythm, Math.max(state.cycle, 1)),
   }
 }
 
@@ -49,6 +56,18 @@ export function shortDuration(ms: number, t: Dictionary): string {
 
 export function longDuration(ms: number, t: Dictionary): string {
   return t.common.duration(durationParts(ms))
+}
+
+/** Números de uma sessão já escritos, para as frases de "Sessão curta" e "Sessão longa". */
+export function sessionFacts(id: RhythmId, t: Dictionary) {
+  const rhythm = RHYTHMS[id]
+  return {
+    cycles: rhythm.cycles,
+    focus: shortDuration(rhythm.focusMs, t),
+    rest: shortDuration(rhythm.breakMs, t),
+    finalRest: shortDuration(rhythm.finalBreakMs, t),
+    total: longDuration(sessionMs(rhythm), t),
+  }
 }
 
 /** "Ana (admin)", "Bruno (você)". */

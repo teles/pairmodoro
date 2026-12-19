@@ -49,9 +49,17 @@ describe('buildView', () => {
 
   it('sabe quando é o último ciclo', () => {
     expect(viewOf('Ana', new Scenario().focus()).lastCycle).toBe(false)
-    const last = new Scenario({ rhythm: '50-10' }).break(0).wait(10 * 60_000)
-    expect(last.state.cycle).toBe(2)
-    expect(viewOf('Ana', last).lastCycle).toBe(true)
+    expect(viewOf('Ana', new Scenario({ rhythm: 'short' }).focus()).lastCycle).toBe(true)
+  })
+
+  it('sabe quando a pausa é a última e quanto dura a próxima pausa', () => {
+    expect(viewOf('Ana', new Scenario().break()).finalBreak).toBe(false)
+    expect(viewOf('Ana', new Scenario().focus()).nextBreakMs).toBe(5 * 60_000)
+    expect(viewOf('Ana', new Scenario({ rhythm: 'short' }).break()).finalBreak).toBe(true)
+    const lastFocus = new Scenario().break(0).wait(5 * 60_000).wait(25 * 60_000).wait(5 * 60_000).wait(25 * 60_000)
+    expect(lastFocus.state.phase).toBe('break')
+    expect(lastFocus.state.cycle).toBe(3)
+    expect(viewOf('Ana', lastFocus.wait(5 * 60_000)).nextBreakMs).toBe(15 * 60_000)
   })
 })
 

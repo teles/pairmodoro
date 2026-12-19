@@ -3,15 +3,15 @@ import preview from '../../.storybook/preview'
 import { Segmented } from './Segmented'
 
 const RHYTHMS = [
-  { value: '25-5', label: '25 / 5' },
-  { value: '50-10', label: '50 / 10' },
+  { value: 'short', label: 'Curta' },
+  { value: 'long', label: 'Longa' },
 ]
 
 const meta = preview.meta({
   title: 'Design/Segmented',
   component: Segmented,
   tags: ['autodocs'],
-  args: { label: 'Ritmo da sala', value: '25-5', options: RHYTHMS },
+  args: { label: 'Ritmo da sala', value: 'long', options: RHYTHMS },
   render: function Render(args) {
     const [value, setValue] = useState(args.value)
     return (

@@ -11,6 +11,7 @@ import {
   PING,
   PONG,
   type RejectReason,
+  toRhythmId,
   type RhythmId,
   type ServerMessage,
 } from '../shared/protocol.ts'
@@ -236,7 +237,10 @@ export class Room extends DurableObject<Env> {
 
   private load(): RoomRecord | null {
     if (this.record === undefined) {
-      this.record = this.ctx.storage.kv.get<RoomRecord>(RECORD_KEY) ?? null
+      const stored = this.ctx.storage.kv.get<RoomRecord>(RECORD_KEY) ?? null
+      // Salas gravadas antes da troca de ritmos guardam "25-5" ou "50-10".
+      if (stored) stored.state.rhythm = toRhythmId(stored.state.rhythm) ?? 'long'
+      this.record = stored
     }
     return this.record
   }

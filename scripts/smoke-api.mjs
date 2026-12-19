@@ -6,7 +6,7 @@
  *
  * Sem argumentos usa http://127.0.0.1:8787 (`wrangler dev`). Leva perto de um minuto,
  * porque espera o alarme virar o foco de 40 s do ritmo "demo" em pausa.
- *   --full   espera também o resto da sessão (pausa, segundo foco e fim): mais ~2 minutos.
+ *   --full   espera também o resto da sessão (pausa, segundo foco, pausa final e fim): mais ~3 minutos.
  *   --burst  cria salas e consulta endereços em rajada até os limites por IP responderem 429.
  *            Deixa salas vazias para trás (somem em 24 h) e trava criação e consultas por um
  *            minuto: espere esse tempo antes de rodar de novo.
@@ -210,11 +210,11 @@ async function main() {
 
   const invalidBodies = {
     'ritmo desconhecido': { rhythm: 'constructor', locale: 'pt-BR', ownerKey },
-    'idioma desconhecido': { rhythm: '25-5', locale: 'fr', ownerKey },
-    'ownerKey curta': { rhythm: '25-5', locale: 'pt-BR', ownerKey: 'curta' },
-    'ownerKey com caractere fora do padrão': { rhythm: '25-5', locale: 'pt-BR', ownerKey: `${ownerKey} <x>` },
+    'idioma desconhecido': { rhythm: 'long', locale: 'fr', ownerKey },
+    'ownerKey curta': { rhythm: 'long', locale: 'pt-BR', ownerKey: 'curta' },
+    'ownerKey com caractere fora do padrão': { rhythm: 'long', locale: 'pt-BR', ownerKey: `${ownerKey} <x>` },
     'corpo que não é JSON': 'rhythm=25-5',
-    'corpo grande demais': { rhythm: '25-5', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
+    'corpo grande demais': { rhythm: 'long', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
   }
   for (const [name, body] of Object.entries(invalidBodies)) {
     const refused = await api('POST', '/api/rooms', body)
@@ -225,7 +225,7 @@ async function main() {
     )
   }
 
-  const plain = await api('POST', '/api/rooms', JSON.stringify({ rhythm: '25-5', locale: 'pt-BR', ownerKey }), {
+  const plain = await api('POST', '/api/rooms', JSON.stringify({ rhythm: 'long', locale: 'pt-BR', ownerKey }), {
     'content-type': 'text/plain',
   })
   check(
@@ -233,7 +233,7 @@ async function main() {
     plain.status === 400 && plain.data?.error === 'invalid',
     `${plain.status} ${plain.text}`,
   )
-  const foreignPost = await api('POST', '/api/rooms', { rhythm: '25-5', locale: 'pt-BR', ownerKey }, { origin: OTHER_SITE })
+  const foreignPost = await api('POST', '/api/rooms', { rhythm: 'long', locale: 'pt-BR', ownerKey }, { origin: OTHER_SITE })
   check(
     'POST /api/rooms com Origin de outro site responde 403 forbidden',
     foreignPost.status === 403 && foreignPost.data?.error === 'forbidden',
@@ -252,11 +252,11 @@ async function main() {
     // Produção: ALLOW_DEMO_RHYTHM não é "true". O roteiro segue com 25-5 e troca de fase com `skip`.
     demo = false
     console.log('  aviso   ritmo "demo" recusado por este servidor: a virada de fase pelo alarme NÃO será testada')
-    created = await createRoom('25-5', ownerKey)
+    created = await createRoom('long', ownerKey)
   }
   const slug = created.data?.slug
   check(
-    `POST /api/rooms cria a sala ${demo ? 'demo' : '25-5'} com 201 { slug, name }`,
+    `POST /api/rooms cria a sala ${demo ? 'demo' : 'long'} com 201 { slug, name }`,
 created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name === 'string',
     `${created.status} ${created.text}`,
   )
@@ -278,6 +278,7 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
 
   const focusMs = demo ? 40_000 : 25 * 60_000
   const breakMs = demo ? 45_000 : 5 * 60_000
+  const finalBreakMs = demo ? 60_000 : 15 * 60_000
   const cycles = demo ? 2 : 4
 
   const empty = await api('GET', `/api/rooms/${slug}`)
@@ -287,7 +288,7 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     empty.status === 200 &&
       p.slug === slug &&
       p.name === created.data.name &&
-      p.rhythm === (demo ? 'demo' : '25-5') &&
+      p.rhythm === (demo ? 'demo' : 'long') &&
       p.phase === 'lobby' &&
       p.cycle === 1 &&
       p.cycles === cycles &&
@@ -639,14 +640,20 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
 
   if (flags.has('--full') && demo) {
     section('Resto da sessão (--full)')
-    console.log('          esperando a pausa, o segundo foco e o fim: perto de 2 minutos...')
+    console.log('          esperando a pausa, o segundo foco, a pausa final e o fim: perto de 3 minutos...')
     const second = await guest.state('o segundo foco', (state) => state.phase === 'focus' && state.cycle === 2, breakMs + 15_000)
-    check('o alarme começa o segundo foco e apaga o chat da pausa', second.state.chat.length === 0, show(second.state.chat))
-    const ended = await guest.state('o fim da sessão', (state) => state.phase === 'ended', focusMs + 15_000)
+    check('o alarme começa o segundo foco e o chat da pausa continua à vista', second.state.chat.some((line) => line.text === 'café?'), show(second.state.chat))
+    const final = await guest.state('a pausa final', (state) => state.phase === 'break' && state.cycle === 2, focusMs + 15_000)
     check(
-      'o alarme encerra a sessão depois do último foco',
-      ended.state.phaseEndsAt === null && ended.state.focusedMs === 2 * focusMs,
-      `focusedMs ${ended.state.focusedMs}`,
+      'depois do último foco vem a pausa final, mais longa',
+      final.state.phaseEndsAt - final.state.phaseStartedAt === finalBreakMs,
+      `duração ${final.state.phaseEndsAt - final.state.phaseStartedAt} ms`,
+    )
+    const ended = await guest.state('o fim da sessão', (state) => state.phase === 'ended', finalBreakMs + 15_000)
+    check(
+      'o alarme encerra a sessão quando a pausa final zera',
+      ended.state.phaseEndsAt === null && ended.state.focusedMs === 2 * focusMs && ended.state.chat.length === 0,
+      `focusedMs ${ended.state.focusedMs}, chat ${ended.state.chat.length}`,
     )
   }
 
@@ -655,7 +662,7 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     let limited = null
     let made = 0
     for (let index = 0; index < 40 && !limited; index += 1) {
-      const burst = await api('POST', '/api/rooms', { rhythm: '25-5', locale: 'en', ownerKey })
+      const burst = await api('POST', '/api/rooms', { rhythm: 'long', locale: 'en', ownerKey })
       if (burst.status === 429) limited = burst
       else if (burst.status === 201) made += 1
     }

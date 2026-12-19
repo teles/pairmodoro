@@ -5,6 +5,7 @@ import {
   MAX_MEMBERS,
   RHYTHMS,
   ROOM_TTL_MS,
+  sessionMs,
   type AvatarColor,
 } from './protocol.ts'
 import {
@@ -23,14 +24,15 @@ import {
 } from './room.ts'
 
 const T0 = 1_700_000_000_000
-const FOCUS = RHYTHMS['25-5'].focusMs
-const BREAK = RHYTHMS['25-5'].breakMs
+const FOCUS = RHYTHMS.long.focusMs
+const BREAK = RHYTHMS.long.breakMs
+const FINAL_BREAK = RHYTHMS.long.finalBreakMs
 
 function newRoom(): RoomRecord {
   return createRoom({
     slug: 'lontra-calma-k7m2xq',
     name: 'Lontra Calma',
-    rhythm: '25-5',
+    rhythm: 'long',
     ownerKey: 'key-ana',
     now: T0,
   })
@@ -143,16 +145,45 @@ describe('ciclo de foco e pausa', () => {
     expect(room.state.cycle).toBe(2)
   })
 
-  it('termina a sessão depois do último ciclo, sem pausa extra', () => {
+  it('depois do último foco vem a pausa longa, e só então o resumo', () => {
     const { record, ids } = fourPeople()
     let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
-    const cycles = RHYTHMS['25-5'].cycles
+    const cycles = RHYTHMS.long.cycles
+    const lastFocusEnds = T0 + cycles * FOCUS + (cycles - 1) * BREAK
     // Um alarme muito atrasado alcança todas as fases de uma vez.
-    room = tick(room, T0 + cycles * FOCUS + (cycles - 1) * BREAK).record
+    room = tick(room, lastFocusEnds).record
+    expect(room.state.phase).toBe('break')
+    expect(room.state.cycle).toBe(cycles)
+    expect(room.state.phaseEndsAt).toBe(lastFocusEnds + FINAL_BREAK)
+
+    room = tick(room, lastFocusEnds + FINAL_BREAK).record
     expect(room.state.phase).toBe('ended')
     expect(room.state.phaseEndsAt).toBeNull()
     expect(room.state.focusedMs).toBe(cycles * FOCUS)
-    expect(room.state.restedMs).toBe((cycles - 1) * BREAK)
+    expect(room.state.restedMs).toBe((cycles - 1) * BREAK + FINAL_BREAK)
+    expect(sessionMs(RHYTHMS.long)).toBe(130 * 60_000)
+  })
+
+  it('a sessão curta tem um foco e uma pausa', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: 'short' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.phase).toBe('break')
+    expect(room.state.phaseEndsAt).toBe(T0 + FOCUS + RHYTHMS.short.finalBreakMs)
+    room = tick(room, T0 + FOCUS + RHYTHMS.short.finalBreakMs).record
+    expect(room.state.phase).toBe('ended')
+    expect(sessionMs(RHYTHMS.short)).toBe(30 * 60_000)
+  })
+
+  it('pular a pausa final leva direto ao resumo', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: 'short' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 1000))
+    expect(room.state.phase).toBe('break')
+    room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 2000))
+    expect(room.state.phase).toBe('ended')
   })
 
   it('pausa o relógio de todos e retoma de onde parou', () => {
@@ -261,12 +292,17 @@ describe('chat', () => {
     expect(room.state.chat[0]).toMatchObject({ name: 'Diego', text: 'Frete resolvido, era arredondamento.' })
   })
 
-  it('some quando o foco seguinte começa', () => {
+  it('continua visível no foco seguinte e só some com o fim da sessão', () => {
     const { record, ids } = fourPeople()
     let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
     room = tick(room, T0 + FOCUS).record
     room = must(apply(room, ids.Carla, { type: 'chat', text: 'Boa!' }, T0 + FOCUS + 1))
     room = tick(room, T0 + FOCUS + BREAK).record
+    expect(room.state.phase).toBe('focus')
+    expect(room.state.chat).toHaveLength(1)
+    expect(apply(room, ids.Carla, { type: 'chat', text: 'oi' }, T0 + FOCUS + BREAK + 1).error).toBe('wrong_phase')
+
+    room = must(apply(room, ids.Ana, { type: 'end' }, T0 + FOCUS + BREAK + 2))
     expect(room.state.chat).toEqual([])
   })
 })
@@ -364,11 +400,11 @@ describe('controle da sala', () => {
 
   it('só troca o ritmo antes de começar', () => {
     const { record, ids } = fourPeople()
-    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: '50-10' }, T0))
-    expect(room.state.rhythm).toBe('50-10')
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: 'short' }, T0))
+    expect(room.state.rhythm).toBe('short')
     room = must(apply(room, ids.Ana, { type: 'start' }, T0))
-    expect(room.state.phaseEndsAt).toBe(T0 + RHYTHMS['50-10'].focusMs)
-    expect(apply(room, ids.Ana, { type: 'set_rhythm', rhythm: '25-5' }, T0 + 1).error).toBe(
+    expect(room.state.phaseEndsAt).toBe(T0 + RHYTHMS.short.focusMs)
+    expect(apply(room, ids.Ana, { type: 'set_rhythm', rhythm: 'long' }, T0 + 1).error).toBe(
       'wrong_phase',
     )
   })

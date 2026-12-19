@@ -5,11 +5,12 @@ import { getRoomPreview } from '../api/client'
 import { useT } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
+import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
 import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
 import { formatClock } from '../room/time'
-import { roomUrl } from '../room/view'
+import { roomUrl, shortDuration } from '../room/view'
 import { remainingMs } from '@shared/room'
-import { WARNING_MS } from '@shared/protocol'
+import { RHYTHMS, WARNING_MS } from '@shared/protocol'
 import { RoomError, RoomFull, RoomKicked, RoomLoading, RoomMissing } from './ClosedScreen'
 import { JoinScreen } from './JoinScreen'
 import type { ActiveReaction } from './room/context'
@@ -133,6 +134,7 @@ function ConnectedRoom({
   const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile })
   const now = useServerNow(snapshot.clockOffset)
   const [sound, setSound] = useState(soundEnabled)
+  const [notify, setNotify] = useState(notifyStatus)
   const [reactions, setReactions] = useState<ActiveReaction[]>([])
   const { state, status, closedReason } = snapshot
 
@@ -155,18 +157,31 @@ function ConnectedRoom({
   const cycle = state?.cycle
   const warning = phase === 'break' && remaining <= WARNING_MS
 
-  // Som nas viradas de fase. A primeira fase vista ao entrar não toca nada.
+  useEffect(() => warmUpNotify(), [])
+
+  // Som e aviso nas viradas de fase. A primeira fase vista ao entrar não toca nada.
   const seen = useRef<string | null>(null)
   useEffect(() => {
-    if (!phase) return
+    if (!phase || !state) return
     const mark = `${phase}:${cycle}`
     const before = seen.current
     seen.current = mark
-    if (before === null || before === mark || !sound) return
-    if (phase === 'focus') playCue('focus')
-    else if (phase === 'break') playCue('break')
-    else if (phase === 'ended') playCue('end')
-  }, [phase, cycle, sound])
+    if (before === null || before === mark) return
+    if (sound) {
+      if (phase === 'focus') playCue('focus')
+      else if (phase === 'break') playCue('break')
+      else if (phase === 'ended') playCue('end')
+    }
+    const rhythm = RHYTHMS[state.rhythm]
+    const room = state.name
+    if (phase === 'focus') void showNotice(t.notify.focusTitle, t.notify.focusBody(room, state.cycle, rhythm.cycles))
+    else if (phase === 'break' && state.cycle >= rhythm.cycles)
+      void showNotice(t.notify.finalBreakTitle, t.notify.finalBreakBody(room, shortDuration(rhythm.finalBreakMs, t)))
+    else if (phase === 'break') void showNotice(t.notify.breakTitle, t.notify.breakBody(room, shortDuration(rhythm.breakMs, t)))
+    else if (phase === 'ended') void showNotice(t.notify.endedTitle, t.notify.endedBody(room))
+    // Só a virada de fase dispara; o resto do estado muda o tempo todo.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, cycle])
 
   useEffect(() => {
     if (warning && sound) playCue('warning')
@@ -195,6 +210,11 @@ function ConnectedRoom({
       onToggleSound={() => {
         setSoundEnabled(!sound)
         setSound(!sound)
+      }}
+      notify={notify}
+      onToggleNotify={() => {
+        if (notify === 'on') setNotify(disableNotify())
+        else void enableNotify().then(setNotify)
       }}
     />
   )

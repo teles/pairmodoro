@@ -4,6 +4,17 @@ Pomodoro em grupo, no mesmo relógio. Alguém cria uma sala, manda o link, e de 
 focam juntas: o foco é silencioso, a pausa abre o chat, e no fim a sala mostra o que cada um fez.
 Não precisa de cadastro.
 
+Uma sala tem dois tamanhos de sessão:
+
+- **Sessão curta:** 1 foco de 25 min e 1 pausa de 5 min (30 min).
+- **Sessão longa:** 4 focos de 25 min, com pausas de 5 min e a última de 15 min (2 h 10).
+
+A sessão termina quando a última pausa zera, e aí aparece o resumo. As mensagens do chat valem
+para a sessão inteira: no foco elas continuam à vista, só para leitura, e se escreve de novo na
+pausa. Quem liga os avisos recebe uma notificação do navegador quando o foco e a pausa acabam,
+se a aba não estiver à vista. Isso funciona com a aba aberta em segundo plano; com ela fechada,
+não. No iPhone, só com o site adicionado à tela de início.
+
 ## Rodando
 
 Precisa de Node 22 ou mais novo e de pnpm 10.
@@ -15,8 +26,8 @@ pnpm dev
 
 `pnpm dev` abre o app em modo demonstração: a API e o WebSocket são simulados dentro do
 navegador (MSW), e três colegas de mentira entram na sala para dar para ver tudo funcionando
-sem servidor. Escolha o ritmo "40 s de foco, 45 s de pausa" para ver uma sessão inteira em
-dois minutos. Abrir o link da sala em outra aba mostra a antessala; as abas conversam entre si.
+sem servidor. Escolha a "Demonstração" (2 focos de 40 s, pausa de 45 s e pausa final de 1 min)
+para ver uma sessão inteira em pouco mais de três minutos. Abrir o link da sala em outra aba mostra a antessala; as abas conversam entre si.
 
 Para rodar contra o servidor de verdade (Worker e Durable Object locais):
 
@@ -89,6 +100,10 @@ Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão vi
 - Avatares são um círculo de cor sólida com a inicial; a cor é fixa por pessoa.
 - Seletores retangulares: a escolha fica tomate, as outras cinza claro.
 - Sobre o fundo tomate do foco, texto pequeno vai em pílulas ou cartões brancos.
+- Modo escuro: segue a preferência do sistema, sem botão. O fundo é um marrom quase preto e o
+  tomate, o laranja e o verde não mudam. Fundos de cartão, campo e diálogo usam `bg-surface`
+  (nunca `bg-white`), para trocarem de cor sozinhos. No escuro, a tela de foco não fica toda
+  tomate: o fundo é escuro e o tomate vai só para o anel do relógio (`useTomatoFocus`).
 
 `pnpm storybook` mostra os componentes e todas as telas, com troca de idioma na barra de cima
 e checagem de acessibilidade em cada história.
@@ -201,6 +216,7 @@ por conta.
 ## O que ficou fora da v1
 
 - Contas, salas fixas e ritmo personalizado.
+- Avisos com a aba fechada (precisariam de push pelo servidor).
 - Trancar a sala e pedir para entrar.
 - Mini-janela flutuante do timer. Por enquanto a contagem aparece no título da aba e há sons
   nas viradas de fase.

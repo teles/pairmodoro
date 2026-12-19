@@ -11,7 +11,7 @@ import { PersonRow } from './People'
 /** Pausa: o chat abre, cada pessoa conta como foi e escreve a próxima tarefa. */
 export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: PhaseProps) {
   const t = useT()
-  const { state, me, rhythm, controller, iControlTimer, remaining } = view
+  const { state, me, rhythm, controller, iControlTimer, remaining, finalBreak } = view
   const controllerName = controller?.name ?? t.common.admin
   const asked = state.requests.some((request) => request.memberId === me.id && request.kind === 'extend')
   const next = useDraft(me.task, (text) => send({ type: 'set_task', text }))
@@ -34,7 +34,7 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
           </div>
           <Clock value={formatClock(remaining)} className="mt-8 text-[clamp(4rem,16vw,6.5rem)]" />
           <p className="mx-auto mt-4 max-w-md text-center text-sm text-ink-soft">
-            {t.break.nextFocus(state.cycle + 1, rhythm.cycles)}
+            {finalBreak ? t.break.finalNote : t.break.nextFocus(state.cycle + 1, rhythm.cycles)}
           </p>
           <div className="mt-8 border-t border-line pt-5">
             {iControlTimer ? (
@@ -43,7 +43,7 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
                   {t.break.plus5}
                 </Button>
                 <Button disabled={offline} icon={<SkipForward className="size-4" aria-hidden="true" />} onClick={() => send({ type: 'skip' })}>
-                  {t.break.skipBreak}
+                  {finalBreak ? t.break.toSummary : t.break.skipBreak}
                 </Button>
                 <Button disabled={offline} icon={<CircleStop className="size-4" aria-hidden="true" />} onClick={onEnd}>
                   {t.break.endSession}
@@ -66,7 +66,7 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
 
         <Card padding="lg">
           <h2 className="title text-xl">{t.break.checkinTitle}</h2>
-          <p className="mt-1 text-sm text-ink-soft">{t.break.checkinBody}</p>
+          <p className="mt-1 text-sm text-ink-soft">{finalBreak ? t.break.checkinBodyLast : t.break.checkinBody}</p>
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
             {options.map((option) => {
               const selected = me.checkin === option.value
@@ -82,12 +82,13 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
                     selected ? 'border-tomato bg-tomato-tint ring-1 ring-tomato' : 'border-line bg-mist hover:bg-fog',
                   )}
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white">{option.icon}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface">{option.icon}</span>
                   {option.label}
                 </button>
               )
             })}
           </div>
+          {!finalBreak && (
           <TextField
             className="mt-5"
             label={t.break.nextTaskLabel}
@@ -100,6 +101,7 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
             disabled={offline}
             {...next}
           />
+          )}
         </Card>
       </div>
 

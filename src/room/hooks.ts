@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import type { Phase } from '@shared/protocol'
+import { usePrefersDark } from '../design/scheme'
 import { RoomConnection, type ConnectionOptions, type RoomSnapshot } from './connection'
 
 /** Abre a conexão da sala enquanto o componente estiver na tela. */
@@ -128,4 +130,13 @@ export function useDocumentTitle(title: string): void {
       document.title = before
     }
   }, [title])
+}
+
+/**
+ * A tela de foco é toda tomate no modo claro. No escuro, o fundo fica escuro e o tomate
+ * vai só para o anel do relógio: 25 minutos de vermelho vivo iluminariam o quarto.
+ */
+export function useTomatoFocus(phase: Phase): boolean {
+  const dark = usePrefersDark()
+  return phase === 'focus' && !dark
 }

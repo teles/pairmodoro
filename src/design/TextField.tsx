@@ -3,8 +3,8 @@ import { cx } from './cx'
 
 const TONES = {
   /** Fundo rosado, para o apelido e o chat. */
-  tint: 'bg-tomato-tint text-ink focus:bg-white focus:ring-2 focus:ring-tomato',
-  gray: 'bg-mist text-ink border border-line focus:bg-white focus:ring-2 focus:ring-tomato',
+  tint: 'bg-tomato-tint text-ink focus:bg-surface focus:ring-2 focus:ring-tomato',
+  gray: 'bg-mist text-ink border border-line focus:bg-surface focus:ring-2 focus:ring-tomato',
   /** Campo translúcido sobre o tomate. */
   glass: 'bg-white/20 text-white placeholder:text-white border border-white/30 focus:bg-white/30 focus:ring-2 focus:ring-white',
 }

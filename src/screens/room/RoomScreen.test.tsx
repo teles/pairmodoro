@@ -37,15 +37,16 @@ describe('Sala antes de começar', () => {
     const { user, send } = open('Bruno', new Scenario().prepare())
     expect(noButton('Começar foco')).not.toBeInTheDocument()
     expect(screen.getByText('Esperando Ana começar o foco.')).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: '50 / 10' }))
+    await user.click(screen.getByRole('radio', { name: 'Curta' }))
     expect(send).not.toHaveBeenCalled()
     expect(screen.getByRole('radio', { name: 'Só Ana' })).toBeChecked()
   })
 
   it('o admin troca o ritmo e quem controla o timer', async () => {
     const { user, send } = open('Ana', new Scenario())
-    await user.click(screen.getByRole('radio', { name: '50 / 10' }))
-    expect(send).toHaveBeenCalledWith({ type: 'set_rhythm', rhythm: '50-10' })
+    expect(screen.getByText('Sessão longa · ciclo 1 de 4')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Curta' }))
+    expect(send).toHaveBeenCalledWith({ type: 'set_rhythm', rhythm: 'short' })
     await user.click(screen.getByRole('radio', { name: 'Todos' }))
     expect(send).toHaveBeenCalledWith({ type: 'set_control', control: 'everyone' })
   })
@@ -140,11 +141,45 @@ describe('Sala em foco', () => {
     expect(button('Pausar para todos')).toBeInTheDocument()
   })
 
-  it('no último ciclo, o botão termina o ciclo em vez de pular para a pausa', () => {
-    open('Ana', new Scenario({ rhythm: '50-10' }).break(0).wait(10 * 60_000))
-    expect(screen.getByText('Este é o último ciclo. Depois vem o resumo da sessão.')).toBeInTheDocument()
-    expect(button('Terminar o ciclo')).toBeInTheDocument()
-    expect(noButton('Pular para a pausa')).not.toBeInTheDocument()
+  it('no último foco, avisa que vem a pausa final e depois o resumo', () => {
+    open('Ana', new Scenario({ rhythm: 'short' }).focus())
+    expect(screen.getByText('Último foco. Depois vem a pausa final de 5 min e o resumo.')).toBeInTheDocument()
+    expect(button('Pular para a pausa')).toBeInTheDocument()
+  })
+
+  it('na pausa final, o botão leva ao resumo e não pede a próxima tarefa', () => {
+    open('Ana', new Scenario({ rhythm: 'short' }).break())
+    expect(screen.getByText('Última pausa. Quando zerar, a sessão termina e o resumo aparece.')).toBeInTheDocument()
+    expect(button('Ir para o resumo')).toBeInTheDocument()
+    expect(screen.queryByLabelText('No que você vai focar no próximo ciclo?')).not.toBeInTheDocument()
+  })
+
+  it('no foco, a conversa da pausa aparece só para leitura e pode ser recolhida', async () => {
+    const scenario = new Scenario().break(0).wait(5 * 60_000)
+    expect(scenario.state.phase).toBe('focus')
+    const { user } = open('Bruno', scenario)
+    const toggle = button('Conversa da sessão · 2 mensagens')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Frete resolvido, era arredondamento.')).toBeInTheDocument()
+    expect(screen.getByText('Só leitura durante o foco. Você escreve de novo na pausa.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Mensagem para o grupo')).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Frete resolvido, era arredondamento.')).not.toBeInTheDocument()
+  })
+
+  it('liga os avisos pela antessala e mostra o estado no cabeçalho', async () => {
+    const onToggleNotify = vi.fn()
+    const { user } = open('Bruno', new Scenario(), { onToggleNotify })
+    expect(button('Avisos desligados')).toHaveAttribute('aria-pressed', 'false')
+    await user.click(button('Ativar avisos'))
+    expect(onToggleNotify).toHaveBeenCalledTimes(1)
+  })
+
+  it('com os avisos bloqueados, explica onde liberar', () => {
+    open('Bruno', new Scenario(), { notify: 'denied' })
+    expect(screen.getByText('Os avisos estão bloqueados neste navegador. Dá para liberar nas configurações do site.')).toBeInTheDocument()
+    expect(noButton('Ativar avisos')).not.toBeInTheDocument()
   })
 
   it('sem conexão, os controles ficam desabilitados', () => {

@@ -12,7 +12,7 @@ import {
   CLOSE_REJECTED,
   PING,
   PONG,
-  RHYTHMS,
+  toRhythmId,
   type ClientEvent,
   type RhythmId,
   type ServerMessage,
@@ -276,6 +276,7 @@ export class MockRoomHost {
   }
 }
 
-export function rhythmAllowed(rhythm: unknown): rhythm is RhythmId {
-  return typeof rhythm === 'string' && rhythm in RHYTHMS
+/** Ritmo que o servidor aceitaria, já com os nomes antigos traduzidos. */
+export function parseRhythm(rhythm: unknown): RhythmId | null {
+  return toRhythmId(rhythm)
 }

@@ -2,7 +2,7 @@ import { http, HttpResponse, ws } from 'msw'
 import { isValidSlug } from '@shared/names'
 import { isValidKey } from '@shared/protocol'
 import type { components } from '../api/schema'
-import { MockRoomHost, rhythmAllowed } from './host'
+import { MockRoomHost, parseRhythm } from './host'
 
 type Schemas = components['schemas']
 
@@ -23,16 +23,17 @@ export function createHandlers(host: MockRoomHost) {
       const body = (await request.json().catch(() => null)) as Partial<
         Schemas['CreateRoomRequest']
       > | null
+      const rhythm = parseRhythm(body?.rhythm)
       const valid =
         body &&
-        rhythmAllowed(body.rhythm) &&
+        rhythm &&
         typeof body.locale === 'string' &&
         LOCALES.includes(body.locale) &&
         isValidKey(body.ownerKey)
       if (!valid) return error('invalid', 400)
 
       const created = host.create({
-        rhythm: body.rhythm as Schemas['RhythmId'],
+        rhythm,
         locale: body.locale as Schemas['Locale'],
         ownerKey: body.ownerKey as string,
       })

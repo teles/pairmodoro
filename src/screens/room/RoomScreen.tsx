@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
 import { Avatar, Button, cx, Dialog, Notice } from '../../design'
 import { useT } from '../../i18n'
+import type { NotifyStatus } from '../../room/notify'
+import { useTomatoFocus } from '../../room/hooks'
 import { buildView, type RoomView } from '../../room/view'
 import { BreakPhase } from './BreakPhase'
 import type { ActiveReaction, PhaseProps } from './context'
@@ -22,10 +24,12 @@ export interface RoomScreenProps {
   lastError?: ErrorCode | null
   reactions?: ActiveReaction[]
   sound?: boolean
+  notify?: NotifyStatus
   shareUrl: string
   send: (event: RoomEvent) => void
   onLeave: (successorId?: string) => void
   onToggleSound?: () => void
+  onToggleNotify?: () => void
 }
 
 /**
@@ -40,10 +44,12 @@ export function RoomScreen({
   lastError = null,
   reactions = [],
   sound = true,
+  notify = 'off',
   shareUrl,
   send,
   onLeave,
   onToggleSound = () => {},
+  onToggleNotify = () => {},
 }: RoomScreenProps) {
   const t = useT()
   const [managing, setManaging] = useState<string | null>(null)
@@ -52,10 +58,10 @@ export function RoomScreen({
   const [ending, setEnding] = useState(false)
   const [successor, setSuccessor] = useState<string | null>(null)
 
+  const onTomato = useTomatoFocus(state.phase)
   const view = buildView(state, you, now)
   if (!view) return null
 
-  const onTomato = state.phase === 'focus'
   const others = state.members.filter((member) => member.id !== you)
   const managed = state.members.find((member) => member.id === managing)
   const removed = state.members.find((member) => member.id === removing)
@@ -73,13 +79,23 @@ export function RoomScreen({
     offline: reconnecting,
     reactions,
     shareUrl,
+    notify,
+    onToggleNotify,
     onMember: (member: Member) => setManaging(member.id),
     onEnd: () => setEnding(true),
   }
 
   return (
     <div className={cx('flex min-h-dvh flex-col', onTomato && 'on-tomato bg-tomato text-white')}>
-      <RoomHeader view={view} shareUrl={shareUrl} sound={sound} onToggleSound={onToggleSound} onLeave={leave} />
+      <RoomHeader
+        view={view}
+        shareUrl={shareUrl}
+        sound={sound}
+        notify={notify}
+        onToggleSound={onToggleSound}
+        onToggleNotify={onToggleNotify}
+        onLeave={leave}
+      />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-12 sm:px-6 sm:pt-6">
         <Notices view={view} send={send} reconnecting={reconnecting} lastError={lastError} />
@@ -217,7 +233,7 @@ function Notices({
   lastError: ErrorCode | null
 }) {
   const t = useT()
-  const { state, me, admin, controller, iControlTimer, rhythm, warning } = view
+  const { state, me, admin, controller, iControlTimer, rhythm, warning, finalBreak } = view
   const adminOffline = admin && !admin.connected && state.actingAdminId !== null
   const requests = iControlTimer ? state.requests : []
   const items = []
@@ -254,7 +270,11 @@ function Notices({
         role="alert"
         // O número fica fixo: quem conta os segundos é o relógio grande, e um aviso que
         // muda a cada segundo seria lido em voz alta sem parar por leitores de tela.
-        title={t.break.warning(state.cycle + 1, rhythm.cycles, WARNING_MS / 1000)}
+        title={
+          finalBreak
+            ? t.break.finalWarning(WARNING_MS / 1000)
+            : t.break.warning(state.cycle + 1, rhythm.cycles, WARNING_MS / 1000)
+        }
         actions={
           iControlTimer && (
             <Button variant="inverse" disabled={reconnecting} onClick={() => send({ type: 'extend' })}>

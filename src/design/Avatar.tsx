@@ -27,7 +27,7 @@ export function Avatar({ name, color, size = 'md', ring, dimmed, className }: Av
         'inline-grid shrink-0 place-items-center rounded-full font-bold text-white',
         AVATAR_BACKGROUNDS[color],
         SIZES[size],
-        ring && 'ring-2 ring-white',
+        ring && 'ring-2 ring-surface',
         dimmed && 'opacity-40',
         className,
       )}

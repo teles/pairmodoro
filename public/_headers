@@ -5,7 +5,7 @@
 /*
   # Só carrega código, estilo, fonte e imagem do próprio site, e só conversa com ele
   # (o WebSocket da sala incluído). Nada de script ou estilo embutido na página.
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   # Nenhum outro site pode exibir o Pairmodoro dentro de uma moldura.
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
@@ -20,6 +20,10 @@
 /r/*
   # Salas não são páginas para aparecer em busca.
   X-Robots-Tag: noindex, nofollow
+
+/sw.js
+  # O service worker dos avisos sempre é conferido de novo, para uma correção chegar logo.
+  Cache-Control: no-cache
 
 /og.png
   # A imagem da prévia do link é a única coisa feita para aparecer em outros sites.

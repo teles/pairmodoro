@@ -8,7 +8,7 @@ const BRUNO = 'b1b2c3d4e5f60718293a4b5c6d7e8f91'
 const T0 = 1_800_000_000_000
 
 function room(): RoomRecord {
-  return createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: '25-5', ownerKey: ANA, now: T0 })
+  return createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'long', ownerKey: ANA, now: T0 })
 }
 
 function enter(record: RoomRecord, key: string, name: string) {
@@ -31,11 +31,11 @@ describe('o que a sala mede', () => {
     const empty = room()
     const ana = enter(empty, ANA, 'Ana')
     expect(measure(empty, ana.record, 'event')).toEqual([
-      { event: 'member_joined', key: ANA, properties: { rhythm: '25-5', members: 1, phase: 'lobby', owner: true } },
+      { event: 'member_joined', key: ANA, properties: { rhythm: 'long', members: 1, phase: 'lobby', owner: true } },
     ])
     const bruno = enter(ana.record, BRUNO, 'Bruno')
     expect(measure(ana.record, bruno.record, 'event')).toEqual([
-      { event: 'member_joined', key: BRUNO, properties: { rhythm: '25-5', members: 2, phase: 'lobby', owner: false } },
+      { event: 'member_joined', key: BRUNO, properties: { rhythm: 'long', members: 2, phase: 'lobby', owner: false } },
     ])
   })
 
@@ -50,7 +50,7 @@ describe('o que a sala mede', () => {
 
   it('foco que termina pelo relógio conta como ciclo feito, sem marca de pulado', () => {
     const { started } = focusing()
-    const after = tick(started, T0 + RHYTHMS['25-5'].focusMs).record
+    const after = tick(started, T0 + RHYTHMS.long.focusMs).record
     const metrics = measure(started, after, 'clock')
     expect(metrics.map((metric) => metric.event)).toEqual(['cycle_completed', 'cycle_completed'])
     expect(metrics[0].properties).toMatchObject({ cycle: 1, skipped: false })
@@ -75,15 +75,15 @@ describe('o que a sala mede', () => {
 
   it('na pausa: mensagem de chat e resposta de como foi o foco, sem o texto', () => {
     const { started, bruno } = focusing()
-    const pause = tick(started, T0 + RHYTHMS['25-5'].focusMs).record
-    const at = T0 + RHYTHMS['25-5'].focusMs + 1000
+    const pause = tick(started, T0 + RHYTHMS.long.focusMs).record
+    const at = T0 + RHYTHMS.long.focusMs + 1000
     const chatted = apply(pause, bruno, { type: 'chat', text: 'segredo do grupo' }, at).record
     const chat = measure(pause, chatted, 'event')
-    expect(chat).toEqual([{ event: 'chat_message_sent', key: BRUNO, properties: { rhythm: '25-5', members: 2 } }])
+    expect(chat).toEqual([{ event: 'chat_message_sent', key: BRUNO, properties: { rhythm: 'long', members: 2 } }])
 
     const answered = apply(chatted, bruno, { type: 'checkin', result: 'distracted' }, at).record
     expect(measure(chatted, answered, 'event')).toEqual([
-      { event: 'checkin_answered', key: BRUNO, properties: { rhythm: '25-5', members: 2, result: 'distracted' } },
+      { event: 'checkin_answered', key: BRUNO, properties: { rhythm: 'long', members: 2, result: 'distracted' } },
     ])
   })
 
@@ -133,7 +133,7 @@ describe('o que sai para o PostHog', () => {
 
 describe('o envio', () => {
   const env = (key?: string) => ({ POSTHOG_HOST: 'https://eu.i.posthog.com', POSTHOG_KEY: key }) as unknown as Env
-  const one = [{ event: 'room_created', key: ANA, properties: { rhythm: '25-5' } }]
+  const one = [{ event: 'room_created', key: ANA, properties: { rhythm: 'long' } }]
 
   it('sem a chave do projeto, não chama ninguém', async () => {
     const send = vi.fn()

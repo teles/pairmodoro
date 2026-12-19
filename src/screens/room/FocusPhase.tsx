@@ -1,15 +1,16 @@
-import { Check, Clock as ClockIcon, Flag, Lock, Pencil } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_TASK_LENGTH } from '@shared/protocol'
 import { phaseDurationMs } from '@shared/room'
 import { Button, Card, CardHeader, Chip, Clock, cx, TimerRing } from '../../design'
 import { useT } from '../../i18n'
+import { useTomatoFocus } from '../../room/hooks'
 import { formatClock, progress } from '../../room/time'
 import { shortDuration } from '../../room/view'
 import type { PhaseProps } from './context'
 import { PersonRow } from './People'
 
-/** Foco: tela tomate, relógio grande e nenhuma conversa. O chat só abre na pausa. */
+/** Foco: relógio grande e a conversa da sessão só para leitura. Escrever, só na pausa. */
 export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, controller, iControlTimer, remaining, lastCycle } = view
@@ -17,20 +18,27 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
   const pausedBy = paused ? state.members.find((member) => member.id === paused.by) : undefined
   const asked = state.requests.some((request) => request.memberId === me.id && request.kind === 'pause')
   const controllerName = controller?.name ?? t.common.admin
+  // No modo escuro, o foco não pinta a tela de tomate: o fundo é escuro e o anel é tomate.
+  const onTomato = useTomatoFocus(state.phase)
+  const chipTone = onTomato ? 'white' : 'tomato'
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
       <section className="flex flex-col items-center text-center">
-        <Chip tone="white" dot={paused ? 'break' : 'tomato'} size="md">
+        <Chip tone={chipTone} dot={paused ? 'break' : 'tomato'} size="md">
           {paused ? t.focus.pausedBy(pausedBy?.name ?? controllerName) : t.room.phase.focus}
         </Chip>
 
         <TimerRing
           progress={progress(remaining, phaseDurationMs(state))}
           paused={Boolean(paused)}
+          tone={onTomato ? 'white' : 'tomato'}
           className="mt-6 w-[min(72vw,19rem)] lg:w-[21rem]"
         >
-          <Clock value={formatClock(remaining)} className="text-[clamp(3.75rem,17vw,5.75rem)] text-white" />
+          <Clock
+            value={formatClock(remaining)}
+            className={cx('text-[clamp(3.75rem,17vw,5.75rem)]', onTomato ? 'text-white' : 'text-ink')}
+          />
         </TimerRing>
 
         {paused ? (
@@ -41,24 +49,31 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
                 {t.focus.resume}
               </Button>
             ) : (
-              <Chip tone="white" size="md" className="mt-3">
+              <Chip tone={chipTone} size="md" className="mt-3">
                 {t.focus.waitingResume(controllerName)}
               </Chip>
             )}
-            <Chip tone="white" size="md" className="mt-3">
+            <Chip tone={chipTone} size="md" className="mt-3">
               {t.room.cycleOf(state.cycle, rhythm.cycles)}
             </Chip>
           </>
         ) : (
           <>
             <p className="mt-6 text-lg font-extrabold">{t.room.cycleOf(state.cycle, rhythm.cycles)}</p>
-            <p className="mt-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
-              {lastCycle ? t.focus.lastCycle : t.focus.nextBreak(shortDuration(rhythm.breakMs, t))}
+            <p className="mt-2 rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-ink">
+              {lastCycle
+                ? t.focus.lastCycle(shortDuration(rhythm.finalBreakMs, t))
+                : t.focus.nextBreak(shortDuration(rhythm.breakMs, t))}
             </p>
           </>
         )}
 
-        <div className="mt-6 w-full max-w-md rounded-lg bg-white p-4 text-left text-ink shadow-float">
+        <div
+          className={cx(
+            'mt-6 w-full max-w-md rounded-lg bg-surface p-4 text-left text-ink',
+            onTomato ? 'shadow-float' : 'border border-line shadow-card',
+          )}
+        >
           <p className="flex items-start gap-3 text-sm">
             <Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 break-words">
@@ -103,11 +118,11 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
           </Button>
         </div>
         {me.away && (
-          <p className="mt-3 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">{t.focus.awayNote}</p>
+          <p className="mt-3 rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-ink">{t.focus.awayNote}</p>
         )}
       </section>
 
-      <Card tone="cream" className="text-ink">
+      <Card tone={onTomato ? 'cream' : 'plain'} className="text-ink">
         <CardHeader
           title={t.focus.nowTitle}
           aside={<Chip tone="white" className="border border-line">{t.common.people(state.members.length)}</Chip>}
@@ -145,10 +160,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
           ))}
         </ul>
 
-        <p className="mt-4 flex items-center gap-2 rounded-md border border-line bg-fog px-3 py-3 text-sm text-ink-soft">
-          <Lock className="size-4 shrink-0" aria-hidden="true" />
-          {t.focus.chatClosed}
-        </p>
+        <SessionChat view={view} />
 
         <div className="mt-4 border-t border-line pt-4">
           {iControlTimer ? (
@@ -159,7 +171,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
                 </Button>
               )}
               <Button size="sm" variant="outline" disabled={offline} onClick={() => send({ type: 'skip' })}>
-                {lastCycle ? t.focus.finishCycle : t.focus.skipToBreak}
+                {t.focus.skipToBreak}
               </Button>
               <Button size="sm" variant="outline" disabled={offline} className="sm:ml-auto" onClick={onEnd}>
                 {t.focus.endSession}
@@ -181,6 +193,60 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd }: 
         </div>
       </Card>
     </div>
+  )
+}
+
+/** A conversa das pausas, só para leitura durante o foco. Dá para recolher. */
+function SessionChat({ view }: Pick<PhaseProps, 'view'>) {
+  const t = useT()
+  const { chat } = view.state
+  const [open, setOpen] = useState(true)
+  const list = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    const element = list.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [chat.length, open])
+
+  if (chat.length === 0) {
+    return (
+      <p className="mt-4 flex items-center gap-2 rounded-md border border-line bg-fog px-3 py-3 text-sm text-ink-soft">
+        <Lock className="size-4 shrink-0" aria-hidden="true" />
+        {t.focus.chatClosed}
+      </p>
+    )
+  }
+
+  return (
+    <section className="mt-4 rounded-md border border-line bg-fog">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="session-chat"
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left text-sm font-bold"
+        >
+          {t.focus.chatTitle(chat.length)}
+          <ChevronDown className={cx('size-4 shrink-0 transition', open && 'rotate-180')} aria-hidden="true" />
+        </button>
+      </h3>
+      {open && (
+        <div id="session-chat" className="border-t border-line px-3 pt-2 pb-3">
+          <ol ref={list} className="grid max-h-48 gap-1.5 overflow-y-auto">
+            {chat.map((message) => (
+              <li key={message.id} className="text-sm break-words">
+                <strong className="font-bold">{message.name}:</strong> {message.text}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+            <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+            {t.focus.chatReadOnly}
+          </p>
+        </div>
+      )}
+    </section>
   )
 }
 

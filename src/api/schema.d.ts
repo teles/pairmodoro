@@ -110,10 +110,10 @@ export interface components {
             message?: string;
         };
         /**
-         * @description `demo` (ciclos de segundos) só é aceito em desenvolvimento.
+         * @description `short`: um foco de 25 min e uma pausa de 5. `long`: quatro focos de 25 min, com pausas de 5 e a última de 15. `demo` (ciclos de segundos) só é aceito em desenvolvimento. Os nomes antigos `25-5` e `50-10` ainda são aceitos e viram `long`.
          * @enum {string}
          */
-        RhythmId: "25-5" | "50-10" | "demo";
+        RhythmId: "short" | "long" | "demo";
         /** @enum {string} */
         Locale: "pt-BR" | "en" | "es";
         /** @enum {string} */

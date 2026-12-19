@@ -13,7 +13,7 @@ export function Card({ as: Tag = 'section', tone = 'plain', padding = 'md', clas
     <Tag
       className={cx(
         'rounded-xl border',
-        tone === 'plain' ? 'border-line bg-white shadow-card' : 'border-transparent bg-cream shadow-float',
+        tone === 'plain' ? 'border-line bg-surface shadow-card' : 'border-transparent bg-cream shadow-float',
         padding === 'md' ? 'p-5 sm:p-6' : 'p-6 sm:p-8',
         className,
       )}

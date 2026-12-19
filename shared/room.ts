@@ -13,6 +13,7 @@ import {
   MAX_NAME_LENGTH,
   MAX_TASK_LENGTH,
   RHYTHMS,
+  breakMsAfter,
   ROOM_TTL_MS,
   type AvatarColor,
   type ErrorCode,
@@ -257,7 +258,6 @@ function startFocus(state: RoomState, cycle: number, at: number): void {
   state.phaseStartedAt = at
   state.phaseEndsAt = at + rhythm.focusMs
   state.paused = null
-  state.chat = []
   state.requests = []
   for (const member of state.members) {
     // Quem marcou "continuo no próximo" mantém a tarefa; o resto recomeça em aberto.
@@ -275,21 +275,22 @@ function endSession(state: RoomState, at: number): void {
   state.chat = []
 }
 
+/** Todo foco termina numa pausa; depois do último, ela é a pausa final (a longa, na sessão longa). */
 function endFocus(state: RoomState, at: number): void {
   writeLogs(state)
-  const rhythm = RHYTHMS[state.rhythm]
-  if (state.cycle >= rhythm.cycles) {
-    endSession(state, at)
-    return
-  }
   closeFocusClock(state, at)
   state.phase = 'break'
   state.phaseStartedAt = at
-  state.phaseEndsAt = at + rhythm.breakMs
+  state.phaseEndsAt = at + breakMsAfter(RHYTHMS[state.rhythm], state.cycle)
   state.paused = null
-  state.chat = []
   state.requests = []
   for (const member of state.members) member.checkin = null
+}
+
+/** A pausa acabou: começa o próximo foco ou, depois da pausa final, a sessão termina. */
+function endBreak(state: RoomState, at: number): void {
+  if (state.cycle >= RHYTHMS[state.rhythm].cycles) endSession(state, at)
+  else startFocus(state, state.cycle + 1, at)
 }
 
 function resetToLobby(state: RoomState): void {
@@ -364,7 +365,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     case 'set_rhythm': {
       if (!admin) return fail(input, 'not_allowed')
       if (state.phase !== 'lobby') return fail(input, 'wrong_phase')
-      if (!(event.rhythm in RHYTHMS)) return fail(input, 'invalid')
+      if (!Object.hasOwn(RHYTHMS, event.rhythm)) return fail(input, 'invalid')
       state.rhythm = event.rhythm
       return done()
     }
@@ -401,7 +402,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     case 'skip': {
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase === 'focus') endFocus(state, now)
-      else if (state.phase === 'break') startFocus(state, state.cycle + 1, now)
+      else if (state.phase === 'break') endBreak(state, now)
       else return fail(input, 'wrong_phase')
       return done()
     }
@@ -543,7 +544,7 @@ export function tick(input: RoomRecord, now: number): { record: RoomRecord; chan
     } else if (state.phase === 'focus') {
       endFocus(state, at)
     } else if (state.phase === 'break') {
-      startFocus(state, state.cycle + 1, at)
+      endBreak(state, at)
     } else {
       state.phaseEndsAt = null
     }
@@ -595,11 +596,12 @@ export function remainingMs(state: RoomState, now: number): number {
 export function phaseDurationMs(state: RoomState): number {
   const rhythm = RHYTHMS[state.rhythm]
   if (state.phase === 'break') {
+    const planned = breakMsAfter(rhythm, state.cycle)
     // A pausa pode ter sido esticada: usa o intervalo real quando ele é maior.
     if (state.phaseStartedAt !== null && state.phaseEndsAt !== null) {
-      return Math.max(rhythm.breakMs, state.phaseEndsAt - state.phaseStartedAt)
+      return Math.max(planned, state.phaseEndsAt - state.phaseStartedAt)
     }
-    return rhythm.breakMs
+    return planned
   }
   return rhythm.focusMs
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOSE_KICKED, CLOSE_LEFT, CLOSE_REJECTED, PING, PONG, type ServerMessage } from '@shared/protocol'
 import { stepBots } from './bots'
-import { MockRoomHost, rhythmAllowed, type MockClient } from './host'
+import { MockRoomHost, parseRhythm, type MockClient } from './host'
 
 /** Uma aba conectada ao servidor simulado. */
 class Tab implements MockClient {
@@ -111,6 +111,8 @@ describe('servidor simulado', () => {
     vi.advanceTimersByTime(45_000)
     expect(ana.last.state).toMatchObject({ phase: 'focus', cycle: 2 })
     vi.advanceTimersByTime(40_000)
+    expect(ana.last.state).toMatchObject({ phase: 'break', cycle: 2 })
+    vi.advanceTimersByTime(60_000)
     expect(ana.last.state.phase).toBe('ended')
   })
 
@@ -184,11 +186,15 @@ describe('servidor simulado', () => {
     expect(host.preview(slug)).toBeNull()
   })
 
-  it('só aceita ritmos que existem', () => {
-    expect(rhythmAllowed('25-5')).toBe(true)
-    expect(rhythmAllowed('demo')).toBe(true)
-    expect(rhythmAllowed('90-1')).toBe(false)
-    expect(rhythmAllowed(undefined)).toBe(false)
+  it('só aceita ritmos que existem, e lê os nomes antigos como sessão longa', () => {
+    expect(parseRhythm('short')).toBe('short')
+    expect(parseRhythm('long')).toBe('long')
+    expect(parseRhythm('demo')).toBe('demo')
+    expect(parseRhythm('25-5')).toBe('long')
+    expect(parseRhythm('50-10')).toBe('long')
+    expect(parseRhythm('90-1')).toBeNull()
+    expect(parseRhythm('toString')).toBeNull()
+    expect(parseRhythm(undefined)).toBeNull()
   })
 })
 

@@ -8,10 +8,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   /** A ação principal da tela. Uma por tela. */
   primary: 'bg-tomato text-white shadow-cta hover:brightness-105 active:brightness-95',
   secondary: 'bg-fog text-ink hover:bg-ash',
-  outline: 'border border-line bg-white text-ink hover:bg-mist',
+  outline: 'border border-line bg-surface text-ink hover:bg-mist',
   soft: 'bg-tomato-tint text-tomato-ink hover:bg-tomato-soft',
-  /** Botão branco para usar sobre o fundo tomate. */
-  inverse: 'bg-white text-ink shadow-sm hover:bg-cream',
+  /** Botão branco para usar sobre o fundo tomate (no escuro, cor de cartão). */
+  inverse: 'bg-surface text-ink shadow-sm hover:bg-cream',
   /** Botão translúcido sobre o tomate, para ações secundárias. */
   glass: 'bg-white/20 text-white hover:bg-white/30',
 }

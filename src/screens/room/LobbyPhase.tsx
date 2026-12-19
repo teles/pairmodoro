@@ -4,7 +4,6 @@ import {
   MAX_MEMBERS,
   MAX_TASK_LENGTH,
   PUBLIC_RHYTHMS,
-  RHYTHMS,
   type Control,
   type RhythmId,
 } from '@shared/protocol'
@@ -12,14 +11,13 @@ import { Button, Card, CardHeader, Chip, Clock, Segmented, TextField } from '../
 import { useT } from '../../i18n'
 import { useCopied, useDraft } from '../../room/hooks'
 import { formatClock } from '../../room/time'
-import { shortDuration } from '../../room/view'
+import { sessionFacts, shortDuration } from '../../room/view'
+import { NotifyPrompt } from './NotifyPrompt'
 import type { PhaseProps } from './context'
 import { PersonRow } from './People'
 
-const RHYTHM_LABEL: Record<RhythmId, string> = { '25-5': '25 / 5', '50-10': '50 / 10', demo: '' }
-
 /** Antes de começar: cada pessoa escreve a tarefa, a admin acerta meta, ritmo e controle. */
-export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhaseProps) {
+export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, onToggleNotify }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, admin, iAmController, iControlTimer } = view
   const [copied, copy] = useCopied()
@@ -28,7 +26,7 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhasePro
 
   const alone = state.members.length === 1
   const ready = state.members.filter((member) => member.task).length
-  const info = t.lobby.info(state.cycle, rhythm.cycles, shortDuration(rhythm.breakMs, t))
+  const info = t.lobby.info(t.home.sessionName[state.rhythm], state.cycle, rhythm.cycles)
   const canShare = typeof navigator.share === 'function'
 
   // O ritmo de demonstração só aparece se a sala já foi criada com ele.
@@ -48,7 +46,7 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhasePro
           <div className="mt-5 rounded-lg bg-mist p-4">
             <p className="title text-base">{t.lobby.inviteTitle}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <p className="flex h-10 min-w-0 flex-1 basis-40 items-center truncate rounded-md border border-line bg-white px-3 text-sm text-ink-soft">
+              <p className="flex h-10 min-w-0 flex-1 basis-40 items-center truncate rounded-md border border-line bg-surface px-3 text-sm text-ink-soft">
                 <span className="truncate">{shareUrl.replace(/^https?:\/\//, '')}</span>
               </p>
               <Button
@@ -79,7 +77,9 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhasePro
           aria-label={shortDuration(rhythm.focusMs, t)}
           className="text-[clamp(4.5rem,18vw,8rem)]"
         />
-        <p className="mt-3 text-center text-sm text-ink-soft">{info}</p>
+        <p className="mt-3 text-center text-sm text-ink-soft">
+          {t.lobby.clockNote(state.cycle, rhythm.cycles, shortDuration(view.nextBreakMs, t))}
+        </p>
         <div className="my-6 border-t border-line" />
 
         <div className="grid gap-5">
@@ -132,6 +132,7 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhasePro
             {t.lobby.waitingAdmin(admin?.name ?? t.common.admin)}
           </p>
         )}
+        <NotifyPrompt notify={notify} onToggleNotify={onToggleNotify} />
       </Card>
 
       <div className="grid gap-6">
@@ -174,15 +175,9 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl }: PhasePro
             value={state.rhythm}
             readOnly={!iAmController || offline}
             onChange={(next) => send({ type: 'set_rhythm', rhythm: next })}
-            options={rhythms.map((id) => ({ value: id, label: RHYTHM_LABEL[id] || t.lobby.rhythmDemo }))}
+            options={rhythms.map((id) => ({ value: id, label: t.lobby.rhythmOption[id] }))}
           />
-          <p className="mt-3 text-sm text-ink-soft">
-            {t.lobby.rhythmNote(
-              shortDuration(RHYTHMS[state.rhythm].focusMs, t),
-              shortDuration(RHYTHMS[state.rhythm].breakMs, t),
-              RHYTHMS[state.rhythm].cycles,
-            )}
-          </p>
+          <p className="mt-3 text-sm text-ink-soft">{t.lobby.rhythmNote(sessionFacts(state.rhythm, t))}</p>
         </Card>
 
         <Card>

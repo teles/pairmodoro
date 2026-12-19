@@ -3,6 +3,7 @@ import {
   AVATAR_COLORS,
   RHYTHMS,
   WARNING_MS,
+  breakMsAfter,
   type RhythmId,
   type RoomEvent,
   type RoomState,
@@ -34,7 +35,7 @@ export class Scenario {
     this.record = createRoom({
       slug: 'lontra-calma-k7m2xq',
       name: 'Lontra Calma',
-      rhythm: options.rhythm ?? '25-5',
+      rhythm: options.rhythm ?? 'long',
       ownerKey: 'key-ana',
       now: T0,
     })
@@ -113,17 +114,18 @@ export class Scenario {
   /** Últimos 30 segundos da pausa. */
   warning(): this {
     const rhythm = RHYTHMS[this.state.rhythm]
-    return this.break(0).wait(rhythm.breakMs - WARNING_MS + 8000)
+    return this.break(0).wait(breakMsAfter(rhythm, 1) - WARNING_MS + 8000)
   }
 
   /** Sessão inteira, até o resumo. */
   ended(): this {
     const rhythm = RHYTHMS[this.state.rhythm]
-    this.break(0).wait(rhythm.breakMs)
+    this.break(0).wait(breakMsAfter(rhythm, 1))
     for (let cycle = 2; cycle <= rhythm.cycles; cycle += 1) {
       if (this.ids.Diego && cycle === 2) this.act('Diego', { type: 'toggle_done' })
       this.wait(rhythm.focusMs)
-      if (cycle < rhythm.cycles) this.wait(rhythm.breakMs)
+      // A última pausa é a longa; quando ela zera, vem o resumo.
+      this.wait(breakMsAfter(rhythm, cycle))
     }
     return this
   }

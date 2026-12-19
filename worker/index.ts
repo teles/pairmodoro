@@ -4,7 +4,7 @@
  */
 import { isValidSlug, roomCandidates, type NameLocale } from '../shared/names.ts'
 import { isValidKey, type RhythmId } from '../shared/protocol.ts'
-import { isRhythmAllowed, isRhythmId } from './events.ts'
+import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json } from './http.ts'
 
@@ -46,9 +46,10 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
     return null
   }
   if (typeof body !== 'object' || body === null) return null
-  const { rhythm, locale, ownerKey } = body as Record<string, unknown>
+  const { locale, ownerKey } = body as Record<string, unknown>
+  const rhythm = parseRhythm((body as Record<string, unknown>).rhythm)
 
-  if (!isRhythmId(rhythm) || !isRhythmAllowed(rhythm, env)) return null
+  if (!rhythm || !isRhythmAllowed(rhythm, env)) return null
   if (typeof locale !== 'string' || !LOCALES.includes(locale as NameLocale)) return null
   if (!isValidKey(ownerKey)) return null
   return { rhythm, locale: locale as NameLocale, ownerKey }

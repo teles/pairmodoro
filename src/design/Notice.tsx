@@ -20,7 +20,7 @@ export function Notice({ icon, title, body, actions, tone = 'card', role = 'stat
       role={role}
       className={cx(
         'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl px-4 py-3 sm:px-5',
-        tone === 'card' ? 'border border-line bg-white text-ink shadow-card' : 'bg-tomato text-white shadow-cta',
+        tone === 'card' ? 'border border-line bg-surface text-ink shadow-card' : 'bg-tomato text-white shadow-cta',
         className,
       )}
     >

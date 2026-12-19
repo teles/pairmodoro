@@ -30,7 +30,7 @@ export function Dialog({ open, onClose, title, children, actions }: DialogProps)
         // Clique fora do conteúdo cai no próprio <dialog>.
         if (event.target === ref.current) onClose()
       }}
-      className="m-auto w-[min(92vw,27rem)] rounded-xl bg-white p-0 text-ink shadow-float open:animate-pop"
+      className="m-auto w-[min(92vw,27rem)] rounded-xl bg-surface p-0 text-ink shadow-float open:animate-pop"
     >
       {open && (
         <div className="p-6">

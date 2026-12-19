@@ -5,7 +5,7 @@
 import {
   isValidKey,
   PUBLIC_RHYTHMS,
-  RHYTHMS,
+  toRhythmId,
   type AvatarColor,
   type ClientEvent,
   type RhythmId,
@@ -15,8 +15,6 @@ export const MAX_FRAME_BYTES = 2048
 /** Ids que a sala distribui são curtos ("m12", "r40"): nada maior do que isto é um id de verdade. */
 const MAX_ID_LENGTH = 16
 
-const RHYTHM_IDS = Object.keys(RHYTHMS) as RhythmId[]
-
 function isId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH
 }
@@ -25,9 +23,9 @@ function oneOf<T extends string>(value: unknown, options: readonly T[]): value i
   return typeof value === 'string' && (options as readonly string[]).includes(value)
 }
 
-export function isRhythmId(value: unknown): value is RhythmId {
-  // Lista fechada em vez de `value in RHYTHMS`: o operador `in` aceitaria "constructor".
-  return oneOf(value, RHYTHM_IDS)
+/** Ritmo conhecido, com os nomes antigos ("25-5", "50-10") já traduzidos. `null` para o resto. */
+export function parseRhythm(value: unknown): RhythmId | null {
+  return toRhythmId(value)
 }
 
 /** O ritmo de demonstração só existe onde `ALLOW_DEMO_RHYTHM` é "true". */
@@ -75,8 +73,10 @@ export function parseEvent(raw: string): ClientEvent | null {
     case 'end':
     case 'again':
       return { type: input.type }
-    case 'set_rhythm':
-      return isRhythmId(input.rhythm) ? { type: 'set_rhythm', rhythm: input.rhythm } : null
+    case 'set_rhythm': {
+      const rhythm = parseRhythm(input.rhythm)
+      return rhythm ? { type: 'set_rhythm', rhythm } : null
+    }
     case 'set_control':
       return oneOf(input.control, ['admin', 'everyone'])
         ? { type: 'set_control', control: input.control }

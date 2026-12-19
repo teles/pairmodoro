@@ -25,25 +25,52 @@ export function isValidKey(value: unknown): value is string {
   return typeof value === 'string' && KEY_PATTERN.test(value)
 }
 
-export type RhythmId = '25-5' | '50-10' | 'demo'
+export type RhythmId = 'short' | 'long' | 'demo'
 
 export interface Rhythm {
   id: RhythmId
   focusMs: number
+  /** Pausa entre um foco e o próximo. */
   breakMs: number
+  /** Pausa depois do último foco. A sessão termina quando ela acaba. */
+  finalBreakMs: number
   cycles: number
 }
 
 const MINUTE = 60 * 1000
 
 export const RHYTHMS: Record<RhythmId, Rhythm> = {
-  '25-5': { id: '25-5', focusMs: 25 * MINUTE, breakMs: 5 * MINUTE, cycles: 4 },
-  '50-10': { id: '50-10', focusMs: 50 * MINUTE, breakMs: 10 * MINUTE, cycles: 2 },
+  // Sessão curta: um pomodoro e uma pausa.
+  short: { id: 'short', focusMs: 25 * MINUTE, breakMs: 5 * MINUTE, finalBreakMs: 5 * MINUTE, cycles: 1 },
+  // Sessão longa: o pomodoro clássico, quatro focos e a pausa longa no fim.
+  long: { id: 'long', focusMs: 25 * MINUTE, breakMs: 5 * MINUTE, finalBreakMs: 15 * MINUTE, cycles: 4 },
   // Só para desenvolvimento: ciclos de segundos, para ver a sala mudar de fase.
-  demo: { id: 'demo', focusMs: 40 * 1000, breakMs: 45 * 1000, cycles: 2 },
+  demo: { id: 'demo', focusMs: 40 * 1000, breakMs: 45 * 1000, finalBreakMs: 60 * 1000, cycles: 2 },
 }
 
-export const PUBLIC_RHYTHMS: RhythmId[] = ['25-5', '50-10']
+export const PUBLIC_RHYTHMS: RhythmId[] = ['short', 'long']
+
+/**
+ * Ritmos que existiram antes. Salas antigas guardadas e abas abertas numa versão
+ * anterior ainda podem mandar esses nomes: viram a sessão longa.
+ */
+const LEGACY_RHYTHMS: Record<string, RhythmId> = { '25-5': 'long', '50-10': 'long' }
+
+export function toRhythmId(value: unknown): RhythmId | null {
+  if (typeof value !== 'string') return null
+  if (Object.hasOwn(RHYTHMS, value)) return value as RhythmId
+  return Object.hasOwn(LEGACY_RHYTHMS, value) ? LEGACY_RHYTHMS[value] : null
+}
+
+/** Duração da pausa que vem depois do foco `cycle`. */
+export function breakMsAfter(rhythm: Rhythm, cycle: number): number {
+  return cycle >= rhythm.cycles ? rhythm.finalBreakMs : rhythm.breakMs
+}
+
+/** Duração total da sessão, com todas as pausas. */
+export function sessionMs(rhythm: Rhythm): number {
+  return rhythm.cycles * rhythm.focusMs + (rhythm.cycles - 1) * rhythm.breakMs + rhythm.finalBreakMs
+}
 
 export type Phase = 'lobby' | 'focus' | 'break' | 'ended'
 export type Control = 'admin' | 'everyone'

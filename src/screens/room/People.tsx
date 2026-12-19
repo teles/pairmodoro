@@ -42,7 +42,7 @@ export function PersonRow({
       className={cx(
         'flex items-center gap-3',
         variant === 'tile' && 'rounded-lg border border-line px-3 py-3',
-        variant === 'tile' && (tone === 'mist' ? 'bg-mist' : 'bg-white'),
+        variant === 'tile' && (tone === 'mist' ? 'bg-mist' : 'bg-surface'),
         variant === 'plain' && 'border-b border-line py-3 last:border-b-0',
       )}
     >

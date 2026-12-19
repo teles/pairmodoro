@@ -9,7 +9,7 @@ const TONES: Record<ChipTone, string> = {
   go: 'bg-go-soft text-go-ink',
   break: 'bg-break-soft text-break-ink',
   neutral: 'bg-fog text-ink-soft',
-  white: 'bg-white text-ink',
+  white: 'bg-surface text-ink',
 }
 
 const DOTS = {

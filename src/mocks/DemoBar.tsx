@@ -8,7 +8,7 @@ export default function DemoBar() {
   const t = useT()
   const [bots, setBots] = useState(botsEnabled)
   return (
-    <aside className="flex items-center justify-center gap-3 bg-ink px-4 py-1.5 text-xs font-semibold text-white">
+    <aside className="flex items-center justify-center gap-3 bg-charcoal px-4 py-1.5 text-xs font-semibold text-white">
       <FlaskConical className="size-4 shrink-0" aria-hidden="true" />
       <span className="truncate">{t.demo.label}</span>
       <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-white/15 px-3 py-1">

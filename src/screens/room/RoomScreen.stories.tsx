@@ -62,7 +62,17 @@ export const FocusSomeoneAway = meta.story({
 })
 
 export const FocusLastCycle = meta.story({
-  args: seenBy('Ana', new Scenario({ rhythm: '50-10' }).break(0).wait(10 * 60_000 + 12 * 60_000)),
+  args: seenBy('Ana', new Scenario({ rhythm: 'short' }).focus(12 * 60_000)),
+})
+
+/** Do segundo foco em diante, a conversa das pausas fica à vista, só para leitura. */
+export const FocusWithChat = meta.story({
+  args: seenBy('Bruno', new Scenario().break(0).wait(5 * 60_000).wait(7 * 60_000)),
+})
+
+/** Antessala com os avisos do navegador já ligados. */
+export const LobbyNotifyOn = meta.story({
+  args: { ...seenBy('Ana', new Scenario().prepare()), notify: 'on' },
 })
 
 export const Reconnecting = meta.story({
@@ -73,6 +83,9 @@ export const Reconnecting = meta.story({
 export const BreakAdmin = meta.story({ args: seenBy('Ana', new Scenario().break()) })
 
 export const BreakParticipant = meta.story({ args: seenBy('Diego', new Scenario().break()) })
+
+/** Última pausa: quando zerar, vem o resumo. */
+export const BreakFinal = meta.story({ args: seenBy('Ana', new Scenario({ rhythm: 'short' }).break()) })
 
 /** Últimos 30 segundos: o aviso sobe e ainda dá para pedir mais 5 minutos. */
 export const BreakWarning = meta.story({ args: seenBy('Ana', new Scenario().warning()) })
@@ -93,8 +106,8 @@ export const EndedBare = meta.story({
   args: seenBy(
     'Ana',
     (() => {
-      const scenario = new Scenario({ rhythm: '50-10', people: 2 }).act('Ana', { type: 'start' })
-      return scenario.wait(50 * 60_000).wait(10 * 60_000).wait(50 * 60_000)
+      const scenario = new Scenario({ rhythm: 'short', people: 2 }).act('Ana', { type: 'start' })
+      return scenario.wait(25 * 60_000).wait(5 * 60_000)
     })(),
   ),
 })

@@ -1,5 +1,6 @@
 import type { Reaction, RoomEvent } from '@shared/protocol'
 import type { Member } from '@shared/protocol'
+import type { NotifyStatus } from '../../room/notify'
 import type { RoomView } from '../../room/view'
 
 export interface ActiveReaction {
@@ -20,6 +21,9 @@ export interface PhaseProps {
   /** Pede confirmação antes de encerrar a sessão para todos. */
   onEnd: () => void
   shareUrl: string
+  /** Avisos do navegador no fim do foco e da pausa. */
+  notify: NotifyStatus
+  onToggleNotify: () => void
 }
 
 export const EMOJI: Record<Reaction, string> = { thumbs_up: '👍', coffee: '☕' }
