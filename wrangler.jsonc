@@ -13,9 +13,13 @@
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
-		// Rotas do React (/r/lontra-calma) não existem como arquivo: devolvem o index.html.
-		"not_found_handling": "single-page-application",
-		// Só a API acorda o Worker; o site estático sai direto dos assets, sem gastar invocação.
+		// O que não é arquivo vai para o Worker (worker/index.ts): as rotas do React
+		// (/r/lontra-calma) recebem o index.html, e um arquivo de /assets/ que não existe
+		// responde 404. O modo "single-page-application" devolvia a página no lugar de um
+		// estilo ou script ausente, e logo depois de publicar a página aparecia crua.
+		"not_found_handling": "none",
+		// A API acorda o Worker antes dos arquivos. O resto do site sai direto dos arquivos,
+		// sem gastar invocação; só as páginas de sala e os endereços desconhecidos chegam ao Worker.
 		"run_worker_first": ["/api/*"]
 	},
 	"durable_objects": {

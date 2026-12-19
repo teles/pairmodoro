@@ -74,7 +74,7 @@ const RATE = 48000
 const buffers = new Map<AmbientKind, Promise<AudioBuffer>>()
 let worker: Worker | null | undefined
 let nextJob = 0
-const jobs = new Map<number, (data: Float32Array<ArrayBuffer>) => void>()
+const jobs = new Map<number, { kind: AmbientKind; resolve: (data: Float32Array<ArrayBuffer>) => void }>()
 
 let playing: Playing | null = null
 /** O som pedido enquanto o trecho ainda está sendo calculado. */
@@ -85,8 +85,17 @@ function render(kind: AmbientKind): Promise<Float32Array<ArrayBuffer>> {
     try {
       worker = new Worker(new URL('./ambient.worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = (event: MessageEvent<{ id: number; data: Float32Array<ArrayBuffer> }>) => {
-        jobs.get(event.data.id)?.(event.data.data)
+        jobs.get(event.data.id)?.resolve(event.data.data)
         jobs.delete(event.data.id)
+      }
+      // O arquivo do worker pode ter sumido (versão nova publicada com a página aberta):
+      // calcula aqui mesmo, um pouco mais devagar, em vez de ficar sem som.
+      worker.onerror = () => {
+        worker = null
+        for (const [id, job] of jobs) {
+          job.resolve(renderAmbient(job.kind, RATE))
+          jobs.delete(id)
+        }
       }
     } catch {
       worker = null
@@ -95,7 +104,7 @@ function render(kind: AmbientKind): Promise<Float32Array<ArrayBuffer>> {
   if (!worker) return Promise.resolve(renderAmbient(kind, RATE))
   const id = (nextJob += 1)
   return new Promise((resolve) => {
-    jobs.set(id, resolve)
+    jobs.set(id, { kind, resolve })
     worker!.postMessage({ id, kind, rate: RATE })
   })
 }

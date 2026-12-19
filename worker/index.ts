@@ -7,6 +7,7 @@ import { isValidKey, type RhythmId } from '../shared/protocol.ts'
 import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json, readText } from './http.ts'
+import { page } from './pages.ts'
 import { slackRoute } from './slack/routes.ts'
 
 export { Room } from './room.ts'
@@ -112,7 +113,7 @@ async function route(request: Request, env: Env, path: string): Promise<Response
 export default {
   async fetch(request, env): Promise<Response> {
     const path = new URL(request.url).pathname
-    if (!path.startsWith('/api/')) return env.ASSETS.fetch(request)
+    if (!path.startsWith('/api/')) return page(request, env, path)
     try {
       return await route(request, env, path)
     } catch (error) {

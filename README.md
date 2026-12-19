@@ -202,6 +202,12 @@ Slack"), gravar um token por workspace (no D1, por exemplo) e apagá-lo quando o
 Cabe no plano gratuito: os arquivos do app são servidos como assets estáticos do Worker, e
 cada sala é um Durable Object com SQLite que hiberna entre as mensagens.
 
+O que não é arquivo chega ao Worker (`worker/pages.ts`): as páginas de sala recebem o
+`index.html`, e um arquivo de `/assets/` que não existe responde 404 sem cache, nunca a página
+no lugar dele. Os arquivos de `/assets/` têm o conteúdo no nome e ficam um ano no navegador.
+Logo depois de uma publicação, quem pedir um estilo ou código que ainda não chegou (ou que
+era da versão anterior) recarrega a página uma vez (`src/recover.ts`), em vez de vê-la crua.
+
 1. O endereço é `pairmodoro.com`, na linha `routes` de `wrangler.jsonc`. O domínio precisa
    ser uma zona ativa na sua conta da Cloudflare; o registro de DNS e o certificado são
    criados no deploy.
@@ -290,8 +296,8 @@ por conta.
 ### Limites conhecidos
 
 - **Cota diária do plano Free.** Um ataque lento e espalhado por muitos IPs pode gastar a cota
-  de pedidos do dia. O site continua no ar (os arquivos estáticos não contam), mas criar e
-  entrar em salas para até a cota renovar. Não gera cobrança.
+  de pedidos do dia. A página inicial continua no ar (os arquivos estáticos não contam), mas
+  criar e entrar em salas para até a cota renovar. Não gera cobrança.
 - **Limites por IP** pegam também quem divide o IP: um grupo grande atrás da mesma rede pode
   esbarrar neles. Os do código são aproximados e contados por região da Cloudflare: nos
   testes em produção, o de criação disparou com o dobro do número configurado e o de

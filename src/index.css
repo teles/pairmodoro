@@ -3,6 +3,11 @@
 @import '@fontsource-variable/bricolage-grotesque/opsz.css';
 @import 'tailwindcss';
 
+/* Sinal de que este arquivo chegou: src/recover.ts recarrega a página se ele faltar. */
+:root {
+  --pairmodoro-css: 1;
+}
+
 /*
  * Tokens do design system. A regra da marca: o tomate #F4442E, sempre chapado,
  * em ícone, borda, marca de seleção e destaque. Nada de degradê.

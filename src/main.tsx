@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { I18nProvider } from './i18n'
 import { listenForInstall } from './install'
+import { watchStaleAssets } from './recover'
 import './index.css'
 
 async function start() {
+  watchStaleAssets()
   listenForInstall()
   // Com VITE_MOCKS=on (padrão do `pnpm dev`), a API e o WebSocket são simulados pelo MSW.
   const mocks = import.meta.env.VITE_MOCKS === 'on'
