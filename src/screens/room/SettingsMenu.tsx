@@ -59,7 +59,7 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
           role="dialog"
           aria-labelledby={`${id}-title`}
           tabIndex={-1}
-          className="on-surface absolute top-full right-0 z-40 mt-2 w-[min(22.5rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-5 text-left text-ink shadow-float focus:outline-none"
+          className="on-surface fixed inset-x-4 top-18 z-40 max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-5 text-left text-ink shadow-float focus:outline-none sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[22.5rem]"
         >
           <h2 id={`${id}-title`} className="title text-lg">
             {t.settings.title}

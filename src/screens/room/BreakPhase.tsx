@@ -23,8 +23,8 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
   ]
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <div className="grid gap-6">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6">
         <Card padding="lg">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Chip tone="tomato" dot="tomato" size="md">
@@ -105,7 +105,7 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
         </Card>
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <Card>
           <CardHeader title={t.break.everyoneTitle} aside={<Chip tone="tomato">{t.break.inRoom(state.members.length)}</Chip>} />
           <ul>
@@ -164,7 +164,7 @@ function Chat({ view, send, offline }: Pick<PhaseProps, 'view' | 'send' | 'offli
   return (
     <Card>
       <CardHeader title={t.break.chatTitle} aside={<MessagesSquare className="size-5 text-tomato" aria-hidden="true" />} />
-      <ol ref={list} aria-live="polite" className="grid max-h-72 gap-2 overflow-y-auto">
+      <ol ref={list} aria-live="polite" className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto">
         {chat.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">{t.break.chatEmpty}</li>}
         {chat.map((message) => (
           <li key={message.id} className="rounded-lg bg-fog px-3 py-2.5 text-sm break-words">

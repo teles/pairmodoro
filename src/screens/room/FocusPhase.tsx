@@ -24,7 +24,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, am
   const chipTone = onTomato ? 'white' : 'tomato'
 
   return (
-    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
+    <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
       <section className="flex flex-col items-center text-center">
         <Chip tone={chipTone} dot={paused ? 'break' : 'tomato'} size="md">
           {paused ? t.focus.pausedBy(pausedBy?.name ?? controllerName) : t.room.phase.focus}
@@ -129,7 +129,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, am
           title={t.focus.nowTitle}
           aside={<Chip tone="white" className="border border-line">{t.common.people(state.members.length)}</Chip>}
         />
-        <ul className="grid gap-2">
+        <ul className="grid grid-cols-1 gap-2">
           {state.members.map((member) => (
             <PersonRow
               key={member.id}
@@ -235,7 +235,7 @@ function SessionChat({ view }: Pick<PhaseProps, 'view'>) {
       </h3>
       {open && (
         <div id="session-chat" className="border-t border-line px-3 pt-2 pb-3">
-          <ol ref={list} className="grid max-h-48 gap-1.5 overflow-y-auto">
+          <ol ref={list} className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto">
             {chat.map((message) => (
               <li key={message.id} className="text-sm break-words">
                 <strong className="font-bold">{message.name}:</strong> {message.text}

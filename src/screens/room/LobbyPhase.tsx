@@ -34,7 +34,7 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, on
   const rhythms: RhythmId[] = state.rhythm === 'demo' ? [...PUBLIC_RHYTHMS, 'demo'] : PUBLIC_RHYTHMS
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
       <Card padding="lg">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Chip tone="tomato" dot="tomato" size="md">
@@ -83,7 +83,7 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, on
         </p>
         <div className="my-6 border-t border-line" />
 
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           {iAmController ? (
             <TextField
               label={t.lobby.goalLabel}
@@ -143,13 +143,13 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, on
         </div>
       </Card>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <Card>
           <CardHeader
             title={t.lobby.peopleTitle}
             aside={<Chip tone="tomato">{t.lobby.peopleCount(state.members.length, MAX_MEMBERS)}</Chip>}
           />
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             {state.members.map((member) => (
               <PersonRow
                 key={member.id}

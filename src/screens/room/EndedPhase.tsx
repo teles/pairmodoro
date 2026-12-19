@@ -21,7 +21,7 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
   ]
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div>
         <Chip tone="tomato" size="md" icon={<CircleCheck className="size-3.5" aria-hidden="true" />}>
           {t.ended.chip}
@@ -120,7 +120,7 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
         </div>
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <Card>
           <CardHeader title={t.ended.whatEachDid} aside={<Chip tone="tomato">{t.common.people(state.members.length)}</Chip>} />
           <ul>
