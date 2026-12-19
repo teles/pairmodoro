@@ -2,9 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { I18nProvider } from './i18n'
+import { listenForInstall } from './install'
 import './index.css'
 
 async function start() {
+  listenForInstall()
   // Com VITE_MOCKS=on (padrão do `pnpm dev`), a API e o WebSocket são simulados pelo MSW.
   const mocks = import.meta.env.VITE_MOCKS === 'on'
   if (mocks) {
@@ -19,6 +21,9 @@ async function start() {
       </I18nProvider>
     </StrictMode>,
   )
+
+  // O service worker do site (avisos e app instalável). Com os mocks, quem ocupa o lugar é o do MSW.
+  if (!mocks && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
 }
 
 void start()

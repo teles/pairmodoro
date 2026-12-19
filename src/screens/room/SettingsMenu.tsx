@@ -1,9 +1,10 @@
-import { SlidersHorizontal, Volume2 } from 'lucide-react'
+import { SlidersHorizontal, Smartphone, Volume2 } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import { Button, Segmented, Switch, THEME_CHOICES, usePopover, useThemeChoice, type ThemeChoice } from '../../design'
 import { useT } from '../../i18n'
 import type { AmbientKind, AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
+import { useInstall } from '../useInstall'
 
 export interface SettingsMenuProps {
   sound: boolean
@@ -26,6 +27,7 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
   const t = useT()
   const { open, setOpen, root, trigger } = usePopover()
   const [theme, setTheme] = useThemeChoice()
+  const install = useInstall()
   const panel = useRef<HTMLDivElement>(null)
   const id = useId()
 
@@ -116,6 +118,25 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
               onChange={setTheme}
             />
           </section>
+
+          {install.mode !== 'none' && (
+            <section className="mt-4 border-t border-line pt-4" aria-labelledby={`${id}-app`}>
+              <h3 id={`${id}-app`} className="text-sm font-extrabold">
+                {t.install.settingsTitle}
+              </h3>
+              <p className="mt-1 text-xs text-ink-soft">{t.install.settingsNote}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                icon={<Smartphone className="size-4" aria-hidden="true" />}
+                onClick={install.start}
+              >
+                {t.install.settingsButton}
+              </Button>
+            </section>
+          )}
+          {install.guide}
         </div>
       )}
     </div>

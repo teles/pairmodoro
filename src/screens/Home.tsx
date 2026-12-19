@@ -8,6 +8,7 @@ import { Button, Card, cx, Segmented, TextField } from '../design'
 import { useI18n } from '../i18n'
 import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identity'
 import { sessionFacts, shortDuration } from '../room/view'
+import { InstallBanner } from './InstallBanner'
 import { SiteHeader } from './shell'
 
 export interface HomeProps {
@@ -114,6 +115,9 @@ export function Home({ demoRhythm = false }: HomeProps) {
               )}
               <p className="mt-3 text-center text-sm text-ink-soft">{t.home.createHint}</p>
             </form>
+
+            {/* No celular, entre os dois cartões; no computador, numa linha inteira embaixo deles. */}
+            <InstallBanner className="lg:order-last lg:col-span-2" />
 
             <form
               onSubmit={open}

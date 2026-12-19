@@ -21,6 +21,12 @@ ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do nav
 e volta sozinho no foco seguinte. É gerado no próprio navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
 num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
 
+Dá para instalar como app (PWA): abre pelo ícone, em tela cheia. No Android e no Chrome ou Edge
+do computador, o botão "Instalar" da página inicial (e de Ajustes) abre a janela do navegador.
+No iPhone e no iPad não existe essa janela: o botão mostra os passos do Safari, e a antessala
+avisa que lá os avisos só funcionam com o app instalado. O app não funciona sem internet; o
+service worker (`public/sw.js`) só troca a tela de erro do navegador por um aviso de sem conexão.
+
 ## Rodando
 
 Precisa de Node 22 ou mais novo e de pnpm 10.

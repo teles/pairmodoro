@@ -25,6 +25,9 @@
   # O service worker dos avisos sempre é conferido de novo, para uma correção chegar logo.
   Cache-Control: no-cache
 
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+
 /og.png
   # A imagem da prévia do link é a única coisa feita para aparecer em outros sites.
   ! Cross-Origin-Resource-Policy
