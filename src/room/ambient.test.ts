@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIENT_KINDS, ambientGain, DEFAULT_AMBIENT, loadAmbient, playAmbient, saveAmbient, stopAmbient } from './ambient'
+import { AMBIENT_KINDS, ambientGain, ambientPlaysIn, DEFAULT_AMBIENT, loadAmbient, playAmbient, saveAmbient, stopAmbient } from './ambient'
 import { renderAmbient } from './ambient-render'
 
 describe('preferências do som ambiente', () => {
@@ -17,6 +17,21 @@ describe('preferências do som ambiente', () => {
     expect(loadAmbient()).toEqual(DEFAULT_AMBIENT)
     localStorage.setItem('pairmodoro:ambient', '{quebrado')
     expect(loadAmbient()).toEqual(DEFAULT_AMBIENT)
+  })
+})
+
+describe('quando toca', () => {
+  it('ligado, toca na antessala e no foco; silencia na pausa e no fim', () => {
+    expect(ambientPlaysIn('lobby', true)).toBe(true)
+    expect(ambientPlaysIn('focus', true)).toBe(true)
+    expect(ambientPlaysIn('break', true)).toBe(false)
+    expect(ambientPlaysIn('ended', true)).toBe(false)
+    expect(ambientPlaysIn(undefined, true)).toBe(false)
+  })
+
+  it('desligado, não toca em fase nenhuma', () => {
+    expect(ambientPlaysIn('lobby', false)).toBe(false)
+    expect(ambientPlaysIn('focus', false)).toBe(false)
   })
 })
 

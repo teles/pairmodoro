@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil, Volume2, VolumeX } from 'lucide-react'
+import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_TASK_LENGTH } from '@shared/protocol'
 import { phaseDurationMs } from '@shared/room'
@@ -7,6 +7,7 @@ import { useT } from '../../i18n'
 import { useTomatoFocus } from '../../room/hooks'
 import { formatClock, progress } from '../../room/time'
 import { shortDuration } from '../../room/view'
+import { AmbientPill } from './AmbientPill'
 import type { PhaseProps } from './context'
 import { PersonRow } from './People'
 
@@ -116,18 +117,7 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, am
           >
             ☕
           </Button>
-          {/* Som ambiente: só de quem clica, então funciona mesmo sem conexão. */}
-          <Button
-            variant="inverse"
-            size="lg"
-            aria-pressed={ambient.on}
-            aria-label={t.focus.ambientToggle(t.settings.ambientOption[ambient.kind])}
-            className={cx('!min-h-12 !px-4 text-sm', ambient.on && 'ring-2 ring-ink')}
-            icon={ambient.on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
-            onClick={() => onAmbient({ ...ambient, on: !ambient.on })}
-          >
-            {t.settings.ambientOption[ambient.kind]}
-          </Button>
+          <AmbientPill ambient={ambient} onAmbient={onAmbient} variant="inverse" size="lg" className="!min-h-12 !px-4 text-sm" />
         </div>
         {me.away && (
           <p className="mt-3 rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-ink">{t.focus.awayNote}</p>

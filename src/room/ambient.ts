@@ -1,8 +1,9 @@
+import type { Phase } from '@shared/protocol'
 import { renderAmbient } from './ambient-render'
 import { audioContext } from './sound'
 
 /**
- * Som ambiente durante o foco: chuva, café ou ruído marrom. Cada pessoa escolhe o seu e
+ * Som ambiente na antessala e no foco (silencia nas pausas): chuva, café ou ruído marrom. Cada pessoa escolhe o seu e
  * ajusta o volume; nada passa pelo servidor. Os sons são gerados no navegador, sem arquivo
  * e sem serviço de fora (veja ambient-render.ts), num worker para a tela não travar.
  */
@@ -19,6 +20,11 @@ export interface AmbientSettings {
 }
 
 export const DEFAULT_AMBIENT: AmbientSettings = { on: false, kind: 'rain', volume: 0.5 }
+
+/** Ligado, toca na antessala e no foco; silencia na pausa e no fim, e volta no foco seguinte. */
+export function ambientPlaysIn(phase: Phase | undefined, on: boolean): boolean {
+  return on && (phase === 'lobby' || phase === 'focus')
+}
 
 const STORAGE = 'pairmodoro:ambient'
 
@@ -56,16 +62,11 @@ interface Playing {
   kind: AmbientKind
   source: AudioBufferSourceNode
   gain: GainNode
-  /** Amostra de poucos segundos, tocada ao escolher um som fora do foco. */
-  preview: boolean
 }
 
 interface Wanted {
   kind: AmbientKind
   volume: number
-  preview: boolean
-  fadeSeconds: number
-  previewSeconds: number
 }
 
 /** Taxa fixa do trecho gerado; o navegador converte se a saída de áudio usar outra. */
@@ -78,7 +79,6 @@ const jobs = new Map<number, (data: Float32Array<ArrayBuffer>) => void>()
 let playing: Playing | null = null
 /** O som pedido enquanto o trecho ainda está sendo calculado. */
 let wanted: Wanted | null = null
-let previewTimer: ReturnType<typeof setTimeout> | undefined
 
 function render(kind: AmbientKind): Promise<Float32Array<ArrayBuffer>> {
   if (worker === undefined) {
@@ -143,33 +143,35 @@ function begin(audio: AudioContext, buffer: AudioBuffer, want: Wanted) {
     source.loop = true
     const gain = audio.createGain()
     gain.gain.setValueAtTime(0, audio.currentTime)
-    gain.gain.linearRampToValueAtTime(ambientGain(want.volume), audio.currentTime + want.fadeSeconds)
+    gain.gain.linearRampToValueAtTime(ambientGain(want.volume), audio.currentTime + 1.5)
     source.connect(gain).connect(audio.destination)
     // Cada vez começa num ponto diferente do trecho, para a repetição ser menos óbvia.
     source.start(audio.currentTime, Math.random() * buffer.duration)
-    playing = { kind: want.kind, source, gain, preview: want.preview }
-    if (want.preview) previewTimer = setTimeout(() => stopAmbient(0.8), want.previewSeconds * 1000)
+    playing = { kind: want.kind, source, gain }
   } catch {
-    // Sem áudio disponível: o foco segue em silêncio.
+    // Sem áudio disponível: a sala segue em silêncio.
   }
 }
 
-function start(want: Wanted) {
+/** Toca sem parar, em laço. Se já está tocando o mesmo som, só acerta o volume; se é outro, troca. */
+export function playAmbient(kind: AmbientKind, volume: number): void {
   const audio = audioContext()
   if (!audio) return
-  clearTimeout(previewTimer)
-  if (playing?.kind === want.kind) {
-    playing.preview = playing.preview && want.preview
-    rampTo(playing.gain, ambientGain(want.volume), 0.15, audio)
-    if (playing.preview) previewTimer = setTimeout(() => stopAmbient(0.8), want.previewSeconds * 1000)
+  if (playing?.kind === kind) {
+    rampTo(playing.gain, ambientGain(volume), 0.15, audio)
+    return
+  }
+  if (wanted?.kind === kind) {
+    wanted.volume = volume
     return
   }
   if (playing) {
     fadeOut(playing, 0.4, audio)
     playing = null
   }
+  const want: Wanted = { kind, volume }
   wanted = want
-  void bufferFor(want.kind).then(
+  void bufferFor(kind).then(
     (buffer) => {
       // Enquanto calculava, a pessoa pode ter trocado de som, desligado ou saído.
       if (wanted !== want) return
@@ -182,18 +184,6 @@ function start(want: Wanted) {
   )
 }
 
-/** Toca durante o foco, sem parar sozinho. Se já está tocando o mesmo som, só acerta o volume. */
-export function playAmbient(kind: AmbientKind, volume: number): void {
-  start({ kind, volume, preview: false, fadeSeconds: 2, previewSeconds: 0 })
-}
-
-/** Amostra de poucos segundos, para ouvir a escolha fora do foco. */
-export function previewAmbient(kind: AmbientKind, volume: number, seconds = 4): void {
-  // Já tocando de verdade (foco): a amostra vira só troca de som ou de volume.
-  const session = (playing && !playing.preview) || (wanted && !wanted.preview)
-  start({ kind, volume, preview: !session, fadeSeconds: session ? 0.6 : 0.3, previewSeconds: seconds })
-}
-
 export function setAmbientVolume(volume: number): void {
   if (wanted) wanted.volume = volume
   const audio = audioContext()
@@ -202,16 +192,10 @@ export function setAmbientVolume(volume: number): void {
 
 /** Para com um esmaecimento curto. */
 export function stopAmbient(fadeSeconds = 1.2): void {
-  clearTimeout(previewTimer)
   wanted = null
   const current = playing
   playing = null
   if (!current) return
   const audio = audioContext()
   if (audio) fadeOut(current, fadeSeconds, audio)
-}
-
-/** Para o som do foco, mas deixa terminar uma amostra que a pessoa acabou de pedir. */
-export function stopSessionAmbient(): void {
-  if ((playing && !playing.preview) || (wanted && !wanted.preview)) stopAmbient()
 }

@@ -187,6 +187,14 @@ describe('Sala em foco', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('na antessala, a mesma pílula liga o som antes de começar', async () => {
+    const onAmbient = vi.fn()
+    const { user } = open('Bruno', new Scenario(), { onAmbient, ambient: { on: false, kind: 'cafe', volume: 0.4 } })
+    expect(screen.getByText('Som ambiente para o foco. Outros sons e o volume ficam em Ajustes.')).toBeInTheDocument()
+    await user.click(button('Som ambiente: Café'))
+    expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'cafe', volume: 0.4 })
+  })
+
   it('a pílula mostra o último som escolhido', () => {
     open('Bruno', new Scenario().focus(), { ambient: { on: true, kind: 'brown', volume: 0.3 } })
     expect(button('Som ambiente: Ruído marrom')).toHaveAttribute('aria-pressed', 'true')

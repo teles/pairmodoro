@@ -7,12 +7,11 @@ import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profi
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
 import {
+  ambientPlaysIn,
   loadAmbient,
   playAmbient,
-  previewAmbient,
   saveAmbient,
   stopAmbient,
-  stopSessionAmbient,
   warmAmbient,
   type AmbientSettings,
 } from '../room/ambient'
@@ -198,22 +197,21 @@ function ConnectedRoom({
     if (warning && sound) playCue('warning')
   }, [warning, sound])
 
-  // Som ambiente: toca no foco e para fora dele. Com o som escolhido, o trecho já é
-  // calculado na entrada, para entrar sem espera quando o foco começar.
+  // Som ambiente: toca na antessala e no foco, silencia na pausa e no fim, e volta sozinho
+  // no foco seguinte. O trecho já é calculado de antemão, para a volta não ter espera.
+  const ambientPlays = ambientPlaysIn(phase, ambient.on)
   useEffect(() => {
     if (ambient.on) warmAmbient(ambient.kind)
   }, [ambient.on, ambient.kind])
   useEffect(() => {
-    if (phase === 'focus' && ambient.on) playAmbient(ambient.kind, ambient.volume)
-    else stopSessionAmbient()
-  }, [phase, ambient.on, ambient.kind, ambient.volume])
+    if (ambientPlays) playAmbient(ambient.kind, ambient.volume)
+    else stopAmbient()
+  }, [ambientPlays, ambient.kind, ambient.volume])
   useEffect(() => () => stopAmbient(0.3), [])
 
   const changeAmbient = (next: AmbientSettings) => {
     saveAmbient(next)
     setAmbient(next)
-    // Fora do foco, quem escolhe um som ouve uma amostra de poucos segundos.
-    if (phase !== 'focus' && next.on) previewAmbient(next.kind, next.volume)
   }
 
   const label =

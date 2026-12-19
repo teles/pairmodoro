@@ -17,8 +17,8 @@ não. No iPhone, só com o site adicionado à tela de início.
 
 O botão "Ajustes" da sala junta o que vale só para quem está olhando: som ambiente (chuva, café
 ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do navegador e tema
-(claro, escuro ou o do sistema). O som ambiente toca só durante o foco e é gerado no próprio
-navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
+(claro, escuro ou o do sistema). O som ambiente toca na antessala e no foco, silencia nas pausas
+e volta sozinho no foco seguinte. É gerado no próprio navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
 num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
 
 ## Rodando

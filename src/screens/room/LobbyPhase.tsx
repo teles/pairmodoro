@@ -1,4 +1,4 @@
-import { Check, Copy, Play, Share2 } from 'lucide-react'
+import { Check, Copy, Headphones, Play, Share2 } from 'lucide-react'
 import {
   MAX_GOAL_LENGTH,
   MAX_MEMBERS,
@@ -12,12 +12,13 @@ import { useT } from '../../i18n'
 import { useCopied, useDraft } from '../../room/hooks'
 import { formatClock } from '../../room/time'
 import { sessionFacts, shortDuration } from '../../room/view'
+import { AmbientPill } from './AmbientPill'
 import { NotifyPrompt } from './NotifyPrompt'
 import type { PhaseProps } from './context'
 import { PersonRow } from './People'
 
 /** Antes de começar: cada pessoa escreve a tarefa, a admin acerta meta, ritmo e controle. */
-export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, onToggleNotify }: PhaseProps) {
+export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, onToggleNotify, ambient, onAmbient }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, admin, iAmController, iControlTimer } = view
   const [copied, copy] = useCopied()
@@ -133,6 +134,13 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, on
           </p>
         )}
         <NotifyPrompt notify={notify} onToggleNotify={onToggleNotify} />
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-center text-xs text-ink-soft">
+          <span>
+            <Headphones className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden="true" />
+            {t.lobby.ambient}
+          </span>
+          <AmbientPill ambient={ambient} onAmbient={onAmbient} variant="outline" size="sm" className="!min-h-8 !px-3 !text-xs" />
+        </div>
       </Card>
 
       <div className="grid gap-6">
