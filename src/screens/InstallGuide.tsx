@@ -1,20 +1,35 @@
-import { Share, SquarePlus } from 'lucide-react'
+import { EllipsisVertical, Share, SquarePlus } from 'lucide-react'
 import { Button, Dialog } from '../design'
 import { useT } from '../i18n'
 
-/** Os passos para pôr o Pairmodoro na tela de início do iPhone ou do iPad. */
-export function InstallGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+export interface InstallGuideProps {
+  /** iPhone e iPad: pelo Compartilhar do Safari. Android: pelo menu do navegador. */
+  platform: 'ios' | 'android'
+  open: boolean
+  onClose: () => void
+}
+
+/** Os passos para pôr o Pairmodoro na tela de início quando o navegador não abre a janela dele. */
+export function InstallGuide({ platform, open, onClose }: InstallGuideProps) {
   const t = useT()
-  const steps = [
-    { text: t.install.guideStep1, icon: <Share className="size-5" /> },
-    { text: t.install.guideStep2, icon: <SquarePlus className="size-5" /> },
-    { text: t.install.guideStep3, icon: <img src="/apple-touch-icon.png" alt="" className="size-6 rounded-md" /> },
-  ]
+  const ios = platform === 'ios'
+  const icon = <img src="/apple-touch-icon.png" alt="" className="size-6 rounded-md" />
+  const steps = ios
+    ? [
+        { text: t.install.guideStep1, icon: <Share className="size-5" /> },
+        { text: t.install.guideStep2, icon: <SquarePlus className="size-5" /> },
+        { text: t.install.guideStep3, icon },
+      ]
+    : [
+        { text: t.install.androidStep1, icon: <EllipsisVertical className="size-5" /> },
+        { text: t.install.androidStep2, icon: <SquarePlus className="size-5" /> },
+        { text: t.install.guideStep3, icon },
+      ]
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={t.install.guideTitle}
+      title={ios ? t.install.guideTitle : t.install.androidTitle}
       actions={
         <Button variant="primary" block onClick={onClose}>
           {t.install.guideDone}
@@ -38,7 +53,7 @@ export function InstallGuide({ open, onClose }: { open: boolean; onClose: () => 
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-xs">{t.install.guideOld}</p>
+      {ios && <p className="mt-4 text-xs">{t.install.guideOld}</p>}
     </Dialog>
   )
 }

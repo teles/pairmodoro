@@ -321,6 +321,9 @@ export const en: Dictionary = {
     guideStep2: 'Choose Add to Home Screen, with Open as Web App on.',
     guideStep3: 'Open Pairmodoro from its Home Screen icon.',
     guideOld: 'On older iOS versions, Share sits right on the bottom bar.',
+    androidTitle: 'Install on Android',
+    androidStep1: 'Open the browser menu: in Chrome, it is the ⋮ at the top corner.',
+    androidStep2: 'Choose Install app or Add to Home screen.',
     guideDone: 'Got it',
   },
   notify: {

@@ -335,6 +335,9 @@ export const ptBR = {
     guideStep2: 'Escolha Adicionar à Tela de Início, com Abrir como App Web ligado.',
     guideStep3: 'Abra o Pairmodoro pelo ícone na tela inicial.',
     guideOld: 'Em versões mais antigas do iOS, o Compartilhar fica direto na barra de baixo.',
+    androidTitle: 'Instale no Android',
+    androidStep1: 'Abra o menu do navegador: no Chrome, é o ⋮ no canto de cima.',
+    androidStep2: 'Escolha Instalar app ou Adicionar à tela inicial.',
     guideDone: 'Entendi',
   },
   notify: {

@@ -7,6 +7,7 @@ import { InstallBanner } from './InstallBanner'
 import { RoomScreen } from './room/RoomScreen'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36'
 
 function chromeOffersInstall() {
   const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
@@ -57,6 +58,20 @@ describe('faixa de instalar na página inicial', () => {
     expect(within(guide).getByText('Escolha Adicionar à Tela de Início, com Abrir como App Web ligado.')).toBeInTheDocument()
     await user.click(within(guide).getByRole('button', { name: 'Entendi' }))
     expect(screen.queryByRole('dialog', { name: 'Instale no iPhone' })).not.toBeInTheDocument()
+  })
+
+  it('no Android, antes de o navegador liberar, mostra o caminho pelo menu; depois, abre a janela', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID)
+    const { user } = renderApp(<InstallBanner />)
+    expect(screen.getByText('Pairmodoro no seu celular')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Instalar' }))
+    const guide = screen.getByRole('dialog', { name: 'Instale no Android' })
+    expect(within(guide).getByText('Escolha Instalar app ou Adicionar à tela inicial.')).toBeInTheDocument()
+    await user.click(within(guide).getByRole('button', { name: 'Entendi' }))
+    const event = chromeOffersInstall()
+    await user.click(screen.getByRole('button', { name: 'Instalar' }))
+    expect(event.prompt).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: 'Instale no Android' })).not.toBeInTheDocument()
   })
 
   it('dispensada, some e não volta', async () => {

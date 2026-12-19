@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react'
 
 /**
  * Instalar o Pairmodoro como app. No Android e no Chrome ou Edge do computador, o navegador
- * avisa que dá para instalar (`beforeinstallprompt`) e o nosso botão abre a janela dele. No
- * iPhone e no iPad não existe esse aviso: o botão mostra os passos do Safari. Aberto como
- * app, a opção some.
+ * avisa que dá para instalar (`beforeinstallprompt`) e o nosso botão abre a janela dele. Esse
+ * aviso só vem depois de um toque e de 30 segundos no site; até lá, no Android, o botão mostra o
+ * caminho pelo menu do navegador ('manual'). No iPhone e no iPad não existe aviso nenhum: o
+ * botão mostra os passos do Safari. Aberto como app, a opção some.
  */
-export type InstallMode = 'prompt' | 'ios' | 'none'
+export type InstallMode = 'prompt' | 'manual' | 'ios' | 'none'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -48,10 +49,15 @@ export function isIOS(): boolean {
   return /iPad|iPhone|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)
 }
 
+export function isAndroid(): boolean {
+  return /Android/.test(navigator.userAgent)
+}
+
 export function installMode(): InstallMode {
   if (installed || isStandalone()) return 'none'
   if (deferred) return 'prompt'
   if (isIOS()) return 'ios'
+  if (isAndroid()) return 'manual'
   return 'none'
 }
 

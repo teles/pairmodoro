@@ -321,6 +321,9 @@ export const es: Dictionary = {
     guideStep2: 'Elige Añadir a pantalla de inicio, con Abrir como app web activado.',
     guideStep3: 'Abre Pairmodoro desde su ícono en la pantalla de inicio.',
     guideOld: 'En versiones anteriores de iOS, Compartir está directo en la barra de abajo.',
+    androidTitle: 'Instala en Android',
+    androidStep1: 'Abre el menú del navegador: en Chrome, es el ⋮ de la esquina de arriba.',
+    androidStep2: 'Elige Instalar app o Añadir a pantalla de inicio.',
     guideDone: 'Entendido',
   },
   notify: {

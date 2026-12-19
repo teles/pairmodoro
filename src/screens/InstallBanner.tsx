@@ -38,7 +38,7 @@ export function InstallBanner({ className }: { className?: string }) {
         <Smartphone className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-extrabold">{mode === 'ios' || coarsePointer() ? t.install.titleMobile : t.install.titleDesktop}</p>
+        <p className="text-sm font-extrabold">{mode === 'ios' || mode === 'manual' || coarsePointer() ? t.install.titleMobile : t.install.titleDesktop}</p>
         <p className="mt-0.5 text-xs text-ink-soft">{mode === 'ios' ? t.install.noteIos : t.install.note}</p>
       </div>
       <Button variant="outline" size="sm" onClick={start}>

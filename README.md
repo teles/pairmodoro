@@ -23,6 +23,8 @@ num worker para a tela não travar). Fora da sala, o tema fica num botão ao lad
 
 Dá para instalar como app (PWA): abre pelo ícone, em tela cheia. No Android e no Chrome ou Edge
 do computador, o botão "Instalar" da página inicial (e de Ajustes) abre a janela do navegador.
+O Chrome só libera essa janela depois de um toque e de 30 segundos no site; até lá, no Android,
+o botão mostra o caminho pelo menu do navegador, que funciona a qualquer momento.
 No iPhone e no iPad não existe essa janela: o botão mostra os passos do Safari, e a antessala
 avisa que lá os avisos só funcionam com o app instalado. O app não funciona sem internet; o
 service worker (`public/sw.js`) só troca a tela de erro do navegador por um aviso de sem conexão.

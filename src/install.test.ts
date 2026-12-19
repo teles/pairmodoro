@@ -53,6 +53,13 @@ describe('instalar como app', () => {
     Reflect.deleteProperty(navigator, 'maxTouchPoints')
   })
 
+  it('no Android, antes de o navegador liberar a janela, mostra o caminho pelo menu', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36')
+    expect(installMode()).toBe('manual')
+    fakeInstallPrompt()
+    expect(installMode()).toBe('prompt')
+  })
+
   it('aberto pelo ícone, não oferece de novo', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
