@@ -61,6 +61,7 @@ janela anônima.
 | --- | --- |
 | `pnpm dev` | App com API simulada (MSW) |
 | `pnpm dev:full` | App + Worker local, sem simulação |
+| `pnpm dev:slack` | Liga o app do Slack ao Worker local, pelo Socket Mode |
 | `pnpm test` | Testes de unidade e de componente (Vitest) |
 | `pnpm typecheck` | Tipos do app, das regras e do Worker |
 | `pnpm lint` | Oxlint |
@@ -76,6 +77,7 @@ janela anônima.
 shared/     Regras da sala, sem dependência de navegador nem de servidor
 openapi/    Contrato HTTP (OpenAPI 3.1)
 worker/     Servidor: Cloudflare Worker + um Durable Object por sala
+  slack/    App do Slack, ligado à sala por worker/integrations.ts
 src/
   api/      Cliente HTTP tipado pelo OpenAPI
   design/   Design system (tokens em src/index.css)
@@ -134,6 +136,63 @@ Quem cola o link do site ou de uma sala no WhatsApp, Slack ou Discord vê um car
 descrição e a imagem `public/og.png`. As marcações ficam em `index.html` e são as mesmas em
 todas as rotas: o cartão de uma sala não mostra nome, meta nem quem está nela. A imagem é
 desenhada em `scripts/og-image.html`, que traz no topo o comando para gerar de novo.
+
+## App do Slack
+
+O comando `/pairmodoro` e o atalho "Nova sala de foco" abrem um formulário com a duração, a
+meta da sessão e o canal. O texto depois do comando vira só a meta (`/pairmodoro revisar os
+PRs` abre o formulário com ela preenchida).
+
+- **A mensagem da sala se atualiza** a cada fase e quando entra ou sai gente: "Em foco · ciclo
+  2 de 4 · até 15:25 · 3 pessoas". O Slack mostra a hora no fuso de cada um. No fim, vira o
+  resumo, e quando a sala expira perde os botões.
+- **"Me avise aqui"** manda, por mensagem direta, o começo de cada foco e de cada pausa, o
+  aviso de que o foco volta em 30 segundos e o fim da sessão. Tocar de novo desliga.
+- **Ninguém é dono da sala criada pelo Slack:** quem entrar primeiro vira admin.
+- **O que o app guarda:** o canal e a mensagem da sala, e quem pediu aviso. Fica junto da sala,
+  fora do estado que vai para o navegador, e some quando ela expira. Para o PostHog vai só a
+  origem (`source: slack`), com a pessoa transformada em código, como nas outras métricas.
+
+**A sala não sabe do Slack.** O Durable Object só fala com `worker/integrations.ts`: avisa
+quando o registro muda, acorda quando alguma integração tem prazo, repassa os pedidos de fora
+(`room.integration(tipo, pedido)`) e avisa quando a sala expira. Erro numa integração fica no
+log e não derruba a sala. Tudo que é do Slack mora em `worker/slack/`:
+
+| Arquivo | O que faz |
+| --- | --- |
+| `routes.ts` | Comando, atalho, envio do formulário e botões, depois de conferir a assinatura |
+| `integration.ts` | Os ganchos da sala: editar a mensagem, mensagens diretas, aviso dos 30 s |
+| `views.ts` e `text.ts` | Formulário, mensagem e textos, como funções puras do estado da sala |
+| `installations.ts` | O token do bot de cada workspace |
+| `manifest.json` | Configuração do app no Slack (comandos, atalho, permissões, endereços) |
+
+Uma integração nova (Discord, Teams...) é outra pasta com os mesmos ganchos e uma linha em
+`INTEGRATIONS`. O `manifest.json` é a fonte da configuração do app: para criar ou corrigir o
+app, cole-o em api.slack.com/apps (um teste confere que ele bate com as rotas do código).
+
+Permissões do app: `commands`, `chat:write`, `chat:write.public` (postar em canais públicos
+sem entrar neles) e `users:read` (idioma de quem usa). Num canal privado, alguém precisa
+digitar `/invite @Pairmodoro` antes.
+
+**Rodando local.** No app do Slack, ligue o Socket Mode e gere um token de app com
+`connections:write`. Preencha as variáveis do Slack no `.dev.vars` (veja o
+`.dev.vars.example`) e rode, em dois terminais, `pnpm dev:api` (depois de um `pnpm build`) e
+`pnpm dev:slack`. O Slack entrega os comandos pela conexão que o script abre, sem túnel, e o
+script repassa às rotas `/api/slack/*` assinando como o Slack assinaria.
+
+**Em produção.** Desligue o Socket Mode e aponte o comando e as interações para
+`https://pairmodoro.com/api/slack/commands` e `https://pairmodoro.com/api/slack/interactions`.
+Os segredos do Worker são o Signing Secret do app e o token do bot:
+
+```sh
+pnpm exec wrangler secret put SLACK_SIGNING_SECRET
+pnpm exec wrangler secret put SLACK_BOT_TOKEN
+```
+
+Sem o Signing Secret, as rotas do Slack respondem 404. Por enquanto o app vale para um
+workspace só, com o token do bot como segredo. A sala já guarda o workspace e pede o token por
+ele (`installations.ts`): para outros instalarem, falta o fluxo de instalação ("Adicionar ao
+Slack"), gravar um token por workspace (no D1, por exemplo) e apagá-lo quando o app é removido.
 
 ## Publicando na Cloudflare
 

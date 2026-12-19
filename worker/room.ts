@@ -30,6 +30,7 @@ import {
 import { fitsInFrame, isRhythmAllowed, parseEvent } from './events.ts'
 import { audit, fail } from './http.ts'
 import { measure, sendMetrics, type Metric } from './metrics.ts'
+import { Integrations, type IntegrationKind } from './integrations.ts'
 
 const RECORD_KEY = 'record'
 
@@ -49,6 +50,11 @@ export interface NewRoom {
   name: string
   rhythm: RhythmId
   ownerKey: string
+  goal?: string
+  /** De onde veio o pedido, para a medição. */
+  source?: 'site' | IntegrationKind
+  /** Quem pediu, para a medição. Sem ela, vale a `ownerKey`. */
+  metricKey?: string
 }
 
 /** O que cada conexão carrega consigo e sobrevive à hibernação. */
@@ -88,12 +94,15 @@ export class Room extends DurableObject<Env> {
   private record: RoomRecord | null | undefined = undefined
   /** Alarme que esta instância sabe que está agendado. */
   private alarmAt: number | null = null
+  /** Slack e o que vier: a sala só avisa o que mudou, sem saber quem escuta. */
+  private readonly integrations: Integrations
   private readonly windows = new WeakMap<WebSocket, { start: number; count: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     // Quem responde ao `ping` é o runtime: a sala continua dormindo e não gasta cota.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
+    this.integrations = new Integrations({ env, storage: ctx.storage.kv, background: (work) => ctx.waitUntil(work) })
   }
 
   /** Cria a sala neste endereço. Devolve `false` se já existe uma sala viva aqui. */
@@ -107,8 +116,27 @@ export class Room extends DurableObject<Env> {
     const record = createRoom({ ...input, now })
     this.store(record)
     await this.schedule(record)
-    this.report([{ event: 'room_created', key: input.ownerKey, properties: { rhythm: input.rhythm } }], now)
+    this.report(
+      [
+        {
+          event: 'room_created',
+          key: input.metricKey ?? input.ownerKey,
+          properties: { rhythm: input.rhythm, source: input.source ?? 'site', has_goal: record.state.goal !== '' },
+        },
+      ],
+      now,
+    )
     return true
+  }
+
+  /** Um pedido de uma integração, como as rotas do Slack. Quem interpreta é a integração. */
+  async integration(kind: IntegrationKind, input: unknown): Promise<unknown> {
+    const stored = this.load()
+    const record = stored && !isExpired(stored, Date.now()) ? stored : null
+    const result = await this.integrations.request(kind, input, record)
+    // O pedido pode ter criado um prazo novo, como o aviso de 30 segundos para quem pediu.
+    if (record) await this.schedule(record)
+    return result
   }
 
   preview(): RoomPreview | null {
@@ -229,6 +257,7 @@ export class Room extends DurableObject<Env> {
       this.broadcast(record, now)
       this.report(measure(before, record, 'clock'), now)
     }
+    this.integrations.alarm(record, now)
     // Depois do `tick`, o único prazo que pode continuar vencido é o de expiração, quando
     // ainda há alguém conectado numa sala parada há mais de 24 h. Sem este piso, o alarme
     // voltaria a disparar na hora, em laço.
@@ -246,8 +275,10 @@ export class Room extends DurableObject<Env> {
   }
 
   private store(record: RoomRecord): void {
+    const before = this.record
     this.ctx.storage.kv.put(RECORD_KEY, record)
     this.record = record
+    if (before && before !== record) this.integrations.changed(before, record)
   }
 
   /** Grava o que mudou, reagenda o alarme e avisa quem está na sala. */
@@ -261,7 +292,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private async schedule(record: RoomRecord, notBefore = 0): Promise<void> {
-    const at = Math.max(nextDeadline(record), notBefore)
+    const at = Math.max(Math.min(nextDeadline(record), this.integrations.deadline(record)), notBefore)
     // Alarme adiantado não faz mal: acorda, não acha nada vencido e reagenda. Por isso só
     // regrava quando o novo prazo é mais cedo, o que poupa uma escrita em quase todo evento.
     if (this.alarmAt !== null && this.alarmAt <= at) return
@@ -271,6 +302,7 @@ export class Room extends DurableObject<Env> {
 
   private async destroy(): Promise<void> {
     for (const ws of this.ctx.getWebSockets()) reject(ws, 'not_found')
+    if (this.record) this.integrations.expired(this.record)
     this.record = null
     this.alarmAt = null
     await this.ctx.storage.deleteAlarm()

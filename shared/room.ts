@@ -72,6 +72,8 @@ export function createRoom(input: {
   rhythm: RhythmId
   ownerKey: string
   now: number
+  /** Meta já definida na criação (pelo Slack, por exemplo). */
+  goal?: string
 }): RoomRecord {
   return {
     ownerKey: input.ownerKey,
@@ -85,7 +87,7 @@ export function createRoom(input: {
       lastActiveAt: input.now,
       rhythm: input.rhythm,
       control: 'admin',
-      goal: '',
+      goal: cleanText(input.goal ?? '', MAX_GOAL_LENGTH),
       goalResult: null,
       phase: 'lobby',
       cycle: 1,

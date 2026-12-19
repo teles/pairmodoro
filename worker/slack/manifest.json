@@ -1,0 +1,55 @@
+{
+  "display_information": {
+    "name": "Pairmodoro",
+    "description": "Pomodoro em grupo, no mesmo relógio.",
+    "background_color": "#d8341f",
+    "long_description": "Crie uma sala de foco em grupo sem sair do Slack. Digite /pairmodoro ou use o atalho \"Nova sala de foco\": escolha a duração, a meta da sessão e o canal. A mensagem da sala mostra quem está nela e se atualiza a cada fase, e quem tocar em \"Me avise aqui\" recebe por mensagem direta o começo do foco, da pausa e o fim da sessão."
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": true
+    },
+    "bot_user": {
+      "display_name": "Pairmodoro",
+      "always_online": true
+    },
+    "shortcuts": [
+      {
+        "name": "Nova sala de foco",
+        "type": "global",
+        "callback_id": "new_room",
+        "description": "Cria uma sala no Pairmodoro e posta no canal"
+      }
+    ],
+    "slash_commands": [
+      {
+        "command": "/pairmodoro",
+        "url": "https://pairmodoro.com/api/slack/commands",
+        "description": "Cria uma sala de foco em grupo",
+        "usage_hint": "[meta da sessão]",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands",
+        "chat:write",
+        "chat:write.public",
+        "users:read"
+      ]
+    }
+  },
+  "settings": {
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://pairmodoro.com/api/slack/interactions"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

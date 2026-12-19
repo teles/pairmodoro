@@ -6,7 +6,8 @@ import { isValidSlug, roomCandidates, type NameLocale } from '../shared/names.ts
 import { isValidKey, type RhythmId } from '../shared/protocol.ts'
 import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
-import { audit, fail, json } from './http.ts'
+import { audit, fail, json, readText } from './http.ts'
+import { slackRoute } from './slack/routes.ts'
 
 export { Room } from './room.ts'
 
@@ -20,20 +21,6 @@ interface CreateRoomInput {
   rhythm: RhythmId
   locale: NameLocale
   ownerKey: string
-}
-
-/** Lê o corpo com teto de tamanho: um pedido gigante não chega a ocupar a memória. */
-async function readText(request: Request, maxBytes: number): Promise<string | null> {
-  if (!request.body) return null
-  const decoder = new TextDecoder()
-  let text = ''
-  let size = 0
-  for await (const chunk of request.body) {
-    size += chunk.byteLength
-    if (size > maxBytes) return null
-    text += decoder.decode(chunk, { stream: true })
-  }
-  return text + decoder.decode()
 }
 
 async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRoomInput | null> {
@@ -91,6 +78,8 @@ async function route(request: Request, env: Env, path: string): Promise<Response
   const { method } = request
 
   if (path === '/api/health' && method === 'GET') return json({ ok: true })
+  const slack = await slackRoute(request, env, path)
+  if (slack) return slack
   if (path === '/api/rooms' && method === 'POST') return createRoom(request, env)
 
   const match = method === 'GET' ? ROOM_PATH.exec(path) : null

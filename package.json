@@ -13,6 +13,7 @@
     "dev:api": "mkdir -p dist && wrangler dev --port 8787",
     "dev:web": "VITE_MOCKS=off vite",
     "dev:full": "pnpm run --parallel \"/^dev:(api|web)$/\"",
+    "dev:slack": "node scripts/slack-relay.mjs",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "wrangler types --strict-vars=false && tsc -b",

@@ -4,3 +4,12 @@ ALLOW_DEMO_RHYTHM=true
 # Opcional: chave do projeto no PostHog. Sem ela, o servidor local não envia medição de uso.
 # Em produção ela é um segredo do Worker: pnpm exec wrangler secret put POSTHOG_KEY
 # POSTHOG_KEY=
+
+# Opcional: app do Slack (veja "App do Slack" no README). Sem estas, as rotas do Slack respondem 404.
+# SLACK_BOT_TOKEN=xoxb-...
+# Local, com Socket Mode: token de app (connections:write) e um segredo qualquer, igual dos
+# dois lados, para o repassador (pnpm dev:slack) assinar os pedidos ao servidor local.
+# SLACK_APP_TOKEN=xapp-...
+# SLACK_SIGNING_SECRET=
+# Endereço dos links que vão para o Slack. Em produção fica https://pairmodoro.com.
+# PUBLIC_ORIGIN=http://localhost:8787

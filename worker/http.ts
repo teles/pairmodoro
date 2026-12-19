@@ -3,6 +3,7 @@
 export type ApiError =
   | 'invalid'
   | 'forbidden'
+  | 'unauthorized'
   | 'not_found'
   | 'rate_limited'
   | 'unavailable'
@@ -39,4 +40,18 @@ export function fail(status: number, error: ApiError, headers: Record<string, st
  */
 export function audit(event: string, detail: Record<string, string | number> = {}): void {
   console.warn(JSON.stringify({ audit: event, ...detail }))
+}
+
+/** Lê o corpo com teto de tamanho: um pedido gigante não chega a ocupar a memória. */
+export async function readText(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return null
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  for await (const chunk of request.body) {
+    size += chunk.byteLength
+    if (size > maxBytes) return null
+    text += decoder.decode(chunk, { stream: true })
+  }
+  return text + decoder.decode()
 }
