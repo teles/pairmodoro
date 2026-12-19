@@ -19,9 +19,9 @@ export interface HomeProps {
 }
 
 /**
- * Início: criar uma sala, e embaixo colar o link de uma que já existe. No celular, o
- * formulário de criar cabe inteiro na primeira tela. Tudo numa coluna estreita, também
- * no computador.
+ * Início: criar uma sala, e embaixo colar o link de uma que já existe. No celular, tudo
+ * numa coluna, e o formulário de criar cabe inteiro na primeira tela. No computador, a
+ * primeira tela vira duas colunas: o bloco tomate à esquerda, os formulários à direita.
  */
 export function Home({ demoRhythm = false }: HomeProps) {
   const { t, locale } = useI18n()
@@ -64,111 +64,121 @@ export function Home({ demoRhythm = false }: HomeProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12">
+      <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12 lg:max-w-6xl lg:px-8 lg:pb-20">
         <RecentRooms />
-        <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white">
-          <h1 className="title text-[2.125rem] leading-[1.05]">{t.home.title}</h1>
-          <p className="mt-3 text-base leading-[1.45] text-pretty">{t.home.subtitle}</p>
-        </section>
-
-        <form onSubmit={create} noValidate className="flex flex-col gap-5.5 px-5 pt-7 pb-6">
-          <TextField
-            label={t.home.nickname}
-            tone="outline"
-            size="lg"
-            value={name}
-            maxLength={MAX_NAME_LENGTH}
-            autoComplete="nickname"
-            placeholder={t.home.nicknamePlaceholder}
-            error={nameMissing ? t.home.nicknameRequired : undefined}
-            labelClassName="!mb-2"
-            onChange={(event) => {
-              setName(event.target.value)
-              setNameMissing(false)
-            }}
-          />
-
-          <fieldset className="min-w-0">
-            <legend className="mb-2.5 text-sm font-bold">{t.home.rhythm}</legend>
-            <div className="grid grid-cols-2 gap-3">
-              {rhythms.map((id) => (
-                <SessionOption key={id} id={id} checked={rhythm === id} onChoose={setRhythm} />
-              ))}
+        <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
+          <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white lg:mx-0 lg:mt-0 lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:rounded-[2rem] lg:p-12">
+            {/* Só enfeite, no computador: o relógio de um foco, grande e apagado. */}
+            <p aria-hidden="true" className="digits hidden text-[10rem] leading-[0.8] text-white/20 lg:block">
+              25:00
+            </p>
+            <div>
+              <h1 className="title text-[2.125rem] leading-[1.05] lg:text-[4rem] lg:leading-[1]">{t.home.title}</h1>
+              <p className="mt-3 text-base leading-[1.45] text-pretty lg:mt-6 lg:max-w-md lg:text-xl">{t.home.subtitle}</p>
             </div>
-          </fieldset>
+          </section>
 
           <div>
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              block
-              disabled={creating}
-              className="!rounded-2xl !text-lg !font-extrabold"
-              trailingIcon={<ArrowRight className="size-5" aria-hidden="true" />}
-            >
-              {creating ? t.home.creating : t.home.create}
-            </Button>
-            {createFailed && (
-              <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato-ink">
-                {t.home.createError}
-              </p>
-            )}
-            <p className="mx-auto mt-3 max-w-75 text-center text-sm leading-[1.45] text-balance text-ink-soft">
-              {t.home.createHint}
-            </p>
+            <form onSubmit={create} noValidate className="flex flex-col gap-5.5 px-5 pt-7 pb-6 lg:px-0 lg:pt-2">
+              <TextField
+                label={t.home.nickname}
+                tone="outline"
+                size="lg"
+                value={name}
+                maxLength={MAX_NAME_LENGTH}
+                autoComplete="nickname"
+                placeholder={t.home.nicknamePlaceholder}
+                error={nameMissing ? t.home.nicknameRequired : undefined}
+                labelClassName="!mb-2"
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setNameMissing(false)
+                }}
+              />
+
+              <fieldset className="min-w-0">
+                <legend className="mb-2.5 text-sm font-bold">{t.home.rhythm}</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {rhythms.map((id) => (
+                    <SessionOption key={id} id={id} checked={rhythm === id} onChoose={setRhythm} />
+                  ))}
+                </div>
+              </fieldset>
+
+              <div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  block
+                  disabled={creating}
+                  className="!rounded-2xl !text-lg !font-extrabold"
+                  trailingIcon={<ArrowRight className="size-5" aria-hidden="true" />}
+                >
+                  {creating ? t.home.creating : t.home.create}
+                </Button>
+                {createFailed && (
+                  <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato-ink">
+                    {t.home.createError}
+                  </p>
+                )}
+                <p className="mx-auto mt-3 max-w-75 text-center text-sm leading-[1.45] text-balance text-ink-soft">
+                  {t.home.createHint}
+                </p>
+              </div>
+            </form>
+
+            <section aria-labelledby="have-link" className="mx-5 border-t border-line pt-7 lg:mx-0">
+              <h2 id="have-link" className="flex items-center gap-2 text-base font-extrabold">
+                <Link2 className="size-5 shrink-0 text-tomato" aria-hidden="true" />
+                {t.home.haveLink}
+              </h2>
+              <p className="mt-1.5 text-sm text-ink-soft text-pretty">{t.home.haveLinkBody}</p>
+              <form onSubmit={open} noValidate className="mt-4">
+                <TextField
+                  label={t.home.linkLabel}
+                  hideLabel
+                  tone="outline"
+                  size="lg"
+                  value={link}
+                  inputMode="url"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={t.home.linkPlaceholder}
+                  error={linkInvalid ? t.home.linkInvalid : undefined}
+                  onChange={(event) => {
+                    setLink(event.target.value)
+                    setLinkInvalid(false)
+                  }}
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  size="lg"
+                  block
+                  className="mt-3 !rounded-2xl"
+                  trailingIcon={<LogIn className="size-5" aria-hidden="true" />}
+                >
+                  {t.home.goToRoom}
+                </Button>
+              </form>
+            </section>
           </div>
-        </form>
+        </div>
 
-        <section aria-labelledby="have-link" className="mx-5 border-t border-line pt-7">
-          <h2 id="have-link" className="flex items-center gap-2 text-base font-extrabold">
-            <Link2 className="size-5 shrink-0 text-tomato" aria-hidden="true" />
-            {t.home.haveLink}
-          </h2>
-          <p className="mt-1.5 text-sm text-ink-soft text-pretty">{t.home.haveLinkBody}</p>
-          <form onSubmit={open} noValidate className="mt-4">
-            <TextField
-              label={t.home.linkLabel}
-              hideLabel
-              tone="outline"
-              size="lg"
-              value={link}
-              inputMode="url"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder={t.home.linkPlaceholder}
-              error={linkInvalid ? t.home.linkInvalid : undefined}
-              onChange={(event) => {
-                setLink(event.target.value)
-                setLinkInvalid(false)
-              }}
-            />
-            <Button
-              type="submit"
-              variant="outline"
-              size="lg"
-              block
-              className="mt-3 !rounded-2xl"
-              trailingIcon={<LogIn className="size-5" aria-hidden="true" />}
-            >
-              {t.home.goToRoom}
-            </Button>
-          </form>
-        </section>
+        <InstallBanner className="mx-4 mt-10 lg:mx-0 lg:mt-14 lg:max-w-xl" />
 
-        <InstallBanner className="mx-4 mt-10" />
-
-        <section className="mt-12 px-4" aria-labelledby="how-title">
+        <section className="mt-12 px-4 lg:mt-20 lg:px-0" aria-labelledby="how-title">
           <h2 id="how-title" className="title text-2xl">
             {t.home.howTitle}
           </h2>
           <Timeline rhythm={rhythm} />
           <Card as="div" padding="md" className="mt-4 !p-0">
-            <ol className="divide-y divide-line">
+            <ol className="divide-y divide-line lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {t.home.steps.map((step, index) => {
                 const Icon = [ListTodo, Timer, MessagesSquare][index] ?? Timer
                 return (
-                  <li key={step} className="flex items-center gap-3.5 px-4 py-4">
+                  <li key={step} className="flex items-center gap-3.5 px-4 py-4 lg:px-6 lg:py-5">
                     <span className="title grid size-8 shrink-0 place-items-center rounded-lg bg-tomato-tint text-lg text-tomato-ink">
                       {index + 1}
                     </span>
@@ -183,7 +193,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-[30rem] px-4 py-6 text-sm text-ink-soft">
+        <div className="mx-auto max-w-[30rem] px-4 py-6 text-sm text-ink-soft lg:max-w-6xl lg:px-8">
           <p>{t.home.footer}</p>
           <p className="mt-4 border-t border-line pt-4 text-xs">© 2026 Pairmodoro. {t.home.tagline}</p>
         </div>

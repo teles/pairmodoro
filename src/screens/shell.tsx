@@ -147,11 +147,11 @@ export function ThemeMenu() {
   )
 }
 
-/** Cabeçalho das telas de fora da sala: logo, idioma e tema, na mesma coluna estreita do conteúdo. */
+/** Cabeçalho das telas de fora da sala: logo, idioma e tema. No computador, na largura da página inicial. */
 export function SiteHeader() {
   const { t } = useI18n()
   return (
-    <header className="mx-auto flex w-full max-w-[30rem] items-center justify-between gap-4 px-4 pt-3 pb-2">
+    <header className="mx-auto flex w-full max-w-[30rem] items-center justify-between gap-4 px-4 pt-3 pb-2 lg:max-w-6xl lg:px-8 lg:pt-5 lg:pb-4">
       <Link href="/" aria-label={t.common.home} className="rounded-md">
         <Logo />
       </Link>

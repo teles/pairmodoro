@@ -63,11 +63,11 @@ export function RecentRooms() {
   if (entries.length === 0) return null
 
   return (
-    <section aria-labelledby="recent-title" className="mx-4 mt-2 mb-4">
+    <section aria-labelledby="recent-title" className="mx-4 mt-2 mb-4 lg:mx-0 lg:mb-6">
       <h2 id="recent-title" className="mb-2 px-1 text-sm font-bold">
         {t.home.recentTitle(entries.length)}
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:gap-3">
         {entries.map(({ room, preview }) => {
           const phase = preview ? (preview.paused ? 'paused' : preview.phase) : null
           const people = preview?.members.length ?? 0
