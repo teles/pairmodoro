@@ -114,7 +114,7 @@ export class Room extends DurableObject<Env> {
       await this.destroy()
     }
     const record = createRoom({ ...input, now })
-    this.store(record)
+    this.store(record, now)
     await this.schedule(record)
     this.report(
       [
@@ -253,7 +253,7 @@ export class Room extends DurableObject<Env> {
     const before = record
     record = tick(record, now).record
     if (record !== this.record) {
-      this.store(record)
+      this.store(record, now)
       this.broadcast(record, now)
       this.report(measure(before, record, 'clock'), now)
     }
@@ -274,11 +274,11 @@ export class Room extends DurableObject<Env> {
     return this.record
   }
 
-  private store(record: RoomRecord): void {
+  private store(record: RoomRecord, now: number): void {
     const before = this.record
     this.ctx.storage.kv.put(RECORD_KEY, record)
     this.record = record
-    if (before && before !== record) this.integrations.changed(before, record)
+    if (before && before !== record) this.integrations.changed(before, record, now)
   }
 
   /** Grava o que mudou, reagenda o alarme e avisa quem está na sala. */
@@ -286,13 +286,13 @@ export class Room extends DurableObject<Env> {
     if (next === this.record) return
     // Só acontece quando a última pessoa sai de uma sala parada há mais de 24 h.
     if (isExpired(next, now)) return this.destroy()
-    this.store(next)
+    this.store(next, now)
     await this.schedule(next)
     this.broadcast(next, now)
   }
 
   private async schedule(record: RoomRecord, notBefore = 0): Promise<void> {
-    const at = Math.max(Math.min(nextDeadline(record), this.integrations.deadline(record)), notBefore)
+    const at = Math.max(Math.min(nextDeadline(record), this.integrations.deadline(record, Date.now())), notBefore)
     // Alarme adiantado não faz mal: acorda, não acha nada vencido e reagenda. Por isso só
     // regrava quando o novo prazo é mais cedo, o que poupa uma escrita em quase todo evento.
     if (this.alarmAt !== null && this.alarmAt <= at) return

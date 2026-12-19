@@ -3,6 +3,7 @@
  * e as mensagens diretas. Tudo aqui é função pura do estado da sala.
  */
 import type { NameLocale } from '../../shared/names.ts'
+import { phaseDurationMs, remainingMs } from '../../shared/room.ts'
 import {
   MAX_GOAL_LENGTH,
   PUBLIC_RHYTHMS,
@@ -121,16 +122,53 @@ export function peopleLine(state: RoomState, locale: NameLocale): string {
   return t.inRoom(new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names))
 }
 
-/** A linha de situação da sala: fase e horário. */
-export function statusLine(state: RoomState, locale: NameLocale): string {
+/**
+ * A barra de progresso da fase tem 5 trechos: num foco de 25 min, cada um vale 5 min.
+ * Ela avança editando a mensagem, então são no máximo 5 edições por fase, sem avisar
+ * ninguém. O minuto exato fica no horário ao lado ("até 15:25"), que não envelhece.
+ */
+export const PROGRESS_STEPS = 5
+
+/** Quantos trechos da fase já passaram. `null`: a fase não tem relógio (sala esperando ou encerrada). */
+export function progressSteps(state: RoomState, now: number): number | null {
+  if (state.phase !== 'focus' && state.phase !== 'break') return null
+  const total = phaseDurationMs(state)
+  if (total <= 0) return null
+  const elapsed = total - remainingMs(state, now)
+  return Math.min(PROGRESS_STEPS, Math.max(0, Math.floor((elapsed * PROGRESS_STEPS) / total)))
+}
+
+export function progressBar(steps: number): string {
+  return '▰'.repeat(steps) + '▱'.repeat(PROGRESS_STEPS - steps)
+}
+
+/**
+ * Quando a barra avança de novo. `Infinity`: não avança, porque o foco está pausado, a
+ * fase não tem relógio ou já está no último trecho (a virada de fase edita a mensagem).
+ */
+export function nextProgressAt(state: RoomState, now: number): number {
+  const steps = progressSteps(state, now)
+  if (steps === null || state.paused || state.phaseEndsAt === null) return Number.POSITIVE_INFINITY
+  const total = phaseDurationMs(state)
+  const start = state.phaseEndsAt - total
+  const next = start + Math.ceil(((steps + 1) * total) / PROGRESS_STEPS)
+  return next < state.phaseEndsAt ? next : Number.POSITIVE_INFINITY
+}
+
+/** A linha de situação da sala: fase, progresso e horário. */
+export function statusLine(state: RoomState, locale: NameLocale, now: number): string {
   const t = slackText(locale)
   const cycles = RHYTHMS[state.rhythm].cycles
   const at = state.phaseEndsAt
+  const bar = progressBar(progressSteps(state, now) ?? 0)
   let phase: string
   if (state.phase === 'focus') {
-    phase = state.paused || at === null ? t.paused(state.cycle, cycles) : t.focus(state.cycle, cycles, slackTime(at))
+    phase =
+      state.paused || at === null
+        ? `${t.paused(state.cycle, cycles)} · ${bar}`
+        : t.focus(state.cycle, cycles, slackTime(at), bar)
   } else if (state.phase === 'break' && at !== null) {
-    phase = state.cycle >= cycles ? t.finalBreak(slackTime(at)) : t.break(slackTime(at))
+    phase = state.cycle >= cycles ? t.finalBreak(slackTime(at), bar) : t.break(slackTime(at), bar)
   } else if (state.phase === 'ended') {
     phase = t.ended(state.cycle, t.length(parts(state.focusedMs)))
     if (state.goal && state.goalResult) phase += ` · ${t.result[state.goalResult]}`
@@ -140,7 +178,7 @@ export function statusLine(state: RoomState, locale: NameLocale): string {
   return phase
 }
 
-export function roomMessage(state: RoomState, link: SlackLink, options: { expired?: boolean } = {}) {
+export function roomMessage(state: RoomState, link: SlackLink, now: number, options: { expired?: boolean } = {}) {
   const t = slackText(link.locale)
   const url = roomUrl(link, state.slug)
   const name = escape(state.name)
@@ -154,7 +192,7 @@ export function roomMessage(state: RoomState, link: SlackLink, options: { expire
     {
       type: 'context',
       elements: [
-        { type: 'mrkdwn', text: options.expired ? t.expired : statusLine(state, link.locale) },
+        { type: 'mrkdwn', text: options.expired ? t.expired : statusLine(state, link.locale, now) },
         { type: 'mrkdwn', text: t.createdBy(`<@${link.createdBy}>`) },
       ],
     },

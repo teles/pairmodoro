@@ -33,10 +33,11 @@ export interface SlackText {
   inRoom: (names: string) => string
   nobody: string
   lobby: string
-  focus: (cycle: number, cycles: number, time: string) => string
+  /** `bar` é a barra de progresso da fase, como "▰▰▱▱▱". */
+  focus: (cycle: number, cycles: number, time: string, bar: string) => string
   paused: (cycle: number, cycles: number) => string
-  break: (time: string) => string
-  finalBreak: (time: string) => string
+  break: (time: string, bar: string) => string
+  finalBreak: (time: string, bar: string) => string
   ended: (cycles: number, focus: string) => string
   result: Record<GoalResult, string>
   expired: string
@@ -84,10 +85,10 @@ const ptBR: SlackText = {
   inRoom: (names) => `👥 Na sala: ${names}`,
   nobody: '👥 Ninguém na sala ainda',
   lobby: '⏳ Esperando começar',
-  focus: (cycle, cycles, time) => `🍅 Em foco · ciclo ${cycle} de ${cycles} · até ${time}`,
+  focus: (cycle, cycles, time, bar) => `🍅 Em foco · ciclo ${cycle} de ${cycles} · ${bar} · até ${time}`,
   paused: (cycle, cycles) => `⏸️ Foco pausado · ciclo ${cycle} de ${cycles}`,
-  break: (time) => `☕ Pausa · o foco volta às ${time}`,
-  finalBreak: (time) => `☕ Pausa final · termina às ${time}`,
+  break: (time, bar) => `☕ Pausa · ${bar} · o foco volta às ${time}`,
+  finalBreak: (time, bar) => `☕ Pausa final · ${bar} · termina às ${time}`,
   ended: (cycles, focus) => `✅ Sessão encerrada · ${cycles === 1 ? '1 ciclo' : `${cycles} ciclos`}, ${focus} de foco`,
   result: { reached: 'meta atingida', partial: 'meta em parte', later: 'meta ficou para depois' },
   expired: '⌛ Sala expirada',
@@ -129,10 +130,10 @@ const en: SlackText = {
   inRoom: (names) => `👥 In the room: ${names}`,
   nobody: '👥 Nobody in the room yet',
   lobby: '⏳ Waiting to start',
-  focus: (cycle, cycles, time) => `🍅 Focusing · cycle ${cycle} of ${cycles} · until ${time}`,
+  focus: (cycle, cycles, time, bar) => `🍅 Focusing · cycle ${cycle} of ${cycles} · ${bar} · until ${time}`,
   paused: (cycle, cycles) => `⏸️ Focus paused · cycle ${cycle} of ${cycles}`,
-  break: (time) => `☕ Break · focus resumes at ${time}`,
-  finalBreak: (time) => `☕ Final break · ends at ${time}`,
+  break: (time, bar) => `☕ Break · ${bar} · focus resumes at ${time}`,
+  finalBreak: (time, bar) => `☕ Final break · ${bar} · ends at ${time}`,
   ended: (cycles, focus) => `✅ Session over · ${cycles === 1 ? '1 cycle' : `${cycles} cycles`}, ${focus} of focus`,
   result: { reached: 'goal reached', partial: 'goal partly reached', later: 'goal left for later' },
   expired: '⌛ Room expired',
@@ -174,10 +175,10 @@ const es: SlackText = {
   inRoom: (names) => `👥 En la sala: ${names}`,
   nobody: '👥 Nadie en la sala todavía',
   lobby: '⏳ Esperando para empezar',
-  focus: (cycle, cycles, time) => `🍅 En foco · ciclo ${cycle} de ${cycles} · hasta las ${time}`,
+  focus: (cycle, cycles, time, bar) => `🍅 En foco · ciclo ${cycle} de ${cycles} · ${bar} · hasta las ${time}`,
   paused: (cycle, cycles) => `⏸️ Foco en pausa · ciclo ${cycle} de ${cycles}`,
-  break: (time) => `☕ Pausa · el foco vuelve a las ${time}`,
-  finalBreak: (time) => `☕ Pausa final · termina a las ${time}`,
+  break: (time, bar) => `☕ Pausa · ${bar} · el foco vuelve a las ${time}`,
+  finalBreak: (time, bar) => `☕ Pausa final · ${bar} · termina a las ${time}`,
   ended: (cycles, focus) => `✅ Sesión terminada · ${cycles === 1 ? '1 ciclo' : `${cycles} ciclos`}, ${focus} de foco`,
   result: { reached: 'meta cumplida', partial: 'meta en parte', later: 'meta quedó para después' },
   expired: '⌛ Sala vencida',

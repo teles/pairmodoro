@@ -144,8 +144,11 @@ meta da sessão e o canal. O texto depois do comando vira só a meta (`/pairmodo
 PRs` abre o formulário com ela preenchida).
 
 - **A mensagem da sala se atualiza** a cada fase e quando entra ou sai gente: "Em foco · ciclo
-  2 de 4 · até 15:25 · 3 pessoas". O Slack mostra a hora no fuso de cada um. No fim, vira o
-  resumo, e quando a sala expira perde os botões.
+  2 de 4 · ▰▰▱▱▱ · até 15:25", com os nomes de quem está na sala. O Slack mostra a hora no
+  fuso de cada um. No fim, vira o resumo, e quando a sala expira perde os botões.
+- **A barra de progresso** tem 5 trechos e avança editando a mensagem: num foco de 25 min, a
+  cada 5 min. Quem fica no canal vê o tempo passar sem receber aviso. Um GIF não serviria: ele
+  começa a tocar quando aparece na tela de cada um e não sabe que horas são.
 - **"Me avise aqui"** manda, por mensagem direta, o começo de cada foco e de cada pausa, o
   aviso de que o foco volta em 30 segundos e o fim da sessão. Tocar de novo desliga.
 - **Ninguém é dono da sala criada pelo Slack:** quem entrar primeiro vira admin.

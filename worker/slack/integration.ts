@@ -1,14 +1,24 @@
 /**
- * O Slack como integração da sala: a mensagem no canal que acompanha a sala, as mensagens
- * diretas de quem pediu aviso e o aviso de que o foco volta em 30 segundos. A sala só
- * chama os ganchos de `RoomIntegration`; tudo que é do Slack mora nesta pasta.
+ * O Slack como integração da sala: a mensagem no canal que acompanha a sala (com a barra
+ * de progresso da fase), as mensagens diretas de quem pediu aviso e o aviso de que o foco
+ * volta em 30 segundos. A sala só chama os ganchos de `RoomIntegration`; tudo que é do
+ * Slack mora nesta pasta.
  */
 import type { NameLocale } from '../../shared/names.ts'
 import type { RoomRecord } from '../../shared/room.ts'
 import type { IntegrationHost, RoomIntegration } from '../integrations.ts'
 import { callSlack, type Fetcher } from './api.ts'
 import { botToken } from './installations.ts'
-import { directMessage, markWarned, noticeFor, roomMessage, warningAt, type Notice, type SlackLink } from './views.ts'
+import {
+  directMessage,
+  markWarned,
+  nextProgressAt,
+  noticeFor,
+  roomMessage,
+  warningAt,
+  type Notice,
+  type SlackLink,
+} from './views.ts'
 
 /** Chave da integração no armazenamento da sala. */
 const LINK_KEY = 'slack'
@@ -73,6 +83,15 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
     )
   }
 
+  /** Edita a mensagem do canal se algo visível mudou desde a última versão enviada. */
+  const refresh = (record: RoomRecord, current: SlackLink, now: number): Call[] => {
+    const message = roomMessage(record.state, current, now)
+    const sent = JSON.stringify(message.blocks)
+    if (sent === current.sent) return []
+    save({ ...current, sent })
+    return [['chat.update', { channel: current.channel, ts: current.ts, ...message }]]
+  }
+
   const directMessages = (notice: Notice | 'warning', record: RoomRecord, link: SlackLink): Call[] =>
     link.subscribers.map(({ user, locale }) => [
       'chat.postMessage',
@@ -86,7 +105,7 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
     if (!token) return { ok: false, error: 'no_token' }
     const { team, channel, locale, origin, createdBy } = request
     const draft: SlackLink = { team, channel, locale, origin, createdBy, ts: '', subscribers: [], sent: '', warned: null }
-    const message = roomMessage(record.state, draft)
+    const message = roomMessage(record.state, draft, Date.now())
     const result = await callSlack(token, 'chat.postMessage', { channel, ...message }, fetcher)
     if (!result.ok || typeof result.ts !== 'string') return { ok: false, error: result.error ?? 'unknown' }
     save({
@@ -119,32 +138,33 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
     },
 
     /** Edita a mensagem quando algo visível mudou e avisa quem pediu nas viradas de fase. */
-    changed(before, after) {
+    changed(before, after, now) {
       const current = load()
       if (!current) return
-      const calls: Call[] = []
-      const message = roomMessage(after.state, current)
-      const sent = JSON.stringify(message.blocks)
-      if (sent !== current.sent) {
-        save({ ...current, sent })
-        calls.push(['chat.update', { channel: current.channel, ts: current.ts, ...message }])
-      }
+      const calls = refresh(after, current, now)
       const notice = noticeFor(before.state, after.state)
       if (notice) calls.push(...directMessages(notice, after, current))
       send(current, calls)
     },
 
-    deadline(record) {
+    /** O próximo avanço da barra ou o aviso dos 30 segundos, o que vier antes. */
+    deadline(record, now) {
       const current = load()
-      return current ? warningAt(record.state, current) : Number.POSITIVE_INFINITY
+      if (!current) return Number.POSITIVE_INFINITY
+      return Math.min(warningAt(record.state, current), nextProgressAt(record.state, now))
     },
 
-    /** Aviso de que o foco volta em 30 segundos, para quem pediu. */
+    /** Avança a barra no canal e manda o aviso de que o foco volta em 30 segundos. */
     alarm(record, now) {
-      const current = load()
-      if (!current || warningAt(record.state, current) > now) return
-      save(markWarned(record.state, current))
-      send(current, directMessages('warning', record, current))
+      let current = load()
+      if (!current) return
+      const calls = refresh(record, current, now)
+      current = load() as SlackLink
+      if (warningAt(record.state, current) <= now) {
+        save(markWarned(record.state, current))
+        calls.push(...directMessages('warning', record, current))
+      }
+      send(current, calls)
     },
 
     /** A mensagem no canal fica, mas sem os botões: a sala não existe mais. */
@@ -152,7 +172,7 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
       const current = load()
       cached = null
       if (!current) return
-      const message = roomMessage(record.state, current, { expired: true })
+      const message = roomMessage(record.state, current, Date.now(), { expired: true })
       send(current, [['chat.update', { channel: current.channel, ts: current.ts, ...message }]])
     },
   }

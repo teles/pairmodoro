@@ -11,8 +11,10 @@ import {
   markWarned,
   SHORTCUT_CALLBACK,
   newRoomModal,
+  nextProgressAt,
   noticeFor,
   peopleLine,
+  progressSteps,
   roomMessage,
   statusLine,
   warningAt,
@@ -22,6 +24,7 @@ import {
 const SECRET = 'segredo-de-assinatura'
 const T0 = 1_800_000_000_000
 const ANA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+const MINUTE = 60_000
 
 function room(goal = ''): RoomRecord {
   const record = createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'long', ownerKey: ANA, now: T0, goal })
@@ -93,21 +96,21 @@ describe('formulário de nova sala', () => {
 
 describe('mensagem da sala no canal', () => {
   it('escapa a meta: ninguém chama o canal inteiro pela meta da sala', () => {
-    const message = roomMessage(room('<!channel> revisar & testar').state, link())
+    const message = roomMessage(room('<!channel> revisar & testar').state, link(), T0)
     const text = JSON.stringify(message.blocks)
     expect(text).toContain('&lt;!channel&gt; revisar &amp; testar')
     expect(text).not.toContain('<!channel>')
   })
 
   it('tem o botão de entrar com o endereço da sala e o de avisos', () => {
-    const message = roomMessage(room().state, link({ origin: 'https://exemplo.trycloudflare.com' }))
+    const message = roomMessage(room().state, link({ origin: 'https://exemplo.trycloudflare.com' }), T0)
     const actions = message.blocks[2] as { elements: { action_id: string; url?: string; value?: string }[] }
     expect(actions.elements[0]).toMatchObject({ action_id: 'join', url: 'https://exemplo.trycloudflare.com/r/lontra-calma-k7m2xq' })
     expect(actions.elements[1]).toMatchObject({ action_id: 'notify', value: 'lontra-calma-k7m2xq' })
   })
 
   it('sala expirada perde os botões', () => {
-    const message = roomMessage(room().state, link(), { expired: true })
+    const message = roomMessage(room().state, link(), T0, { expired: true })
     expect(message.blocks).toHaveLength(2)
     expect(JSON.stringify(message.blocks)).toContain('Sala expirada')
   })
@@ -124,22 +127,75 @@ describe('mensagem da sala no canal', () => {
     expect(peopleLine(record.state, 'es')).toBe('👥 En la sala: *Ana* y *&lt;!here&gt; Carla*')
     const empty = createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'long', ownerKey: ANA, now: T0 })
     expect(peopleLine(empty.state, 'pt-BR')).toBe('👥 Ninguém na sala ainda')
-    expect(JSON.stringify(roomMessage(record.state, link()).blocks)).toContain('👥 Na sala: *Ana* e')
+    expect(JSON.stringify(roomMessage(record.state, link(), T0).blocks)).toContain('👥 Na sala: *Ana* e')
   })
 
-  it('a linha de situação acompanha a fase, com a hora no fuso de cada um', () => {
+  it('a linha de situação acompanha a fase, com a barra e a hora no fuso de cada um', () => {
     let record = room('Fechar o checkout')
-    expect(statusLine(record.state, 'pt-BR')).toBe('⏳ Esperando começar')
+    expect(statusLine(record.state, 'pt-BR', T0)).toBe('⏳ Esperando começar')
     record = apply(record, anaId(record), { type: 'start' }, T0).record
     const focusEnd = Math.floor((T0 + RHYTHMS.long.focusMs) / 1000)
-    expect(statusLine(record.state, 'pt-BR')).toMatch(new RegExp(`^🍅 Em foco · ciclo 1 de 4 · até <!date\\^${focusEnd}\\^\\{time\\}\\|.+>$`))
-    const paused = apply(record, anaId(record), { type: 'pause' }, T0 + 1000).record
-    expect(statusLine(paused.state, 'en')).toBe('⏸️ Focus paused · cycle 1 of 4')
+    expect(statusLine(record.state, 'pt-BR', T0)).toMatch(
+      new RegExp(`^🍅 Em foco · ciclo 1 de 4 · ▱▱▱▱▱ · até <!date\\^${focusEnd}\\^\\{time\\}\\|.+>$`),
+    )
+    expect(statusLine(record.state, 'pt-BR', T0 + 11 * MINUTE)).toContain(' · ▰▰▱▱▱ · ')
+    const paused = apply(record, anaId(record), { type: 'pause' }, T0 + 12 * MINUTE).record
+    expect(statusLine(paused.state, 'en', T0 + 40 * MINUTE)).toBe('⏸️ Focus paused · cycle 1 of 4 · ▰▰▱▱▱')
     record = tick(record, T0 + RHYTHMS.long.focusMs).record
-    expect(statusLine(record.state, 'es')).toMatch(/^☕ Pausa · el foco vuelve a las <!date/)
+    expect(statusLine(record.state, 'es', T0 + RHYTHMS.long.focusMs)).toMatch(/^☕ Pausa · ▱▱▱▱▱ · el foco vuelve a las <!date/)
     record = apply(record, anaId(record), { type: 'end' }, T0 + RHYTHMS.long.focusMs + 1000).record
     record = apply(record, anaId(record), { type: 'set_goal_result', result: 'reached' }, T0 + RHYTHMS.long.focusMs + 2000).record
-    expect(statusLine(record.state, 'pt-BR')).toBe('✅ Sessão encerrada · 1 ciclo, 25 min de foco · meta atingida')
+    expect(statusLine(record.state, 'pt-BR', T0 + RHYTHMS.long.focusMs + 3000)).toBe(
+      '✅ Sessão encerrada · 1 ciclo, 25 min de foco · meta atingida',
+    )
+  })
+})
+
+describe('barra de progresso', () => {
+  const start = () => {
+    const lobby = room()
+    return apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+  }
+
+  it('tem 5 trechos: num foco de 25 min, avança a cada 5 min', () => {
+    const focus = start()
+    expect(progressSteps(focus.state, T0)).toBe(0)
+    expect(nextProgressAt(focus.state, T0)).toBe(T0 + 5 * MINUTE)
+    expect(progressSteps(focus.state, T0 + 5 * MINUTE)).toBe(1)
+    expect(nextProgressAt(focus.state, T0 + 5 * MINUTE)).toBe(T0 + 10 * MINUTE)
+    expect(progressSteps(focus.state, T0 + 24 * MINUTE)).toBe(4)
+    // O último trecho termina com a virada de fase, que já edita a mensagem.
+    expect(nextProgressAt(focus.state, T0 + 24 * MINUTE)).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('para com o foco pausado e continua de onde estava', () => {
+    const focus = start()
+    const paused = apply(focus, anaId(focus), { type: 'pause' }, T0 + 12 * MINUTE).record
+    expect(progressSteps(paused.state, T0 + 50 * MINUTE)).toBe(2)
+    expect(nextProgressAt(paused.state, T0 + 50 * MINUTE)).toBe(Number.POSITIVE_INFINITY)
+    const resumed = apply(paused, anaId(paused), { type: 'resume' }, T0 + 30 * MINUTE).record
+    expect(progressSteps(resumed.state, T0 + 30 * MINUTE)).toBe(2)
+    // Tinham passado 12 min: o terceiro trecho fecha nos 15, 3 min depois de voltar.
+    expect(nextProgressAt(resumed.state, T0 + 30 * MINUTE)).toBe(T0 + 33 * MINUTE)
+  })
+
+  it('a pausa esticada recalcula os trechos pelo tempo novo', () => {
+    const focus = start()
+    const breakStart = T0 + RHYTHMS.long.focusMs
+    const pause = tick(focus, breakStart).record
+    expect(nextProgressAt(pause.state, breakStart)).toBe(breakStart + MINUTE)
+    const longer = apply(pause, anaId(pause), { type: 'extend' }, breakStart + 3 * MINUTE).record
+    expect(progressSteps(longer.state, breakStart + 3 * MINUTE)).toBe(1)
+    expect(nextProgressAt(longer.state, breakStart + 3 * MINUTE)).toBe(breakStart + 4 * MINUTE)
+  })
+
+  it('sala esperando ou encerrada não tem barra', () => {
+    const lobby = room()
+    expect(progressSteps(lobby.state, T0)).toBeNull()
+    expect(nextProgressAt(lobby.state, T0)).toBe(Number.POSITIVE_INFINITY)
+    const focus = start()
+    const ended = apply(focus, anaId(focus), { type: 'end' }, T0 + MINUTE).record
+    expect(progressSteps(ended.state, T0 + MINUTE)).toBeNull()
   })
 })
 
@@ -390,11 +446,11 @@ describe('o Slack como integração da sala', () => {
     await calls()
     expect(await slack.request({ type: 'notify', user: 'U2', locale: 'en' }, lobby)).toEqual({ status: 'on', name: 'Lontra Calma' })
 
-    slack.changed(lobby, { ...lobby })
+    slack.changed(lobby, { ...lobby }, T0)
     expect(await calls()).toEqual([])
 
     const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
-    slack.changed(lobby, focus)
+    slack.changed(lobby, focus, T0)
     const made = await calls()
     expect(made.map(([method]) => method)).toEqual(['chat.update', 'chat.postMessage'])
     expect(made[0][1]).toMatchObject({ channel: 'C123', ts: '9.9' })
@@ -403,27 +459,56 @@ describe('o Slack como integração da sala', () => {
     expect(await slack.request({ type: 'notify', user: 'U2', locale: 'en' }, focus)).toMatchObject({ status: 'off' })
   })
 
+  it('a barra avança editando a mensagem no alarme, sem mandar mensagem a ninguém', async () => {
+    const { slack, calls } = setup()
+    const lobby = room()
+    await slack.request(linkRequest, lobby)
+    await slack.request({ type: 'notify', user: 'U2', locale: 'pt-BR' }, lobby)
+    const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+    slack.changed(lobby, focus, T0)
+    await calls()
+
+    const step = RHYTHMS.long.focusMs / 5
+    expect(slack.deadline(focus, T0)).toBe(T0 + step)
+    slack.alarm(focus, T0 + step - 1)
+    expect(await calls()).toEqual([])
+    slack.alarm(focus, T0 + step)
+    const made = await calls()
+    expect(made.map(([method]) => method)).toEqual(['chat.update'])
+    expect(JSON.stringify(made[0][1].blocks)).toContain('▰▱▱▱▱')
+    slack.alarm(focus, T0 + step + 1000)
+    expect(await calls()).toEqual([])
+    expect(slack.deadline(focus, T0 + step)).toBe(T0 + 2 * step)
+
+    const paused = apply(focus, anaId(focus), { type: 'pause' }, T0 + step + 1000).record
+    expect(slack.deadline(paused, T0 + step + 1000)).toBe(Number.POSITIVE_INFINITY)
+  })
+
   it('o aviso dos 30 segundos sai uma vez só, e só com alguém para avisar', async () => {
     const { slack, calls } = setup()
     const lobby = room()
     await slack.request(linkRequest, lobby)
-    const pause = tick(apply(lobby, anaId(lobby), { type: 'start' }, T0).record, T0 + RHYTHMS.long.focusMs).record
-    expect(slack.deadline(pause)).toBe(Number.POSITIVE_INFINITY)
+    const breakStart = T0 + RHYTHMS.long.focusMs
+    const pause = tick(apply(lobby, anaId(lobby), { type: 'start' }, T0).record, breakStart).record
+    // No último trecho da barra, o único prazo que sobra é o do aviso.
+    const lastStep = breakStart + (RHYTHMS.long.breakMs * 4) / 5
+    expect(slack.deadline(pause, lastStep)).toBe(Number.POSITIVE_INFINITY)
 
     await slack.request({ type: 'notify', user: 'U2', locale: 'pt-BR' }, pause)
     const due = (pause.state.phaseEndsAt as number) - WARNING_MS
-    expect(slack.deadline(pause)).toBe(due)
+    expect(slack.deadline(pause, lastStep)).toBe(due)
     await calls()
 
+    const messages = async () => (await calls()).filter(([method]) => method === 'chat.postMessage')
     slack.alarm(pause, due - 1)
-    expect(await calls()).toEqual([])
+    expect(await messages()).toEqual([])
     slack.alarm(pause, due)
-    const made = await calls()
+    const made = await messages()
     expect(made).toHaveLength(1)
     expect(made[0][1]).toMatchObject({ channel: 'U2' })
     slack.alarm(pause, due + 1000)
-    expect(await calls()).toEqual([])
-    expect(slack.deadline(pause)).toBe(Number.POSITIVE_INFINITY)
+    expect(await messages()).toEqual([])
+    expect(slack.deadline(pause, due + 1000)).toBe(Number.POSITIVE_INFINITY)
   })
 
   it('quando a sala expira, a mensagem fica sem os botões e a integração esquece a sala', async () => {
@@ -435,15 +520,15 @@ describe('o Slack como integração da sala', () => {
     const [[method, body]] = await calls()
     expect(method).toBe('chat.update')
     expect(JSON.stringify(body.blocks)).not.toContain('"actions"')
-    slack.changed(lobby, apply(lobby, anaId(lobby), { type: 'start' }, T0).record)
+    slack.changed(lobby, apply(lobby, anaId(lobby), { type: 'start' }, T0).record, T0)
     expect(await calls()).toEqual([])
   })
 
   it('sala que não veio do Slack não faz nada', async () => {
     const { slack, calls } = setup()
     const lobby = room()
-    slack.changed(lobby, apply(lobby, anaId(lobby), { type: 'start' }, T0).record)
-    expect(slack.deadline(lobby)).toBe(Number.POSITIVE_INFINITY)
+    slack.changed(lobby, apply(lobby, anaId(lobby), { type: 'start' }, T0).record, T0)
+    expect(slack.deadline(lobby, T0)).toBe(Number.POSITIVE_INFINITY)
     expect(await slack.request({ type: 'notify', user: 'U2', locale: 'pt-BR' }, lobby)).toEqual({ status: 'gone' })
     expect(await calls()).toEqual([])
   })
@@ -459,8 +544,8 @@ describe('o Slack como integração da sala', () => {
     })
     const integrations = new Integrations(host)
     const lobby = room()
-    expect(() => integrations.changed(lobby, { ...lobby })).not.toThrow()
-    expect(integrations.deadline(lobby)).toBe(Number.POSITIVE_INFINITY)
+    expect(() => integrations.changed(lobby, { ...lobby }, T0)).not.toThrow()
+    expect(integrations.deadline(lobby, T0)).toBe(Number.POSITIVE_INFINITY)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('disco cheio'))
     warn.mockRestore()
   })

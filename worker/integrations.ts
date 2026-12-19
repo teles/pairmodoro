@@ -24,9 +24,9 @@ export interface RoomIntegration {
   /** Um pedido vindo de fora, como "postar a sala neste canal". `record` é `null` se a sala não existe ou expirou. */
   request(input: unknown, record: RoomRecord | null): Promise<unknown>
   /** O registro da sala mudou. */
-  changed(before: RoomRecord, after: RoomRecord): void
+  changed(before: RoomRecord, after: RoomRecord, now: number): void
   /** Quando a integração precisa que o alarme da sala acorde. `Infinity`: não precisa. */
-  deadline(record: RoomRecord): number
+  deadline(record: RoomRecord, now: number): number
   /** O alarme da sala acordou. */
   alarm(record: RoomRecord, now: number): void
   /** A sala expirou e vai ser apagada: a última chance de avisar lá fora. */
@@ -56,14 +56,14 @@ export class Integrations {
     return item[1].request(input, record)
   }
 
-  changed(before: RoomRecord, after: RoomRecord): void {
-    this.each('changed', (item) => item.changed(before, after))
+  changed(before: RoomRecord, after: RoomRecord, now: number): void {
+    this.each('changed', (item) => item.changed(before, after, now))
   }
 
-  deadline(record: RoomRecord): number {
+  deadline(record: RoomRecord, now: number): number {
     let at = Number.POSITIVE_INFINITY
     this.each('deadline', (item) => {
-      at = Math.min(at, item.deadline(record))
+      at = Math.min(at, item.deadline(record, now))
     })
     return at
   }
