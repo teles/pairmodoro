@@ -5,7 +5,7 @@ export type ChipTone = 'tomato' | 'solid' | 'go' | 'break' | 'neutral' | 'white'
 
 const TONES: Record<ChipTone, string> = {
   tomato: 'bg-tomato-tint text-tomato-ink',
-  solid: 'bg-tomato text-white',
+  solid: 'bg-tomato-strong text-white',
   go: 'bg-go-soft text-go-ink',
   break: 'bg-break-soft text-break-ink',
   neutral: 'bg-fog text-ink-soft',

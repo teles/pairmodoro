@@ -70,7 +70,7 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
                       onClick={() => iAmController && send({ type: 'set_goal_result', result: result.value })}
                       className={cx(
                         'flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-bold transition',
-                        selected ? 'bg-tomato text-white shadow-cta' : 'border border-line bg-mist',
+                        selected ? 'bg-tomato-strong text-white shadow-cta' : 'border border-line bg-mist',
                         !iAmController && 'cursor-default',
                         !iAmController && !selected && 'opacity-60',
                         iAmController && !selected && 'hover:bg-fog',

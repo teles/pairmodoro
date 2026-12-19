@@ -1,53 +1,36 @@
-import { Check, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
-import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { Check, ChevronDown, Globe, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { cx, Logo, THEME_CHOICES, usePopover, useThemeChoice, type ThemeChoice } from '../design'
 import { DICTIONARIES, LOCALES, useI18n, type Locale } from '../i18n'
 
 const SHORT: Record<Locale, string> = { 'pt-BR': 'PT', en: 'EN', es: 'ES' }
 
-export function LanguageSwitcher() {
-  const { locale, setLocale, t } = useI18n()
-  return (
-    <nav aria-label={t.common.language} className="flex items-center gap-0.5 text-sm font-bold">
-      {LOCALES.map((code, index) => (
-        <Fragment key={code}>
-          {index > 0 && (
-            <span aria-hidden="true" className="text-ash">
-              /
-            </span>
-          )}
-          <button
-            type="button"
-            lang={code}
-            aria-current={code === locale ? 'true' : undefined}
-            onClick={() => setLocale(code)}
-            className={cx(
-              'rounded-sm px-2 py-1.5 transition',
-              code === locale ? 'text-tomato-ink' : 'text-ink-soft hover:text-ink',
-            )}
-          >
-            <span className="sm:hidden" aria-hidden="true">
-              {SHORT[code]}
-            </span>
-            <span className="max-sm:sr-only">{DICTIONARIES[code].meta.languageName}</span>
-          </button>
-        </Fragment>
-      ))}
-    </nav>
-  )
+interface Choice<T extends string> {
+  value: T
+  label: string
+  icon?: LucideIcon
+  /** Idioma do rótulo, quando ele não é o da tela (o nome de cada idioma). */
+  lang?: string
 }
 
-const THEME_ICON: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor }
+interface ChoiceMenuProps<T extends string> {
+  /** Nome do menu, como "Tema". */
+  label: string
+  /** Nome do botão, com a escolha atual: "Tema: Sistema". */
+  buttonLabel: string
+  /** O que aparece no botão. */
+  button: ReactNode
+  value: T
+  choices: Choice<T>[]
+  onChoose: (value: T) => void
+}
 
-/** Botão de tema (claro, escuro ou o do sistema) com o menu que ele abre. Dentro da sala, o tema fica em Ajustes. */
-export function ThemeMenu() {
-  const { t } = useI18n()
-  const [choice, setChoice] = useThemeChoice()
+/** Botão do cabeçalho que abre uma lista de opções, uma delas marcada (tema, idioma). */
+function ChoiceMenu<T extends string>({ label, buttonLabel, button, value, choices, onChoose }: ChoiceMenuProps<T>) {
   const { open, setOpen, close, root, trigger } = usePopover()
   const menu = useRef<HTMLDivElement>(null)
   const id = useId()
-  const Icon = THEME_ICON[choice]
 
   // Ao abrir, o foco vai para a opção marcada.
   useEffect(() => {
@@ -77,33 +60,34 @@ export function ThemeMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
-        aria-label={`${t.common.theme}: ${t.common.themeOption[choice]}`}
+        aria-label={buttonLabel}
         onClick={() => setOpen(!open)}
-        className="grid size-9 place-items-center rounded-md border border-line text-ink-soft transition hover:bg-mist hover:text-ink"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-line px-2.5 text-sm font-bold text-ink transition hover:bg-mist"
       >
-        <Icon className="size-4" aria-hidden="true" />
+        {button}
       </button>
       {open && (
         <div
           ref={menu}
           id={`${id}-menu`}
           role="menu"
-          aria-label={t.common.theme}
+          aria-label={label}
           onKeyDown={move}
           className="absolute top-full right-0 z-40 mt-2 w-44 rounded-lg border border-line bg-surface p-1.5 text-ink shadow-float"
         >
-          {THEME_CHOICES.map((option) => {
-            const OptionIcon = THEME_ICON[option]
-            const checked = option === choice
+          {choices.map((choice) => {
+            const Icon = choice.icon
+            const checked = choice.value === value
             return (
               <button
-                key={option}
+                key={choice.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={checked}
                 tabIndex={checked ? 0 : -1}
+                lang={choice.lang}
                 onClick={() => {
-                  setChoice(option)
+                  onChoose(choice.value)
                   close()
                 }}
                 className={cx(
@@ -111,8 +95,8 @@ export function ThemeMenu() {
                   checked ? 'bg-tomato-tint text-tomato-ink' : 'hover:bg-mist',
                 )}
               >
-                <OptionIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="flex-1">{t.common.themeOption[option]}</span>
+                {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
+                <span className="flex-1">{choice.label}</span>
                 {checked && <Check className="size-4 shrink-0" aria-hidden="true" />}
               </button>
             )
@@ -123,19 +107,57 @@ export function ThemeMenu() {
   )
 }
 
-/** Cabeçalho das telas de fora da sala: logo, troca de idioma e de tema. */
+/** Botão de idioma ("PT") com o menu dos três. Cada idioma aparece escrito nele mesmo. */
+export function LanguageMenu() {
+  const { locale, setLocale, t } = useI18n()
+  return (
+    <ChoiceMenu<Locale>
+      label={t.common.language}
+      buttonLabel={`${t.common.language}: ${DICTIONARIES[locale].meta.languageName}`}
+      button={
+        <>
+          <Globe className="size-[18px]" aria-hidden="true" />
+          {SHORT[locale]}
+          <ChevronDown className="size-3.5 text-ink-soft" aria-hidden="true" />
+        </>
+      }
+      value={locale}
+      choices={LOCALES.map((code) => ({ value: code, label: DICTIONARIES[code].meta.languageName, lang: code }))}
+      onChoose={setLocale}
+    />
+  )
+}
+
+const THEME_ICON: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor }
+
+/** Botão de tema (claro, escuro ou o do sistema) com o menu que ele abre. Dentro da sala, o tema fica em Ajustes. */
+export function ThemeMenu() {
+  const { t } = useI18n()
+  const [choice, setChoice] = useThemeChoice()
+  const Icon = THEME_ICON[choice]
+  return (
+    <ChoiceMenu<ThemeChoice>
+      label={t.common.theme}
+      buttonLabel={`${t.common.theme}: ${t.common.themeOption[choice]}`}
+      button={<Icon className="size-5" aria-hidden="true" />}
+      value={choice}
+      choices={THEME_CHOICES.map((option) => ({ value: option, label: t.common.themeOption[option], icon: THEME_ICON[option] }))}
+      onChoose={setChoice}
+    />
+  )
+}
+
+/** Cabeçalho das telas de fora da sala: logo, idioma e tema, na mesma coluna estreita do conteúdo. */
 export function SiteHeader() {
   const { t } = useI18n()
   return (
-    <header className="border-b border-line">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" aria-label={t.common.home} className="rounded-md">
-          <Logo />
-        </Link>
-        <div className="flex items-center gap-1.5 sm:gap-3">
-          <LanguageSwitcher />
-          <ThemeMenu />
-        </div>
+    <header className="mx-auto flex w-full max-w-[30rem] items-center justify-between gap-4 px-4 pt-3 pb-2">
+      <Link href="/" aria-label={t.common.home} className="rounded-md">
+        <Logo />
+      </Link>
+      <div className="flex items-center gap-2">
+        <LanguageMenu />
+        <ThemeMenu />
       </div>
     </header>
   )

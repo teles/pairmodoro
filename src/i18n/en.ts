@@ -46,9 +46,14 @@ export const en: Dictionary = {
     rhythm: 'Session length',
     sessionName: { short: 'Short session', long: 'Long session', demo: 'Demo' },
     sessionNoun: { short: 'short session', long: 'long session', demo: 'demo' },
+    sessionLabel: { short: 'Short', long: 'Long', demo: 'Demo' },
     sessionDetail: ({ cycles, focus, rest, finalRest }) =>
-      (cycles === 1 ? `One ${focus} focus, one ${rest} break` : `${cycles} × ${focus} focus, last break ${finalRest}`),
-    sessionTotal: (total) => `${total} in total`,
+      (cycles === 1 ? `${focus} focus and a ${rest} break` : `${cycles} × ${focus} focus, ${rest} breaks, the last one ${finalRest}`),
+    sessionLength: ({ hours, minutes, seconds }) => {
+      if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
+      if (minutes > 0) return `${minutes} min`
+      return `${seconds} s`
+    },
     create: 'Create room',
     creating: 'Creating the room',
     createHint: 'You join as admin and get the link to invite up to 7 people.',

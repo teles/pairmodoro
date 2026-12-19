@@ -22,7 +22,7 @@ function HomeButton({ label, primary }: { label: string; primary?: boolean }) {
       <a
         className={
           primary
-            ? 'inline-flex min-h-12 items-center justify-center rounded-md bg-tomato px-6 font-bold text-white shadow-cta transition hover:brightness-105'
+            ? 'inline-flex min-h-12 items-center justify-center rounded-md bg-tomato-strong px-6 font-bold text-white shadow-cta transition hover:brightness-105'
             : 'inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-surface px-6 text-sm font-bold transition hover:bg-mist'
         }
       >

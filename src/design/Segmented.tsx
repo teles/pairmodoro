@@ -21,7 +21,7 @@ export interface SegmentedProps<T extends string> {
 
 /**
  * Seletor retangular de opções (ritmo, quem controla o timer).
- * A opção escolhida é tomate com texto branco; as outras, cinza claro.
+ * A opção escolhida é tomate-forte com texto branco; as outras, cinza claro.
  */
 export function Segmented<T extends string>({
   label,
@@ -68,7 +68,7 @@ export function Segmented<T extends string>({
             className={cx(
               'rounded-md px-3 text-center font-bold transition',
               size === 'md' ? 'min-h-10 text-sm' : 'min-h-12 py-2 text-sm',
-              selected ? 'bg-tomato text-white shadow-cta' : 'bg-fog text-ink',
+              selected ? 'bg-tomato-strong text-white shadow-cta' : 'bg-fog text-ink',
               !readOnly && !selected && 'hover:bg-ash',
               readOnly && 'cursor-default',
               readOnly && !selected && 'opacity-60',

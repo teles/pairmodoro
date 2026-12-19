@@ -42,7 +42,7 @@ export function InstallGuide({ platform, open, onClose }: InstallGuideProps) {
           <li key={step.text} className="flex items-center gap-3 text-ink">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-tomato text-sm font-extrabold text-white"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-tomato-strong text-sm font-extrabold text-white"
             >
               {index + 1}
             </span>

@@ -1,18 +1,28 @@
 @import '@fontsource-variable/manrope';
+/* Com o eixo de tamanho óptico: nos títulos grandes, o desenho de título da fonte. */
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
 @import 'tailwindcss';
 
 /*
- * Tokens do design system. A regra da marca: um único vermelho, o tomate
- * #F4442E, sempre chapado, em todo fundo, botão, ícone e título. Nada de degradê.
+ * Tokens do design system. A regra da marca: o tomate #F4442E, sempre chapado,
+ * em ícone, borda, marca de seleção e destaque. Nada de degradê.
  *
- * As cores "-ink" são a exceção, e só para texto pequeno sobre fundo claro: o tomate
- * dá 3,7:1 de contraste sobre branco, abaixo dos 4,5:1 recomendados para texto miúdo.
- * Elas mantêm a matiz e escurecem até passar. Nunca viram fundo nem botão.
+ * Onde o vermelho é fundo de texto branco (botão principal, faixa de destaque, selo),
+ * ele vira o tomate-forte #D8341F: o branco dá 3,7:1 sobre o tomate e 4,7:1 sobre o
+ * forte, acima dos 4,5:1 recomendados para texto miúdo. A tela de foco, toda tomate,
+ * fica no tomate: lá o texto é o relógio, grande.
+ *
+ * As cores "-ink" são para texto pequeno em vermelho sobre fundo claro. Elas mantêm
+ * a matiz e escurecem até passar. Nunca viram fundo nem botão.
  */
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Títulos da página inicial e os números das opções de sessão. */
+  --font-display: 'Bricolage Grotesque Variable', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-tomato: #f4442e;
+  /* Fundo vermelho com texto branco em cima: 4,7:1. */
+  --color-tomato-strong: #d8341f;
   --color-tomato-soft: #ffdad3;
   --color-tomato-tint: #fff1ee;
   /* Texto pequeno em tomate: 6,0:1 sobre branco, 5,5:1 sobre tomato-tint. */
@@ -25,6 +35,8 @@
   --color-fog: #efedec;
   --color-ash: #e4e2e1;
   --color-line: #f0e3df;
+  /* Borda de campo de texto: 3,3:1 sobre o fundo da página, para o campo vazio não sumir. */
+  --color-field-line: #a08580;
 
   --color-ink: #1b1c1b;
   --color-ink-soft: #5c403a;
@@ -103,7 +115,8 @@
  * data-theme no <html>, veja src/design/scheme.ts). Só as cores trocam; o tomate,
  * o laranja e o verde continuam os mesmos. Fundo marrom quase preto, puxado para o
  * vermelho como o resto da paleta. Contrastes conferidos: texto 14,7:1 sobre cartão,
- * texto apagado 7,4:1 ou mais, texto pequeno em tomate 6,1:1 ou mais.
+ * texto apagado 7,4:1 ou mais, texto pequeno em tomate 6,1:1 ou mais, borda de campo
+ * 3,3:1 sobre o fundo.
  * A tela de foco deixa de ser toda tomate: fundo escuro, anel tomate (veja useTomatoFocus).
  */
 @layer base {
@@ -116,6 +129,7 @@
     --color-fog: #352723;
     --color-ash: #45332f;
     --color-line: #3d2c28;
+    --color-field-line: #7a625c;
 
     --color-ink: #f7edea;
     --color-ink-soft: #cdb5af;
@@ -143,6 +157,7 @@
       --color-fog: #352723;
       --color-ash: #45332f;
       --color-line: #3d2c28;
+    --color-field-line: #7a625c;
 
       --color-ink: #f7edea;
       --color-ink-soft: #cdb5af;
@@ -239,6 +254,14 @@
   font-style: italic;
   letter-spacing: -0.02em;
   line-height: 1.1;
+}
+
+/* Títulos da página inicial: Bricolage Grotesque, reta e bem pesada. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 @utility digits {

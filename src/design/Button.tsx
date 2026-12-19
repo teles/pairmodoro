@@ -6,7 +6,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANTS: Record<ButtonVariant, string> = {
   /** A ação principal da tela. Uma por tela. */
-  primary: 'bg-tomato text-white shadow-cta hover:brightness-105 active:brightness-95',
+  primary: 'bg-tomato-strong text-white shadow-cta hover:brightness-105 active:brightness-95',
   secondary: 'bg-fog text-ink hover:bg-ash',
   outline: 'border border-line bg-surface text-ink hover:bg-mist',
   soft: 'bg-tomato-tint text-tomato-ink hover:bg-tomato-soft',

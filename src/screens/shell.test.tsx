@@ -42,3 +42,26 @@ describe('Menu de tema do cabeçalho', () => {
     expect(screen.getByRole('menuitemradio', { name: 'Oscuro' })).toBeInTheDocument()
   })
 })
+
+describe('Menu de idioma do cabeçalho', () => {
+  it('mostra o idioma atual e lista cada um escrito nele mesmo', async () => {
+    const { user } = renderApp(<SiteHeader />)
+    const button = screen.getByRole('button', { name: 'Idioma: Português' })
+    expect(button).toHaveTextContent('PT')
+    await user.click(button)
+    expect(screen.getByRole('menu', { name: 'Idioma' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitemradio', { name: 'Português' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'Português' })).toHaveFocus()
+    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en')
+    expect(screen.getByRole('menuitemradio', { name: 'Español' })).toHaveAttribute('lang', 'es')
+  })
+
+  it('guarda o idioma escolhido e devolve o foco ao botão', async () => {
+    const { user } = renderApp(<SiteHeader />)
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português' }))
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(localStorage.getItem('pairmodoro:locale')).toBe('en')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Idioma: Português' })).toHaveFocus()
+  })
+})

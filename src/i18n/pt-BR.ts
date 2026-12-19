@@ -57,9 +57,16 @@ export const ptBR = {
     rhythm: 'Tamanho da sessão',
     sessionName: { short: 'Sessão curta', long: 'Sessão longa', demo: 'Demonstração' },
     sessionNoun: { short: 'sessão curta', long: 'sessão longa', demo: 'demonstração' },
+    /** O nome curto, em cima do total, no cartão de cada opção. */
+    sessionLabel: { short: 'Curta', long: 'Longa', demo: 'Demo' },
     sessionDetail: ({ cycles, focus, rest, finalRest }: { cycles: number; focus: string; rest: string; finalRest: string }) =>
-      (cycles === 1 ? `1 foco de ${focus} e 1 pausa de ${rest}` : `${cycles} focos de ${focus}, a última pausa de ${finalRest}`),
-    sessionTotal: (total: string) => `${total} no total`,
+      (cycles === 1 ? `${focus} de foco e ${rest} de pausa` : `${cycles} focos de ${focus}, pausas de ${rest} e a última de ${finalRest}`),
+    /** A duração da sessão inteira, em letra grande: "30 min", "2h10". */
+    sessionLength: ({ hours, minutes, seconds }: DurationParts) => {
+      if (hours > 0) return minutes > 0 ? `${hours}h${String(minutes).padStart(2, '0')}` : `${hours}h`
+      if (minutes > 0) return `${minutes} min`
+      return `${seconds} s`
+    },
     create: 'Criar sala',
     creating: 'Criando a sala',
     createHint: 'Você entra como admin e recebe o link para convidar até 7 pessoas.',

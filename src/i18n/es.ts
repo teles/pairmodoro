@@ -46,9 +46,14 @@ export const es: Dictionary = {
     rhythm: 'Duración de la sesión',
     sessionName: { short: 'Sesión corta', long: 'Sesión larga', demo: 'Demo' },
     sessionNoun: { short: 'sesión corta', long: 'sesión larga', demo: 'demo' },
+    sessionLabel: { short: 'Corta', long: 'Larga', demo: 'Demo' },
     sessionDetail: ({ cycles, focus, rest, finalRest }) =>
-      (cycles === 1 ? `1 foco de ${focus} y 1 pausa de ${rest}` : `${cycles} focos de ${focus}, la última pausa de ${finalRest}`),
-    sessionTotal: (total) => `${total} en total`,
+      (cycles === 1 ? `${focus} de foco y ${rest} de pausa` : `${cycles} focos de ${focus}, pausas de ${rest} y la última de ${finalRest}`),
+    sessionLength: ({ hours, minutes, seconds }) => {
+      if (hours > 0) return minutes > 0 ? `${hours}h${String(minutes).padStart(2, '0')}` : `${hours}h`
+      if (minutes > 0) return `${minutes} min`
+      return `${seconds} s`
+    },
     create: 'Crear sala',
     creating: 'Creando la sala',
     createHint: 'Entras como admin y recibes el enlace para invitar hasta a 7 personas.',

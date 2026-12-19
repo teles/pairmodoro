@@ -3,10 +3,13 @@ import { cx } from './cx'
 
 const TONES = {
   /** Fundo rosado, para o apelido e o chat. */
-  tint: 'bg-tomato-tint text-ink focus:bg-surface focus:ring-2 focus:ring-tomato',
-  gray: 'bg-mist text-ink border border-line focus:bg-surface focus:ring-2 focus:ring-tomato',
+  tint: 'rounded-md bg-tomato-tint text-ink focus:bg-surface focus:ring-2 focus:ring-tomato',
+  gray: 'rounded-md bg-mist text-ink border border-line focus:bg-surface focus:ring-2 focus:ring-tomato',
   /** Campo translúcido sobre o tomate. */
-  glass: 'bg-white/20 text-white placeholder:text-white border border-white/30 focus:bg-white/30 focus:ring-2 focus:ring-white',
+  glass:
+    'rounded-md bg-white/20 text-white placeholder:text-white border border-white/30 focus:bg-white/30 focus:ring-2 focus:ring-white',
+  /** Cor de cartão com borda que se vê no fundo da página (3:1), para os formulários da página inicial. */
+  outline: 'rounded-xl bg-surface text-ink border-2 border-field-line focus:border-tomato aria-invalid:border-tomato',
 }
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -49,7 +52,7 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? noteId : undefined}
         className={cx(
-          'block w-full min-w-0 rounded-md px-4 outline-none transition',
+          'block w-full min-w-0 px-4 outline-none transition',
           size === 'md' ? 'h-11 text-sm' : 'h-12 text-base',
           TONES[tone],
         )}

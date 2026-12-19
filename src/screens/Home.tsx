@@ -1,12 +1,13 @@
-import { ArrowRight, Link2, ListTodo, LogIn, MessagesSquare, Timer } from 'lucide-react'
+import { ArrowRight, Check, Link2, ListTodo, LogIn, MessagesSquare, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation } from 'wouter'
 import { slugFromInput } from '@shared/names'
-import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, type RhythmId } from '@shared/protocol'
+import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, sessionMs, type RhythmId } from '@shared/protocol'
 import { createRoom } from '../api/client'
-import { Button, Card, cx, Segmented, TextField } from '../design'
+import { Button, Card, cx, TextField } from '../design'
 import { useI18n } from '../i18n'
 import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identity'
+import { durationParts } from '../room/time'
 import { sessionFacts, shortDuration } from '../room/view'
 import { InstallBanner } from './InstallBanner'
 import { SiteHeader } from './shell'
@@ -16,7 +17,11 @@ export interface HomeProps {
   demoRhythm?: boolean
 }
 
-/** Início: criar uma sala ou colar o link de uma que já existe. */
+/**
+ * Início: criar uma sala, e embaixo colar o link de uma que já existe. No celular, o
+ * formulário de criar cabe inteiro na primeira tela. Tudo numa coluna estreita, também
+ * no computador.
+ */
 export function Home({ demoRhythm = false }: HomeProps) {
   const { t, locale } = useI18n()
   const [, navigate] = useLocation()
@@ -29,13 +34,6 @@ export function Home({ demoRhythm = false }: HomeProps) {
   const [linkInvalid, setLinkInvalid] = useState(false)
 
   const rhythms: RhythmId[] = demoRhythm ? [...PUBLIC_RHYTHMS, 'demo'] : PUBLIC_RHYTHMS
-  const label = (id: RhythmId) => (
-    <span className="block py-1">
-      <span className="block text-base font-extrabold">{t.home.sessionName[id]}</span>
-      <span className="mt-1 block text-xs font-semibold text-balance">{t.home.sessionDetail(sessionFacts(id, t))}</span>
-      <span className="mt-1 block text-xs font-extrabold">{t.home.sessionTotal(sessionFacts(id, t).total)}</span>
-    </span>
-  )
 
   const create = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,139 +63,164 @@ export function Home({ demoRhythm = false }: HomeProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-12 sm:px-6">
-        <section className="on-tomato rounded-xl bg-tomato px-5 py-8 text-white sm:px-10 sm:py-12">
-          <h1 className="title max-w-2xl text-4xl sm:text-5xl">{t.home.title}</h1>
-          <p className="mt-4 max-w-xl text-base font-medium sm:text-lg">{t.home.subtitle}</p>
-
-          <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <form onSubmit={create} noValidate className="rounded-lg bg-surface p-5 text-ink shadow-float sm:p-6">
-              <TextField
-                label={t.home.nickname}
-                tone="tint"
-                size="lg"
-                value={name}
-                maxLength={MAX_NAME_LENGTH}
-                autoComplete="nickname"
-                placeholder={t.home.nicknamePlaceholder}
-                error={nameMissing ? t.home.nicknameRequired : undefined}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setNameMissing(false)
-                }}
-              />
-              <p className="mt-5 mb-1.5 text-sm font-bold" aria-hidden="true">
-                {t.home.rhythm}
-              </p>
-              <Segmented
-                label={t.home.rhythm}
-                size="lg"
-                value={rhythm}
-                onChange={setRhythm}
-                options={rhythms.map((id) => ({ value: id, label: label(id) }))}
-                className="max-sm:!grid-cols-1"
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                block
-                disabled={creating}
-                className="mt-5"
-                trailingIcon={<ArrowRight className="size-5" aria-hidden="true" />}
-              >
-                {creating ? t.home.creating : t.home.create}
-              </Button>
-              {createFailed && (
-                <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato-ink">
-                  {t.home.createError}
-                </p>
-              )}
-              <p className="mt-3 text-center text-sm text-ink-soft">{t.home.createHint}</p>
-            </form>
-
-            {/* No celular, entre os dois cartões; no computador, numa linha inteira embaixo deles. */}
-            <InstallBanner className="lg:order-last lg:col-span-2" />
-
-            <form
-              onSubmit={open}
-              noValidate
-              className="flex flex-col rounded-lg border border-white/25 bg-white/15 p-5 sm:p-6"
-            >
-              <span className="grid size-10 place-items-center rounded-md bg-white/20" aria-hidden="true">
-                <Link2 className="size-5" />
-              </span>
-              <h2 className="title mt-4 text-xl">{t.home.haveLink}</h2>
-              <p className="mt-2 text-sm font-medium">{t.home.haveLinkBody}</p>
-              <div className="mt-auto pt-6">
-                <TextField
-                  label={t.home.linkLabel}
-                  hideLabel
-                  tone="glass"
-                  size="lg"
-                  value={link}
-                  inputMode="url"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder={t.home.linkPlaceholder}
-                  onChange={(event) => {
-                    setLink(event.target.value)
-                    setLinkInvalid(false)
-                  }}
-                />
-                {linkInvalid && (
-                  <p role="alert" className="mt-2 rounded-md bg-surface px-3 py-2 text-xs font-bold text-ink">
-                    {t.home.linkInvalid}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  variant="inverse"
-                  size="lg"
-                  block
-                  className="mt-3 !text-tomato-ink"
-                  trailingIcon={<LogIn className="size-5" aria-hidden="true" />}
-                >
-                  {t.home.goToRoom}
-                </Button>
-              </div>
-            </form>
-          </div>
+      <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12">
+        <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white">
+          <h1 className="display text-[2.125rem]">{t.home.title}</h1>
+          <p className="mt-3 text-base leading-[1.45] text-pretty">{t.home.subtitle}</p>
         </section>
 
-        <section className="mt-12" aria-labelledby="how-title">
-          <h2 id="how-title" className="title text-2xl">
+        <form onSubmit={create} noValidate className="flex flex-col gap-5.5 px-5 pt-7 pb-6">
+          <TextField
+            label={t.home.nickname}
+            tone="outline"
+            size="lg"
+            value={name}
+            maxLength={MAX_NAME_LENGTH}
+            autoComplete="nickname"
+            placeholder={t.home.nicknamePlaceholder}
+            error={nameMissing ? t.home.nicknameRequired : undefined}
+            labelClassName="!mb-2"
+            onChange={(event) => {
+              setName(event.target.value)
+              setNameMissing(false)
+            }}
+          />
+
+          <fieldset className="min-w-0">
+            <legend className="mb-2.5 text-sm font-bold">{t.home.rhythm}</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {rhythms.map((id) => (
+                <SessionOption key={id} id={id} checked={rhythm === id} onChoose={setRhythm} />
+              ))}
+            </div>
+          </fieldset>
+
+          <div>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              block
+              disabled={creating}
+              className="!rounded-2xl !text-lg !font-extrabold"
+              trailingIcon={<ArrowRight className="size-5" aria-hidden="true" />}
+            >
+              {creating ? t.home.creating : t.home.create}
+            </Button>
+            {createFailed && (
+              <p role="alert" className="mt-3 text-center text-sm font-bold text-tomato-ink">
+                {t.home.createError}
+              </p>
+            )}
+            <p className="mx-auto mt-3 max-w-75 text-center text-sm leading-[1.45] text-balance text-ink-soft">
+              {t.home.createHint}
+            </p>
+          </div>
+        </form>
+
+        <section aria-labelledby="have-link" className="mx-5 border-t border-line pt-7">
+          <h2 id="have-link" className="flex items-center gap-2 text-base font-extrabold">
+            <Link2 className="size-5 shrink-0 text-tomato" aria-hidden="true" />
+            {t.home.haveLink}
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-soft text-pretty">{t.home.haveLinkBody}</p>
+          <form onSubmit={open} noValidate className="mt-4">
+            <TextField
+              label={t.home.linkLabel}
+              hideLabel
+              tone="outline"
+              size="lg"
+              value={link}
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={t.home.linkPlaceholder}
+              error={linkInvalid ? t.home.linkInvalid : undefined}
+              onChange={(event) => {
+                setLink(event.target.value)
+                setLinkInvalid(false)
+              }}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              size="lg"
+              block
+              className="mt-3 !rounded-2xl"
+              trailingIcon={<LogIn className="size-5" aria-hidden="true" />}
+            >
+              {t.home.goToRoom}
+            </Button>
+          </form>
+        </section>
+
+        <InstallBanner className="mx-4 mt-10" />
+
+        <section className="mt-12 px-4" aria-labelledby="how-title">
+          <h2 id="how-title" className="display text-2xl">
             {t.home.howTitle}
           </h2>
           <Timeline rhythm={rhythm} />
-          <ol className="mt-5 grid gap-4 md:grid-cols-3">
-            {t.home.steps.map((step, index) => {
-              const Icon = [ListTodo, Timer, MessagesSquare][index] ?? Timer
-              return (
-                <li key={step}>
-                  <Card as="div" className="h-full">
-                    <div className="flex items-center justify-between">
-                      <span className="title grid size-8 place-items-center rounded-md bg-tomato-tint text-lg text-tomato-ink">
-                        {index + 1}
-                      </span>
-                      <Icon className="size-5 text-tomato" aria-hidden="true" />
-                    </div>
-                    <p className="mt-4 font-bold">{step}</p>
-                  </Card>
-                </li>
-              )
-            })}
-          </ol>
+          <Card as="div" padding="md" className="mt-4 !p-0">
+            <ol className="divide-y divide-line">
+              {t.home.steps.map((step, index) => {
+                const Icon = [ListTodo, Timer, MessagesSquare][index] ?? Timer
+                return (
+                  <li key={step} className="flex items-center gap-3.5 px-4 py-4">
+                    <span className="display grid size-8 shrink-0 place-items-center rounded-lg bg-tomato-tint text-lg text-tomato-ink">
+                      {index + 1}
+                    </span>
+                    <p className="flex-1 text-sm font-bold text-pretty">{step}</p>
+                    <Icon className="size-5 shrink-0 text-tomato" aria-hidden="true" />
+                  </li>
+                )
+              })}
+            </ol>
+          </Card>
         </section>
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-ink-soft sm:px-6">
+        <div className="mx-auto max-w-[30rem] px-4 py-6 text-sm text-ink-soft">
           <p>{t.home.footer}</p>
           <p className="mt-4 border-t border-line pt-4 text-xs">© 2026 Pairmodoro. {t.home.tagline}</p>
         </div>
       </footer>
     </div>
+  )
+}
+
+/**
+ * Uma opção de sessão: rádio de verdade, escondido, dentro de um cartão. A duração
+ * inteira é o texto grande; a escolhida ganha borda tomate e um visto no canto.
+ */
+function SessionOption({ id, checked, onChoose }: { id: RhythmId; checked: boolean; onChoose: (id: RhythmId) => void }) {
+  const { t } = useI18n()
+  return (
+    <label
+      className={cx(
+        'relative flex min-h-31 cursor-pointer flex-col gap-1 rounded-[1.125rem] border-2 px-3.5 pt-3.5 pb-4 transition',
+        'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink',
+        checked ? 'border-tomato bg-tomato-tint' : 'border-line bg-surface hover:border-ash',
+      )}
+    >
+      <input
+        type="radio"
+        name="rhythm"
+        value={id}
+        checked={checked}
+        onChange={() => onChoose(id)}
+        className="sr-only"
+      />
+      <span className="text-xs font-extrabold tracking-[0.08em] text-ink-soft uppercase">{t.home.sessionLabel[id]}</span>
+      <span className="display text-[1.875rem] leading-[1.1]">{t.home.sessionLength(durationParts(sessionMs(RHYTHMS[id])))}</span>
+      <span className="text-[0.8125rem] leading-snug text-ink-soft text-pretty">{t.home.sessionDetail(sessionFacts(id, t))}</span>
+      {checked && (
+        <span className="absolute top-3 right-3 grid size-5.5 place-items-center rounded-full bg-tomato text-white" aria-hidden="true">
+          <Check className="size-3.5" strokeWidth={3.2} />
+        </span>
+      )}
+    </label>
   )
 }
 
@@ -235,7 +258,7 @@ function Timeline({ rhythm }: { rhythm: RhythmId }) {
             key={index}
             className={cx(
               'min-w-24 flex-1 rounded-md px-3 py-2.5',
-              block.kind === 'focus' && 'bg-tomato text-white',
+              block.kind === 'focus' && 'bg-tomato-strong text-white',
               block.kind === 'break' && 'border border-break-soft bg-break-soft text-break-ink',
               block.kind === 'final' && 'bg-break text-charcoal',
             )}
