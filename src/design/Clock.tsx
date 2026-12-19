@@ -9,10 +9,8 @@ export interface ClockProps extends HTMLAttributes<HTMLParagraphElement> {
 /**
  * Os dígitos grandes do timer.
  *
- * Dois cuidados moram aqui (na classe `digits`): todos os números ocupam a mesma
- * largura, para o relógio não tremer quando 00:08 vira 00:07, e o conjunto é
- * recuado um pouco para a esquerda, porque o itálico inclina os dígitos para a
- * direita e eles pareceriam fora do centro.
+ * A classe `digits` usa a fonte dos títulos com todos os números da mesma largura,
+ * para o relógio não tremer quando 00:08 vira 00:07.
  *
  * O leitor de tela não anuncia cada segundo (`aria-live="off"`); os avisos
  * importantes são falados à parte.

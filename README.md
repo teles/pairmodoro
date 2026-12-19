@@ -113,8 +113,8 @@ Tailwind CSS 4 com tokens próprios, sem biblioteca de componentes. O padrão vi
 - O logo é um par de tomates com uma folha em comum, em verde-folha `#2E7D32` (`#3A8F3E` no
   escuro), seguido do nome em Bricolage Grotesque: "Pair" na cor do texto, "modoro" sempre
   tomate. No favicon fica um tomate só. Os ícones do app saem de `scripts/app-icons.html`.
-- Manrope no texto e nas telas da sala, com títulos e dígitos do timer em negrito itálico.
-  Bricolage Grotesque no nome do logo e nos títulos da página inicial.
+- Manrope no texto corrido. Bricolage Grotesque, reta e em negrito, no logo, nos títulos e nos
+  dígitos do timer, que têm todos a mesma largura.
 - Avatares são um círculo de cor sólida com a inicial; a cor é fixa por pessoa.
 - Seletores retangulares: a escolha fica tomate, as outras cinza claro.
 - Sobre o fundo tomate do foco, texto pequeno vai em pílulas ou cartões brancos.

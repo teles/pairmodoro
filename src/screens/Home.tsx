@@ -67,7 +67,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
       <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12">
         <RecentRooms />
         <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white">
-          <h1 className="display text-[2.125rem]">{t.home.title}</h1>
+          <h1 className="title text-[2.125rem] leading-[1.05]">{t.home.title}</h1>
           <p className="mt-3 text-base leading-[1.45] text-pretty">{t.home.subtitle}</p>
         </section>
 
@@ -159,7 +159,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
         <InstallBanner className="mx-4 mt-10" />
 
         <section className="mt-12 px-4" aria-labelledby="how-title">
-          <h2 id="how-title" className="display text-2xl">
+          <h2 id="how-title" className="title text-2xl">
             {t.home.howTitle}
           </h2>
           <Timeline rhythm={rhythm} />
@@ -169,7 +169,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
                 const Icon = [ListTodo, Timer, MessagesSquare][index] ?? Timer
                 return (
                   <li key={step} className="flex items-center gap-3.5 px-4 py-4">
-                    <span className="display grid size-8 shrink-0 place-items-center rounded-lg bg-tomato-tint text-lg text-tomato-ink">
+                    <span className="title grid size-8 shrink-0 place-items-center rounded-lg bg-tomato-tint text-lg text-tomato-ink">
                       {index + 1}
                     </span>
                     <p className="flex-1 text-sm font-bold text-pretty">{step}</p>
@@ -215,7 +215,7 @@ function SessionOption({ id, checked, onChoose }: { id: RhythmId; checked: boole
         className="sr-only"
       />
       <span className="text-xs font-extrabold tracking-[0.08em] text-ink-soft uppercase">{t.home.sessionLabel[id]}</span>
-      <span className="display text-[1.875rem] leading-[1.1]">{t.home.sessionLength(durationParts(sessionMs(RHYTHMS[id])))}</span>
+      <span className="title text-[1.875rem] leading-[1.1]">{t.home.sessionLength(durationParts(sessionMs(RHYTHMS[id])))}</span>
       <span className="text-[0.8125rem] leading-snug text-ink-soft text-pretty">{t.home.sessionDetail(sessionFacts(id, t))}</span>
       {checked && (
         <span className="absolute top-3 right-3 grid size-5.5 place-items-center rounded-full bg-tomato text-white" aria-hidden="true">

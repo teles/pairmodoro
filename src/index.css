@@ -17,7 +17,7 @@
  */
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  /* Títulos da página inicial e os números das opções de sessão. */
+  /* Logo, títulos e dígitos do timer. O texto corrido fica na Manrope. */
   --font-display: 'Bricolage Grotesque Variable', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-tomato: #f4442e;
@@ -252,36 +252,22 @@
   }
 }
 
-/* Títulos de tela, de cartão e de diálogo, e os dígitos do timer. */
+/* Títulos de tela, de cartão e de diálogo: Bricolage Grotesque, reta e bem pesada. */
 @utility title {
+  font-family: var(--font-display);
   font-weight: 800;
-  font-style: italic;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
-/* Títulos da página inicial: Bricolage Grotesque, reta e bem pesada. */
-@utility display {
+/* Os dígitos do timer, na mesma fonte dos títulos. */
+@utility digits {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-@utility digits {
-  font-weight: 800;
-  font-style: italic;
   /* Todos os dígitos com a mesma largura: o relógio não treme quando 00:08 vira 00:07. */
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1;
-  /*
-   * A Manrope não tem itálico de verdade: o navegador inclina as letras a partir
-   * da base, e o corpo dos dígitos vai uns 0,09em para a direita. O espaçamento
-   * negativo depois do último dígito soma mais 0,015em. Este recuo devolve o
-   * relógio ao centro. Só vale em elementos de bloco (use o componente Clock).
-   */
-  translate: -0.105em 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
