@@ -1,5 +1,24 @@
 /** Respostas JSON da API, no formato de `openapi/pairmodoro.yaml`. */
 
+const DEFAULT_ORIGIN = 'https://pairmodoro.com'
+
+/**
+ * Endereço do site nos links que saem do servidor (Slack, MCP). Produção por padrão;
+ * `PUBLIC_ORIGIN` troca por outro endereço HTTPS ou pelo servidor local, em desenvolvimento.
+ */
+export function publicOrigin(env: Env): string {
+  const value = (env as { PUBLIC_ORIGIN?: string }).PUBLIC_ORIGIN
+  if (!value) return DEFAULT_ORIGIN
+  try {
+    const url = new URL(value)
+    // HTTP só para o servidor local, em desenvolvimento.
+    const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+    return url.protocol === 'https:' || local ? url.origin : DEFAULT_ORIGIN
+  } catch {
+    return DEFAULT_ORIGIN
+  }
+}
+
 export type ApiError =
   | 'invalid'
   | 'forbidden'
@@ -32,6 +51,13 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 
 export function fail(status: number, error: ApiError, headers: Record<string, string> = {}): Response {
   return json({ error }, status, headers)
+}
+
+/** Os mesmos cabeçalhos numa resposta montada por uma biblioteca, como a do MCP. */
+export function withApiHeaders(response: Response): Response {
+  const copy = new Response(response.body, response)
+  for (const [name, value] of Object.entries(API_HEADERS)) copy.headers.set(name, value)
+  return copy
 }
 
 /**

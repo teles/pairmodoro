@@ -302,6 +302,8 @@ export interface components {
              */
             phaseEndsAt: number | null;
             paused: boolean;
+            /** @description Tempo que falta na fase, em milissegundos, já descontada a pausa. Na antessala, a duração do primeiro foco. */
+            remainingMs: number;
             /**
              * Format: int64
              * @description Relógio do servidor, para o navegador acertar a contagem.
@@ -312,6 +314,8 @@ export interface components {
             /** @example 8 */
             capacity: number;
             full: boolean;
+            /** @description Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa. */
+            harvest: number;
         };
     };
     responses: {

@@ -52,7 +52,7 @@ export interface NewRoom {
   ownerKey: string
   goal?: string
   /** De onde veio o pedido, para a medição. `habit`: o "Começar" de um hábito; `new`: o endereço /new. */
-  source?: 'site' | 'habit' | 'new' | IntegrationKind
+  source?: 'site' | 'habit' | 'new' | 'mcp' | IntegrationKind
   /** Quem pediu, para a medição. Sem ela, vale a `ownerKey`. */
   metricKey?: string
 }

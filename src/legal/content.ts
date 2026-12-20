@@ -64,6 +64,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           ],
         },
         {
+          title: 'Assistentes de IA',
+          paragraphs: [
+            'Um assistente de IA conectado ao Pairmodoro (pelo endereço /mcp) pode criar uma sala e, com o link, dizer como ela está. Ele vê o mesmo que a página de convite: nome da sala, fase, meta e apelidos de quem está lá. Tarefas e chat ficam de fora, e o servidor não guarda nada a mais por isso.',
+          ],
+        },
+        {
           title: 'Hospedagem',
           paragraphs: [
             'O site e as salas rodam na Cloudflare. Os registros técnicos do servidor não guardam IP nem endereço de sala. A Cloudflare trata o tráfego para entregar o site e barrar ataques, segundo a política de privacidade dela.',
@@ -167,6 +173,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           ],
         },
         {
+          title: 'AI assistants',
+          paragraphs: [
+            'An AI assistant connected to Pairmodoro (through the /mcp address) can create a room and, given its link, tell how it is going. It sees the same as the invite page: room name, phase, goal and the nicknames of who is there. Tasks and chat stay out, and the server keeps nothing extra because of it.',
+          ],
+        },
+        {
           title: 'Hosting',
           paragraphs: [
             "The site and the rooms run on Cloudflare. The server's technical logs keep no IP or room address. Cloudflare handles the traffic to deliver the site and stop attacks, under its own privacy policy.",
@@ -267,6 +279,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Slack',
           paragraphs: [
             'En una sala creada con /pairmodoro, el servidor guarda el workspace, el canal, el mensaje de la sala y quién pidió aviso, como códigos de Slack. Todo se borra junto con la sala.',
+          ],
+        },
+        {
+          title: 'Asistentes de IA',
+          paragraphs: [
+            'Un asistente de IA conectado a Pairmodoro (por la dirección /mcp) puede crear una sala y, con el enlace, decir cómo va. Ve lo mismo que la página de invitación: nombre de la sala, fase, meta y apodos de quienes están. Las tareas y el chat quedan fuera, y el servidor no guarda nada más por eso.',
           ],
         },
         {

@@ -20,7 +20,7 @@
 		"not_found_handling": "none",
 		// A API acorda o Worker antes dos arquivos. O resto do site sai direto dos arquivos,
 		// sem gastar invocação; só as páginas de sala e os endereços desconhecidos chegam ao Worker.
-		"run_worker_first": ["/api/*"]
+		"run_worker_first": ["/api/*", "/mcp"]
 	},
 	"durable_objects": {
 		"bindings": [
@@ -47,6 +47,12 @@
 			"name": "LOOKUP_LIMITER",
 			"namespace_id": "1002",
 			"simple": { "limit": 120, "period": 60 }
+		},
+		{
+			// Todo pedido ao servidor MCP (/mcp), por IP. Criar sala ainda passa pelo CREATE_LIMITER.
+			"name": "MCP_LIMITER",
+			"namespace_id": "1003",
+			"simple": { "limit": 60, "period": 60 }
 		}
 	],
 	"observability": {

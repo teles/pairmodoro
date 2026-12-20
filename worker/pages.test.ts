@@ -23,6 +23,16 @@ describe('páginas fora da API', () => {
     expect(assets).not.toHaveBeenCalled()
   })
 
+  it('/.well-known/ sem arquivo responde 404: clientes MCP procuram ali se o servidor pede login', async () => {
+    const { get, assets } = setup()
+    for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource/mcp']) {
+      const response = await get(path)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('Content-Type')).toContain('text/plain')
+    }
+    expect(assets).not.toHaveBeenCalled()
+  })
+
   it('a página de uma sala recebe o index.html, fora da busca', async () => {
     const { get } = setup()
     const response = await get('/r/lontra-calma-k7m2xq')

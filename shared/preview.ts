@@ -1,4 +1,5 @@
 import { MAX_MEMBERS, RHYTHMS, type AvatarColor, type Phase, type RhythmId, type RoomState } from './protocol.ts'
+import { remainingMs } from './room.ts'
 
 /** Corpo de `GET /api/rooms/{slug}`. Espelha o schema `RoomPreview` do OpenAPI. */
 export interface RoomPreview {
@@ -10,11 +11,15 @@ export interface RoomPreview {
   cycles: number
   phaseEndsAt: number | null
   paused: boolean
+  /** Tempo que falta na fase, já descontada a pausa. Na antessala, a duração do primeiro foco. */
+  remainingMs: number
   now: number
   goal: string
   members: { name: string; color: AvatarColor; admin: boolean; connected: boolean }[]
   capacity: number
   full: boolean
+  /** Tomates na cesta da sala. */
+  harvest: number
 }
 
 /** O que quem ainda não entrou pode ver: nada de ids, tarefas ou chat. */
@@ -28,6 +33,7 @@ export function toPreview(state: RoomState, now: number): RoomPreview {
     cycles: RHYTHMS[state.rhythm].cycles,
     phaseEndsAt: state.phaseEndsAt,
     paused: state.paused !== null,
+    remainingMs: remainingMs(state, now),
     now,
     goal: state.goal,
     members: state.members.map((member) => ({
@@ -38,5 +44,6 @@ export function toPreview(state: RoomState, now: number): RoomPreview {
     })),
     capacity: MAX_MEMBERS,
     full: state.members.length >= MAX_MEMBERS,
+    harvest: state.harvest ?? 0,
   }
 }

@@ -19,6 +19,8 @@ const MAX_BODY_BYTES = 1024
 /** Janela dos limitadores em `wrangler.jsonc`, em segundos. */
 const LIMIT_WINDOW_SECONDS = 60
 const ROOM_PATH = /^\/api\/rooms\/([^/]+)(\/ws)?$/
+/** Servidor MCP para assistentes de IA (`mcp.ts`). */
+const MCP_PATH = '/mcp'
 
 interface CreateRoomInput {
   rhythm: RhythmId
@@ -124,9 +126,13 @@ async function route(request: Request, env: Env, path: string): Promise<Response
 export default {
   async fetch(request, env): Promise<Response> {
     const path = new URL(request.url).pathname
-    if (!path.startsWith('/api/')) return page(request, env, path)
+    const api = path.startsWith('/api/')
+    if (!api && path !== MCP_PATH) return page(request, env, path)
     try {
-      return await route(request, env, path)
+      if (api) return await route(request, env, path)
+      // A biblioteca do MCP só carrega quando alguém chama: a partida do Worker e das salas fica leve.
+      const { mcp } = await import('./mcp.ts')
+      return await mcp(request, env)
     } catch (error) {
       // Inclui a cota diária do plano gratuito estourada: a resposta segue no formato do contrato.
       // O detalhe do erro vai só para o registro: quem pediu recebe uma resposta genérica.

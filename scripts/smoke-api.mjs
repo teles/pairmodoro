@@ -301,10 +301,13 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
       Array.isArray(p.members) &&
       p.members.length === 0 &&
       p.capacity === CAPACITY &&
-      p.full === false,
+      p.full === false &&
+      typeof p.remainingMs === 'number' &&
+      p.remainingMs > 0 &&
+      p.harvest === 0,
     `${empty.status} ${empty.text}`,
   )
-  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 13 && !empty.text.includes(ownerKey))
+  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 15 && !empty.text.includes(ownerKey))
 
   const ghost = `fumaca-de-teste-${fakeCode()}`
   const miss = await api('GET', `/api/rooms/${ghost}`)
@@ -387,6 +390,40 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
   )
   const hidden = await api('GET', '/_headers')
   check('o arquivo de cabeçalhos não é publicado como página', !hidden.text.includes('Content-Security-Policy'), hidden.text.slice(0, 80))
+
+  section('MCP')
+  /** Pedido JSON-RPC no formato dos clientes de 2025. A resposta pode vir em JSON ou em eventos (SSE). */
+  const rpc = async (method, params = {}, headers = {}) => {
+    const response = await api(
+      'POST',
+      '/mcp',
+      { jsonrpc: '2.0', id: 1, method, params },
+      { accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...headers },
+    )
+    const event = response.text.split('\n').filter((line) => line.startsWith('data:')).pop()
+    return { ...response, data: response.data ?? (event ? JSON.parse(event.slice(5)) : null) }
+  }
+  const hello = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } })
+  check('o servidor MCP se apresenta', hello.status === 200 && hello.data?.result?.serverInfo?.name === 'pairmodoro', `${hello.status} ${hello.text.slice(0, 200)}`)
+  const listed = await rpc('tools/list')
+  const toolNames = (listed.data?.result?.tools ?? []).map((tool) => tool.name).sort()
+  check('lista as duas ferramentas', show(toolNames) === show(['create_room', 'get_room']), show(toolNames))
+  const made = await rpc('tools/call', { name: 'create_room', arguments: { session: 'short' } })
+  const madeLink = made.data?.result?.structuredContent?.link ?? ''
+  const madeSlug = /\/r\/([^/]+)$/.exec(madeLink)?.[1] ?? ''
+  const madePreview = SLUG.test(madeSlug) ? await api('GET', `/api/rooms/${madeSlug}`) : null
+  check(
+    'create_room cria uma sala de verdade, que a API encontra',
+    madePreview?.status === 200 && madePreview.data?.phase === 'lobby' && madePreview.data?.rhythm === 'short',
+    `${made.status} ${made.text.slice(0, 200)}`,
+  )
+  const seen = await rpc('tools/call', { name: 'get_room', arguments: { room: madeLink } })
+  const seenRoom = seen.data?.result?.structuredContent
+  check('get_room mostra a sala pelo link', seenRoom?.phase === 'lobby' && seenRoom?.people?.length === 0, seen.text.slice(0, 200))
+  const unknown = await rpc('tools/call', { name: 'get_room', arguments: { room: `sala-inexistente-${fakeCode()}` } })
+  check('get_room avisa quando a sala não existe', unknown.data?.result?.isError === true, unknown.text.slice(0, 200))
+  const foreign = await rpc('tools/list', {}, { origin: OTHER_SITE })
+  check('o MCP recusa pedido de outro site no navegador (403)', foreign.status === 403, `${foreign.status}`)
 
   section('Entrada na sala')
   const guest = new Client('convidada', slug)

@@ -147,6 +147,7 @@ shared/     Regras da sala, sem dependência de navegador nem de servidor
 openapi/    Contrato HTTP (OpenAPI 3.1)
 worker/     Servidor: Cloudflare Worker + um Durable Object por sala
   slack/    App do Slack, ligado à sala por worker/integrations.ts
+  mcp.ts    Servidor MCP, para assistentes de IA
 src/
   api/      Cliente HTTP tipado pelo OpenAPI
   design/   Design system (tokens em src/index.css)
@@ -266,6 +267,34 @@ workspace só, com o token do bot como segredo. A sala já guarda o workspace e 
 ele (`installations.ts`): para outros instalarem, falta o fluxo de instalação ("Adicionar ao
 Slack"), gravar um token por workspace (no D1, por exemplo) e apagá-lo quando o app é removido.
 
+## Servidor MCP
+
+Assistentes de IA (Claude, ChatGPT, Cursor e outros que falam MCP) se conectam a
+`https://pairmodoro.com/mcp`, sem conta e sem login. São duas ferramentas:
+
+- **`create_room`** cria uma sala (sessão curta ou longa, nome em inglês, português ou
+  espanhol, meta opcional) e devolve o link. Ninguém entra na sala pelo MCP: quem abrir o link
+  primeiro vira admin, como nas salas do Slack.
+- **`get_room`** recebe o link ou o código e diz a fase, o tempo que falta, o ciclo, quem está
+  na sala e os tomates da cesta. É a mesma prévia de `GET /api/rooms/{slug}`: tarefas e chat
+  ficam de fora.
+
+Para conectar:
+
+- **Claude:** em Configurações, Conectores, adicione um conector personalizado com o endereço.
+- **Claude Code:** `claude mcp add --transport http pairmodoro https://pairmodoro.com/mcp`
+- **Outros apps:** servidor remoto por HTTP (Streamable HTTP), com o mesmo endereço.
+
+Cada pedido monta um servidor novo, sem sessão guardada, com a biblioteca oficial
+(`@modelcontextprotocol/server`). Ela atende tanto os clientes da especificação de 2025 quanto
+os de 2026-07-28. Os textos das ferramentas ficam em inglês: quem lê é o assistente, que
+responde no idioma da pessoa. O código só carrega quando alguém chama `/mcp`, para não pesar
+na partida do Worker nem na das salas.
+
+Os limites são próprios: 60 pedidos por minuto por IP no `/mcp`, e criar sala conta à parte da
+criação pelo site, porque um assistente que roda num servidor divide o IP com muita gente.
+Pedidos de outro site no navegador são recusados (403). `pnpm smoke:api` também confere o MCP.
+
 ## Publicando na Cloudflare
 
 Cabe no plano gratuito: os arquivos do app são servidos como assets estáticos do Worker, e
@@ -310,12 +339,12 @@ O que o código faz, pelos itens do OWASP Top 10 de 2025:
 
 | Item | No Pairmodoro |
 | --- | --- |
-| A01 Controle de acesso | Endereço de sala impossível de adivinhar. As ações de admin são conferidas no servidor (`shared/room.ts`). Criar sala e abrir o WebSocket recusam pedidos vindos de outro site. |
+| A01 Controle de acesso | Endereço de sala impossível de adivinhar. As ações de admin são conferidas no servidor (`shared/room.ts`). Criar sala, abrir o WebSocket e o MCP recusam pedidos vindos de outro site. |
 | A02 Configuração | Cabeçalhos de segurança no site (`public/_headers`) e na API (`worker/http.ts`): política de conteúdo que só aceita arquivos do próprio endereço, sem iframes, sem `Referer`, HTTPS obrigatório. Sem `*.workers.dev`. Erros saem genéricos. |
 | A03 Cadeia de dependências | Instalação travada pelo `pnpm-lock.yaml`. Versões novas esperam 7 dias (`pnpm-workspace.yaml` e Dependabot). Scripts de instalação só dos pacotes liberados em `package.json`. Ações do CI fixadas por commit. `pnpm audit` a cada push. |
 | A04 Criptografia | Chaves e códigos vêm de `crypto.getRandomValues`. Nenhuma senha é guardada. O HTTPS fica com a Cloudflare. |
 | A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado, e as chamadas a outros servidores vão para endereços fixos (medição de uso, Slack) ou, no push, só para os serviços de push conhecidos. |
-| A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 7 dias. |
+| A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP, e 60 pedidos por minuto no MCP. Sala parada some em 7 dias. |
 | A07 Autenticação | Sem contas na v1. A chave do navegador tem formato e tamanho conferidos na entrada e nunca vai para as outras pessoas. |
 | A08 Integridade | Nenhum script, fonte ou estilo vem de terceiros: tudo sai do próprio build. |
 | A09 Registro e alerta | O Worker registra recusas por origem, limites estourados e conexões derrubadas por excesso, sem guardar IP nem endereço de sala. Os registros ficam no painel (Workers Logs). |
@@ -335,7 +364,8 @@ O código está em `worker/metrics.ts`.
   aparelho. A política de conteúdo continua fechada.
 - **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
   de foco, nota da sessão). A sala criada diz de onde veio: do site, do botão de um hábito
-  (`source: habit`), do endereço /new (`source: new`) ou do Slack.
+  (`source: habit`), do endereço /new (`source: new`), do Slack ou de um assistente de IA, pelo
+  MCP (`source: mcp`).
 - **A nota é só de quem deu:** ela fica no servidor, fora do estado que vai para a sala, então
   ninguém vê a nota dos outros, nem pelo navegador.
 - **O que nunca vai:** endereço e nome da sala, apelidos, metas, tarefas, texto do chat e IP.
@@ -352,7 +382,7 @@ por conta.
 - **SSL/TLS, Edge Certificates:** ligue *Always Use HTTPS* e ponha *Minimum TLS Version* em 1.2.
 - **Security, WAF, Managed rules:** confira se o *Cloudflare Free Managed Ruleset* está ligado.
 - **Security, WAF, Rate limiting rules:** o plano Free dá uma regra, contada por IP em janelas
-  de 10 s. Sugestão: caminho começando com `/api/`, 100 pedidos em 10 s, bloqueio de 10 s. Ela
+  de 10 s. Sugestão: caminho começando com `/api/` ou igual a `/mcp`, 100 pedidos em 10 s, bloqueio de 10 s. Ela
   segura rajadas antes de chegarem ao Worker; os limites por minuto ficam no código.
 - **`www`:** um registro de DNS `www` (com proxy) e uma regra em Rules, Redirect Rules mandam
   `www.pairmodoro.com` para `pairmodoro.com`, mantendo caminho e parâmetros.

@@ -482,11 +482,13 @@ components:
         - cycles
         - phaseEndsAt
         - paused
+        - remainingMs
         - now
         - goal
         - members
         - capacity
         - full
+        - harvest
       properties:
         slug:
           type: string
@@ -508,6 +510,10 @@ components:
           format: int64
         paused:
           type: boolean
+        remainingMs:
+          description: Tempo que falta na fase, em milissegundos, já descontada a pausa. Na antessala, a duração do primeiro foco.
+          type: integer
+          minimum: 0
         now:
           description: Relógio do servidor, para o navegador acertar a contagem.
           type: integer
@@ -523,3 +529,7 @@ components:
           example: 8
         full:
           type: boolean
+        harvest:
+          description: Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa.
+          type: integer
+          minimum: 0

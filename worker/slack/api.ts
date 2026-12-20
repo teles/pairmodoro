@@ -6,6 +6,7 @@
  * `installations.ts`.
  */
 import type { NameLocale } from '../../shared/names.ts'
+import { publicOrigin } from '../http.ts'
 
 export interface SlackConfig {
   signingSecret: string
@@ -13,27 +14,15 @@ export interface SlackConfig {
   origin: string
 }
 
-const DEFAULT_ORIGIN = 'https://pairmodoro.com'
 /** O Slack assina com a hora do envio; pedido mais velho que isto pode ser uma repetição. */
 const MAX_AGE_SECONDS = 5 * 60
 const API = 'https://slack.com/api/'
 const CALL_TIMEOUT_MS = 5000
 
 export function slackConfig(env: Env): SlackConfig | null {
-  const vars = env as { SLACK_SIGNING_SECRET?: string; PUBLIC_ORIGIN?: string }
+  const vars = env as { SLACK_SIGNING_SECRET?: string }
   if (!vars.SLACK_SIGNING_SECRET) return null
-  let origin = DEFAULT_ORIGIN
-  try {
-    if (vars.PUBLIC_ORIGIN) {
-      const url = new URL(vars.PUBLIC_ORIGIN)
-      // HTTP só para o servidor local, em desenvolvimento.
-      const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
-      if (url.protocol === 'https:' || local) origin = url.origin
-    }
-  } catch {
-    // Fica o endereço de produção.
-  }
-  return { signingSecret: vars.SLACK_SIGNING_SECRET, origin }
+  return { signingSecret: vars.SLACK_SIGNING_SECRET, origin: publicOrigin(env) }
 }
 
 const encoder = new TextEncoder()

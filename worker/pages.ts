@@ -2,10 +2,12 @@
  * O que não é arquivo nem API. Um arquivo de /assets/ que não existe (de uma versão anterior,
  * ou que ainda não chegou a este servidor logo depois de publicar) responde 404 sem cache:
  * devolver a página no lugar faria o navegador recusar o estilo ou o script, e a página
- * apareceria crua. O resto são rotas do React (/r/lontra-calma, /new) e recebem o index.html.
+ * apareceria crua. Em /.well-known/, quem pergunta é programa (clientes MCP procuram ali se há
+ * login): sem arquivo, a resposta certa é 404, não a página. O resto são rotas do React
+ * (/r/lontra-calma, /new) e recebem o index.html.
  */
 export async function page(request: Request, env: Env, path: string): Promise<Response> {
-  if (path.startsWith('/assets/')) {
+  if (path.startsWith('/assets/') || path.startsWith('/.well-known/')) {
     return new Response('not found', {
       status: 404,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
