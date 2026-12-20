@@ -331,6 +331,7 @@ export const es: Dictionary = {
     ambientNote: 'Suena antes y durante el foco y se calla en las pausas. Cada persona elige el suyo.',
     lofiCredit: 'Lo-fi de HoliznaCC0, en dominio público.',
     cues: 'Señales sonoras',
+    rainCredit: 'Lluvia grabada por Ylmir, en dominio público.',
     cuesNote: 'Un toque corto cuando empiezan el foco y la pausa.',
     notify: 'Avisos del navegador',
     notifyNote: 'Aparecen cuando la pestaña no está a la vista.',

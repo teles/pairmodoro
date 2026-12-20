@@ -331,6 +331,7 @@ export const en: Dictionary = {
     ambientNote: 'Plays before and during focus and goes quiet on breaks. Everyone picks their own.',
     lofiCredit: 'Lo-fi by HoliznaCC0, in the public domain.',
     cues: 'Sound cues',
+    rainCredit: 'Rain recorded by Ylmir, in the public domain.',
     cuesNote: 'A short chime when focus and break start.',
     notify: 'Browser alerts',
     notifyNote: 'They show up when the tab is out of sight.',

@@ -104,6 +104,7 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
             <p className="mt-2 text-xs text-ink-soft">
               {t.settings.ambientNote}
               {ambient.on && ambient.kind === 'lofi' && <> {t.settings.lofiCredit}</>}
+              {ambient.on && ambient.kind === 'rain' && <> {t.settings.rainCredit}</>}
             </p>
           </section>
 

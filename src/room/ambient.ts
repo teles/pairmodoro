@@ -1,13 +1,14 @@
 import type { Phase } from '@shared/protocol'
-import { renderAmbient } from './ambient-render'
+import { loopRecording, renderAmbient } from './ambient-render'
 import { playLofi, setLofiLevel, stopLofi, warmLofi } from './lofi'
 import { audioContext } from './sound'
 
 /**
  * Som ambiente na antessala e no foco (silencia nas pausas): lo-fi, chuva, café ou ruído
  * marrom. Cada pessoa escolhe o seu e ajusta o volume; nada passa pelo servidor. O lo-fi são
- * faixas em domínio público servidas pelo próprio site (veja lofi.ts). Os outros sons são
- * gerados no navegador, sem arquivo (veja ambient-render.ts), num worker para a tela não travar.
+ * faixas em domínio público servidas pelo próprio site (veja lofi.ts). A chuva é uma gravação,
+ * também do site, tocada em laço como os outros. Café e ruído marrom são gerados no navegador,
+ * sem arquivo (veja ambient-render.ts), num worker para a tela não travar.
  */
 export type GeneratedKind = 'rain' | 'cafe' | 'brown'
 export type AmbientKind = 'lofi' | GeneratedKind
@@ -113,11 +114,29 @@ function render(kind: GeneratedKind): Promise<Float32Array<ArrayBuffer>> {
   })
 }
 
+/**
+ * A chuva: 45 s gravados numa janela por Ylmir, em domínio público (CC0 1.0,
+ * https://opengameart.org/content/rain-loopable). É a tomada 3 do pacote, a mais constante,
+ * em mono e AAC de 96 kbps.
+ */
+const RAIN_URL = '/audio/rain/window.m4a'
+
+async function recorded(url: string): Promise<Float32Array<ArrayBuffer>> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`som ambiente ${response.status}`)
+  const data = await response.arrayBuffer()
+  // O contexto offline decodifica sem esperar clique e já entrega na taxa do trecho.
+  const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(data)
+  return loopRecording(decoded.getChannelData(0), RATE)
+}
+
 /** O trecho pronto para tocar. Não depende do contexto de áudio, então dá para preparar antes de qualquer clique. */
 function bufferFor(kind: GeneratedKind): Promise<AudioBuffer> {
   let buffer = buffers.get(kind)
   if (!buffer) {
-    buffer = render(kind).then((data) => {
+    // Sem a gravação (sem internet, navegador antigo), a chuva gerada entra no lugar.
+    const data = kind === 'rain' ? recorded(RAIN_URL).catch(() => render(kind)) : render(kind)
+    buffer = data.then((data) => {
       const made = new AudioBuffer({ numberOfChannels: 1, length: data.length, sampleRate: RATE })
       made.copyToChannel(data, 0)
       return made

@@ -171,8 +171,7 @@ const SEEDS: Record<GeneratedKind, number> = { rain: 11, cafe: 23, brown: 37 }
 const TARGET_RMS = 0.16
 
 /**
- * Calcula o trecho que se repete. O fim é emendado no começo com um segundo de transição,
- * então a volta do laço não estala. Função pura: mesma entrada, mesmo som.
+ * Calcula o trecho que se repete. Função pura: mesma entrada, mesmo som.
  */
 export function renderAmbient(kind: GeneratedKind, rate: number, seconds = SECONDS[kind]): Float32Array<ArrayBuffer> {
   const length = Math.round(seconds * rate)
@@ -182,8 +181,30 @@ export function renderAmbient(kind: GeneratedKind, rate: number, seconds = SECON
   if (kind === 'brown') brown(raw, random)
   else if (kind === 'rain') rain(raw, rate, random)
   else cafe(raw, rate, random)
+  return seamAndLevel(raw, length, overlap)
+}
 
-  const out = raw.slice(0, length)
+/**
+ * Uma gravação (a chuva) vira o mesmo tipo de trecho: sem o silêncio que o codificador põe
+ * nas pontas, com o fim emendado no começo e no volume comum.
+ */
+export function loopRecording(samples: Float32Array, rate: number): Float32Array<ArrayBuffer> {
+  let start = 0
+  let end = samples.length
+  while (start < end && Math.abs(samples[start]) < 1e-4) start++
+  while (end > start && Math.abs(samples[end - 1]) < 1e-4) end--
+  const total = end - start
+  const overlap = Math.min(Math.round(rate), Math.floor(total / 4))
+  return seamAndLevel(samples.subarray(start, end), total - overlap, overlap)
+}
+
+/**
+ * `raw` tem `overlap` amostras além de `length`: elas entram por baixo do começo, num segundo
+ * de transição, para a volta do laço não estalar. Depois tira o desvio e leva ao volume comum.
+ */
+function seamAndLevel(raw: Float32Array, length: number, overlap: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(new ArrayBuffer(length * 4))
+  out.set(raw.subarray(0, length))
   for (let i = 0; i < overlap; i++) {
     const t = i / overlap
     out[i] = raw[i] * Math.sqrt(t) + raw[length + i] * Math.sqrt(1 - t)

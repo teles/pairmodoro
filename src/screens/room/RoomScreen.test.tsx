@@ -444,6 +444,12 @@ describe('Ajustes', () => {
     expect(panel).toHaveTextContent('Lo-fi de HoliznaCC0, em domínio público.')
   })
 
+  it('com a chuva tocando, o painel cita quem gravou', async () => {
+    const { user } = open('Bruno', new Scenario(), { ambient: { on: true, kind: 'rain', volume: 0.5 } })
+    await user.click(button('Ajustes'))
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toHaveTextContent('Chuva gravada por Ylmir, em domínio público.')
+  })
+
   it('no computador é um menu sob o botão: a página segue rolando', async () => {
     const { user } = open('Bruno', new Scenario())
     await user.click(button('Ajustes'))

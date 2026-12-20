@@ -350,6 +350,7 @@ export const ptBR = {
     ambientNote: 'Toca antes e durante o foco e silencia nas pausas. Cada pessoa escolhe o seu.',
     lofiCredit: 'Lo-fi de HoliznaCC0, em domínio público.',
     cues: 'Sinais sonoros',
+    rainCredit: 'Chuva gravada por Ylmir, em domínio público.',
     cuesNote: 'Um toque curto quando o foco e a pausa começam.',
     notify: 'Avisos do navegador',
     notifyNote: 'Aparecem quando a aba não está à vista.',
