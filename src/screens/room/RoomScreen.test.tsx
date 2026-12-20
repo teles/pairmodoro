@@ -58,6 +58,16 @@ describe('Sala antes de começar', () => {
     expect(send).toHaveBeenCalledWith({ type: 'set_task', text: 'Testes do cupom' })
   })
 
+  it('sozinho na sala, o botão de copiar mostra o texto curto e diz o nome inteiro ao leitor de tela', async () => {
+    const { user } = open('Ana', new Scenario({ people: 1 }))
+    const card = screen.getByText('Sua sala está pronta. Chame o grupo.').parentElement!
+    const copy = within(card).getByRole('button', { name: 'Copiar link' })
+    expect(copy).toHaveTextContent(/^Copiar$/)
+    await user.click(copy)
+    expect(within(card).getByRole('button', { name: 'Link copiado' })).toHaveTextContent(/^Copiado$/)
+    expect(await navigator.clipboard.readText()).toBe('https://pairmodoro.com/r/lontra-calma-k7m2xq')
+  })
+
   it('mostra quantas vagas sobram', () => {
     open('Ana', new Scenario({ people: 7 }))
     expect(screen.getByText('Ainda cabe 1 pessoa. Mande o link para convidar.')).toBeInTheDocument()

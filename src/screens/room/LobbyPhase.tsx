@@ -50,24 +50,32 @@ export function LobbyPhase({ view, send, offline, onMember, shareUrl, notify, on
               <p className="flex h-10 min-w-0 flex-1 basis-40 items-center truncate rounded-md border border-line bg-surface px-3 text-sm text-ink-soft">
                 <span className="truncate">{shareUrl.replace(/^https?:\/\//, '')}</span>
               </p>
-              <Button
-                variant="primary"
-                onClick={() => copy(shareUrl)}
-                icon={copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-              >
-                {copied ? t.common.copied : t.common.copyLink}
-              </Button>
-              {canShare && (
+              {/* No celular, o link fica numa linha e os dois botões dividem a de baixo. O texto curto
+                  ("Copiar") cabe ao lado de "Compartilhar"; o nome completo vai para o leitor de tela.
+                  Numa tela estreita demais, o segundo botão desce, como antes. */}
+              <div className="flex flex-wrap gap-2 max-sm:w-full">
                 <Button
-                  variant="outline"
-                  icon={<Share2 className="size-4" aria-hidden="true" />}
-                  onClick={() => {
-                    void navigator.share({ text: t.common.shareText(state.name), url: shareUrl }).catch(() => {})
-                  }}
+                  variant="primary"
+                  className="max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2.5"
+                  aria-label={copied ? t.common.copied : t.common.copyLink}
+                  onClick={() => copy(shareUrl)}
+                  icon={copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
                 >
-                  {t.common.share}
+                  {copied ? t.lobby.copiedShort : t.lobby.copy}
                 </Button>
-              )}
+                {canShare && (
+                  <Button
+                    variant="outline"
+                    className="max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2.5"
+                    icon={<Share2 className="size-4" aria-hidden="true" />}
+                    onClick={() => {
+                      void navigator.share({ text: t.common.shareText(state.name), url: shareUrl }).catch(() => {})
+                    }}
+                  >
+                    {t.common.share}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         )}

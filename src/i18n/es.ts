@@ -220,6 +220,8 @@ export const es: Dictionary = {
     clockNote: (cycle, cycles, rest) =>
       cycles === 1 ? `1 foco, luego pausa de ${rest}` : `Ciclo ${cycle} de ${cycles}, luego pausa de ${rest}`,
     inviteTitle: 'Tu sala está lista. Llama al grupo.',
+    copy: 'Copiar',
+    copiedShort: 'Copiado',
     goalLabel: 'Meta de la sesión (todos la ven)',
     goalPlaceholder: 'Ej.: Cerrar el flujo de pago',
     goalEmpty: 'Sin meta definida',

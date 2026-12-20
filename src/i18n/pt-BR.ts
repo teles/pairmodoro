@@ -237,6 +237,8 @@ export const ptBR = {
     clockNote: (cycle: number, cycles: number, rest: string) =>
       cycles === 1 ? `1 foco, depois pausa de ${rest}` : `Ciclo ${cycle} de ${cycles}, depois pausa de ${rest}`,
     inviteTitle: 'Sua sala está pronta. Chame o grupo.',
+    copy: 'Copiar',
+    copiedShort: 'Copiado',
     goalLabel: 'Meta da sessão (todos veem)',
     goalPlaceholder: 'Ex.: Fechar o fluxo de checkout',
     goalEmpty: 'Sem meta definida',
