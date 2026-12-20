@@ -20,6 +20,8 @@ export interface RoomPreview {
   full: boolean
   /** Tomates na cesta da sala. */
   harvest: number
+  /** A sala ainda está vazia e o primeiro foco começa quando a primeira pessoa entrar. */
+  startsOnJoin: boolean
 }
 
 /** O que quem ainda não entrou pode ver: nada de ids, tarefas ou chat. */
@@ -45,5 +47,6 @@ export function toPreview(state: RoomState, now: number): RoomPreview {
     capacity: MAX_MEMBERS,
     full: state.members.length >= MAX_MEMBERS,
     harvest: state.harvest ?? 0,
+    startsOnJoin: state.startOnJoin === true,
   }
 }

@@ -44,7 +44,12 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
         ? t.join.statusBreak(left)
         : preview.phase === 'ended'
           ? t.join.statusEnded
-          : t.join.statusLobby
+          : preview.startsOnJoin
+            ? t.join.statusStartsOnJoin
+            : t.join.statusLobby
+
+  // Sala criada por um assistente com "começar ao entrar": entrar já abre o primeiro foco.
+  const hint = preview.phase === 'lobby' && preview.startsOnJoin ? t.join.hintStartsOnJoin : t.join.hint[preview.phase]
 
   // Quem fechou a aba fica uns minutos guardando o lugar, mas já não está na sala.
   const here = preview.members.filter((member) => member.connected)
@@ -152,7 +157,7 @@ export function JoinScreen({ preview, now, initial, onJoin }: JoinScreenProps) {
           >
             {t.join.enter}
           </Button>
-          <p className="mt-3 text-center text-sm text-ink-soft">{t.join.hint[preview.phase]}</p>
+          <p className="mt-3 text-center text-sm text-ink-soft">{hint}</p>
         </form>
       </Card>
     </CenteredPage>

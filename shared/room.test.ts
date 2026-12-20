@@ -231,6 +231,61 @@ describe('ciclo de foco e pausa', () => {
   })
 })
 
+describe('começar ao entrar', () => {
+  function autoRoom(): RoomRecord {
+    return createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'long', ownerKey: 'chave-sem-dono', now: T0, startOnJoin: true })
+  }
+
+  it('começa o primeiro foco quando a primeira pessoa entra, sem passar pela antessala', () => {
+    const room = autoRoom()
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.startOnJoin).toBe(true)
+    const { record, id } = enter(room, 'Ana', T0 + 60_000)
+    expect(record.state.phase).toBe('focus')
+    expect(record.state.cycle).toBe(1)
+    expect(record.state.phaseEndsAt).toBe(T0 + 60_000 + FOCUS)
+    expect(record.state.startOnJoin).toBeUndefined()
+    // Quem chega primeiro vira o anfitrião, como em qualquer sala sem dono.
+    expect(record.state.adminId).toBe(id)
+  })
+
+  it('quem chega depois entra no relógio que já corre', () => {
+    const first = enter(autoRoom(), 'Ana', T0)
+    const second = enter(first.record, 'Bruno', T0 + 60_000)
+    expect(second.record.state.phase).toBe('focus')
+    expect(second.record.state.phaseEndsAt).toBe(T0 + FOCUS)
+  })
+
+  it('a primeira pessoa colhe o tomate desse foco', () => {
+    const { record } = enter(autoRoom(), 'Ana', T0)
+    const room = tick(record, T0 + FOCUS).record
+    expect(room.state.phase).toBe('break')
+    expect(room.state.harvest).toBe(1)
+  })
+
+  it('uma entrada recusada não começa nada', () => {
+    const result = join(autoRoom(), { key: 'key-ana', name: '   ', color: 'tomato' }, T0)
+    expect(result.memberId).toBeNull()
+    expect(result.record.state.phase).toBe('lobby')
+    expect(result.record.state.startOnJoin).toBe(true)
+  })
+
+  it('vale uma vez só: "mais uma rodada" volta para a antessala de sempre', () => {
+    const { record, id } = enter(autoRoom(), 'Ana', T0)
+    let room = must(apply(record, id, { type: 'end' }, T0 + 1000))
+    room = must(apply(room, id, { type: 'again' }, T0 + 2000))
+    expect(room.state.phase).toBe('lobby')
+    room = enter(room, 'Bruno', T0 + 3000).record
+    expect(room.state.phase).toBe('lobby')
+  })
+
+  it('as outras salas continuam esperando o "Começar"', () => {
+    const { record } = enter(newRoom(), 'Ana', T0)
+    expect(record.state.phase).toBe('lobby')
+    expect(record.state).not.toHaveProperty('startOnJoin')
+  })
+})
+
 describe('focos completos de cada pessoa', () => {
   const countOf = (room: RoomRecord, id: string) => room.state.members.find((member) => member.id === id)?.focusCount
 

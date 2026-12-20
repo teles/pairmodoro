@@ -24,6 +24,7 @@ function preview(overrides: Partial<RoomPreview> = {}): RoomPreview {
     capacity: 8,
     full: false,
     harvest: 6,
+    startsOnJoin: false,
     ...overrides,
   } as RoomPreview
 }
@@ -108,7 +109,7 @@ describe('servidor MCP', () => {
     const { call, create, createLimit } = setup()
     const result = await call('create_room', { session: 'long', language: 'pt-BR', goal: 'Fechar o fluxo' })
     expect(result.isError).toBeFalsy()
-    expect(result.structuredContent).toMatchObject({ session: 'long', focusMinutes: 25, cycles: 4 })
+    expect(result.structuredContent).toMatchObject({ session: 'long', focusMinutes: 25, cycles: 4, startOnJoin: false })
     expect(result.structuredContent.link).toMatch(/^https:\/\/pairmodoro\.com\/r\/[a-z0-9-]+$/)
     expect(result.content[0].text).toContain(result.structuredContent.link)
     expect(result.content[0].text).toContain('4 25-minute focuses with 5-minute breaks and a 15-minute break at the end')
@@ -116,6 +117,8 @@ describe('servidor MCP', () => {
     const input = create.mock.calls[0][0]
     expect(input).toMatchObject({ rhythm: 'long', goal: 'Fechar o fluxo', source: 'mcp', metricKey: 'mcp' })
     expect(input.ownerKey).toMatch(/^[0-9a-f]{32}$/)
+    expect(input).not.toHaveProperty('startOnJoin')
+    expect(result.content[0].text).toContain('The first person to open it becomes the host and starts the session.')
     // Limite próprio do MCP, separado da contagem de quem cria pelo site no mesmo IP.
     expect(createLimit).toHaveBeenCalledWith({ key: 'mcp:203.0.113.7' })
   })
@@ -125,6 +128,16 @@ describe('servidor MCP', () => {
     const result = await call('create_room', {})
     expect(result.structuredContent).toMatchObject({ session: 'short', focusMinutes: 25, cycles: 1 })
     expect(create.mock.calls[0][0]).toMatchObject({ rhythm: 'short', source: 'mcp' })
+  })
+
+  it('com startOnJoin, pede a sala que começa o foco quando a primeira pessoa entra', async () => {
+    const { call, create } = setup()
+    const result = await call('create_room', { startOnJoin: true })
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ session: 'short', startOnJoin: true })
+    expect(create.mock.calls[0][0]).toMatchObject({ rhythm: 'short', source: 'mcp', startOnJoin: true })
+    expect(result.content[0].text).toContain('The first focus starts as soon as the first person opens it')
+    expect(result.content[0].text).not.toContain('becomes the host')
   })
 
   it('não aceita a sessão de demonstração nem uma meta longa demais', async () => {
@@ -163,6 +176,7 @@ describe('servidor MCP', () => {
       capacity: 8,
       full: false,
       basket: 6,
+      startsOnJoin: false,
     })
     expect(result.content[0].text).toBe(
       [
@@ -233,6 +247,14 @@ describe('resumo da sala', () => {
     const summary = roomSummary(preview({ phase: 'lobby', cycle: 1, remainingMs: 1_500_000, phaseEndsAt: null }), LINK)
     expect(summary.secondsLeft).toBeNull()
     expect(describeRoom(summary)).toContain('Waiting for the host to start.')
+  })
+
+  it('na sala que começa sozinha, avisa que o foco começa quando alguém abrir o link', () => {
+    const summary = roomSummary(preview({ phase: 'lobby', cycle: 1, members: [], startsOnJoin: true }), LINK)
+    expect(summary.startsOnJoin).toBe(true)
+    const text = describeRoom(summary)
+    expect(text).toContain('The first focus starts as soon as someone opens the link.')
+    expect(text).not.toContain('Waiting for the host')
   })
 
   it('na pausa e com o relógio parado, diz quanto falta', () => {

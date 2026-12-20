@@ -67,6 +67,16 @@ describe('Antessala', () => {
     expect(screen.getByText('Você entra em silêncio, no meio do foco. O chat abre na pausa.')).toBeInTheDocument()
   })
 
+  it('na sala que começa ao entrar, avisa que o foco abre com a entrada', () => {
+    const scenario = new Scenario({ people: 0 })
+    open(scenario, { preview: { ...scenario.preview(), startsOnJoin: true } })
+    expect(screen.getByText('O foco começa quando você entrar')).toBeInTheDocument()
+    expect(
+      screen.getByText('O foco começa assim que você entrar. Dá para escrever a tarefa com o relógio já correndo.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Dá tempo de escrever sua tarefa/)).not.toBeInTheDocument()
+  })
+
   it('fala inglês e espanhol', () => {
     const scenario = new Scenario().focus(7 * 60_000)
     const { unmount } = renderApp(

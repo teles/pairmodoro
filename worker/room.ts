@@ -55,6 +55,8 @@ export interface NewRoom {
   source?: 'site' | 'habit' | 'new' | 'mcp' | IntegrationKind
   /** Quem pediu, para a medição. Sem ela, vale a `ownerKey`. */
   metricKey?: string
+  /** O primeiro foco começa quando a primeira pessoa entra (pedido pelo MCP). */
+  startOnJoin?: boolean
 }
 
 /** O que cada conexão carrega consigo e sobrevive à hibernação. */

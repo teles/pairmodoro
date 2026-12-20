@@ -489,6 +489,7 @@ components:
         - capacity
         - full
         - harvest
+        - startsOnJoin
       properties:
         slug:
           type: string
@@ -533,3 +534,8 @@ components:
           description: Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa.
           type: integer
           minimum: 0
+        startsOnJoin:
+          description: >-
+            A sala ainda está vazia e o primeiro foco começa sozinho quando a primeira pessoa entrar,
+            sem passar pela antessala. Só salas criadas pelo MCP com `startOnJoin`.
+          type: boolean

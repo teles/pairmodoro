@@ -76,6 +76,8 @@ export function createRoom(input: {
   goal?: string
   /** A sala nasceu do "Começar" de um hábito. */
   habit?: boolean
+  /** O primeiro foco começa quando a primeira pessoa entra. */
+  startOnJoin?: boolean
 }): RoomRecord {
   return {
     ownerKey: input.ownerKey,
@@ -107,6 +109,7 @@ export function createRoom(input: {
       roundHarvest: 0,
       lastHarvest: null,
       ...(input.habit ? { habit: true } : {}),
+      ...(input.startOnJoin ? { startOnJoin: true } : {}),
     },
   }
 }
@@ -238,6 +241,10 @@ export function join(
   if (hello.key === record.ownerKey && !known) state.adminId = memberId
   state.lastActiveAt = now
   ensureAdmin(state)
+  if (state.startOnJoin) {
+    delete state.startOnJoin
+    if (state.phase === 'lobby') beginSession(state, now)
+  }
   return { record, memberId }
 }
 
@@ -296,6 +303,16 @@ function startFocus(state: RoomState, cycle: number, at: number): void {
     member.checkin = null
     member.lateForFocus = false
   }
+}
+
+/** O "Começar" da antessala: zera o que a rodada anterior deixou e abre o primeiro foco. */
+function beginSession(state: RoomState, at: number): void {
+  state.focusedMs = 0
+  state.restedMs = 0
+  state.goalResult = null
+  state.roundHarvest = 0
+  for (const member of state.members) member.log = []
+  startFocus(state, 1, at)
 }
 
 function endSession(state: RoomState, at: number): void {
@@ -445,12 +462,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     case 'start': {
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase !== 'lobby') return fail(input, 'wrong_phase')
-      state.focusedMs = 0
-      state.restedMs = 0
-      state.goalResult = null
-      state.roundHarvest = 0
-      for (const member of state.members) member.log = []
-      startFocus(state, 1, now)
+      beginSession(state, now)
       return done()
     }
     case 'pause': {

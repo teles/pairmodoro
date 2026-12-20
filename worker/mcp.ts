@@ -4,6 +4,7 @@
  * Duas ferramentas, só com o que qualquer pessoa já faz pelo site, sem conta e sem login:
  * criar uma sala e ver como uma sala está, pelo link. Ninguém entra na sala pelo MCP: o
  * assistente devolve o link, e quem abre primeiro vira o anfitrião, como nas salas do Slack.
+ * Com `startOnJoin`, o primeiro foco começa quando essa pessoa entra, sem passar pela antessala.
  * A consulta mostra só a prévia pública (a mesma de `GET /api/rooms/{slug}`): nada de
  * tarefas, chat ou ids.
  *
@@ -29,6 +30,7 @@ const INSTRUCTIONS = [
   'Pairmodoro is a group pomodoro timer: 2 to 8 people focus on one shared clock, and the chat opens only on the break.',
   'create_room returns a link to share. Nobody joins through these tools: people open the link in a browser,',
   'and the first person to open it becomes the host and starts the session.',
+  'With startOnJoin, the first focus starts by itself as soon as the first person opens the link.',
   'get_room shows what anyone with the link can already see. Tasks and chat are never available here.',
 ].join(' ')
 
@@ -73,6 +75,13 @@ const createInput = z.object({
     .max(MAX_GOAL_LENGTH)
     .optional()
     .describe('Optional goal for the session, shown to everyone at the top of the room.'),
+  startOnJoin: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Start the first focus as soon as the first person opens the link, skipping the lobby where people gather before the host starts. ' +
+        'Use it when the person asks to start right away.',
+    ),
 })
 
 const createOutput = z.object({
@@ -81,6 +90,7 @@ const createOutput = z.object({
   session: z.string(),
   focusMinutes: z.number(),
   cycles: z.number(),
+  startOnJoin: z.boolean(),
 })
 
 const roomInput = z.object({
@@ -96,7 +106,7 @@ const roomOutput = z.object({
   link: z.string(),
   name: z.string(),
   session: z.string(),
-  phase: z.enum(PHASES).describe('lobby: waiting for the host to start. focus, break, or ended.'),
+  phase: z.enum(PHASES).describe('lobby: waiting for the host to start, or for the first person when startsOnJoin. focus, break, or ended.'),
   cycle: z.number().describe('Current focus, counting from 1.'),
   cycles: z.number(),
   secondsLeft: z.number().nullable().describe('Time left in the current focus or break. Null in the lobby and after the end.'),
@@ -106,6 +116,7 @@ const roomOutput = z.object({
   capacity: z.number(),
   full: z.boolean(),
   basket: z.number().describe("Tomatoes in the room's basket: one per person for each focus done together."),
+  startsOnJoin: z.boolean().describe('The room is still empty and the first focus starts as soon as someone opens the link.'),
 })
 
 type RoomOutput = z.infer<typeof roomOutput>
@@ -130,6 +141,7 @@ export function roomSummary(preview: RoomPreview, link: string): RoomOutput {
     capacity: preview.capacity,
     full: preview.full,
     basket: preview.harvest,
+    startsOnJoin: preview.startsOnJoin,
   }
 }
 
@@ -137,7 +149,9 @@ export function describeRoom(room: RoomOutput): string {
   const lines = [`Room ${room.name} (${room.link}), ${room.session} session.`]
   const left = room.secondsLeft === null ? '' : clock(room.secondsLeft * 1000)
   const where = `${room.cycle} of ${room.cycles}`
-  if (room.phase === 'lobby') lines.push('Waiting for the host to start.')
+  if (room.phase === 'lobby') {
+    lines.push(room.startsOnJoin ? 'The first focus starts as soon as someone opens the link.' : 'Waiting for the host to start.')
+  }
   if (room.phase === 'focus') lines.push(room.paused ? `Focus ${where}, paused with ${left} left.` : `Focus ${where}, ${left} left.`)
   if (room.phase === 'break') lines.push(room.paused ? `Break after focus ${where}, paused with ${left} left.` : `Break after focus ${where}, ${left} left.`)
   if (room.phase === 'ended') lines.push('The session has ended.')
@@ -170,13 +184,14 @@ function buildServer(env: Env, request: Request): McpServer {
       title: 'Create a focus room',
       description:
         `Create a Pairmodoro room, a shared pomodoro timer for 2 to ${MAX_MEMBERS} people, and get its link to share. ` +
-        'Nobody joins through this tool: people open the link in a browser, and the first one to open it becomes the host and starts the session. ' +
+        'Nobody joins through this tool: people open the link in a browser, and the first one to open it becomes the host and starts the session, ' +
+        'or, with startOnJoin, the first focus starts as soon as that person opens the link. ' +
         `Rooms close after ${TTL_DAYS} days with nobody in them.`,
       inputSchema: createInput,
       outputSchema: createOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ session, language, goal }) => {
+    async ({ session, language, goal, startOnJoin }) => {
       // Chave própria, separada da do site: um assistente que roda num servidor divide o IP com muita gente.
       const { success } = await env.CREATE_LIMITER.limit({ key: `mcp:${clientKey(request)}` })
       if (!success) {
@@ -192,6 +207,7 @@ function buildServer(env: Env, request: Request): McpServer {
           ownerKey: orphanKey(),
           source: 'mcp',
           metricKey: 'mcp',
+          ...(startOnJoin ? { startOnJoin: true } : {}),
         })
         if (!created) continue
         const output = {
@@ -200,10 +216,12 @@ function buildServer(env: Env, request: Request): McpServer {
           session,
           focusMinutes: Math.round(RHYTHMS[session].focusMs / MINUTE),
           cycles: RHYTHMS[session].cycles,
+          startOnJoin,
         }
-        const text =
-          `Created room ${name}: ${output.link} (${session} session: ${describeSession(session)}). ` +
-          'Share the link. The first person to open it becomes the host and starts the session.'
+        const start = startOnJoin
+          ? 'The first focus starts as soon as the first person opens it, and whoever comes later joins the running clock.'
+          : 'The first person to open it becomes the host and starts the session.'
+        const text = `Created room ${name}: ${output.link} (${session} session: ${describeSession(session)}). Share the link. ${start}`
         return { content: [{ type: 'text', text }], structuredContent: output }
       }
       return problem('Could not create a room right now. Try again in a moment.')

@@ -274,7 +274,9 @@ Assistentes de IA (Claude, ChatGPT, Cursor e outros que falam MCP) se conectam a
 
 - **`create_room`** cria uma sala (sessão curta ou longa, nome em inglês, português ou
   espanhol, meta opcional) e devolve o link. Ninguém entra na sala pelo MCP: quem abrir o link
-  primeiro vira admin, como nas salas do Slack.
+  primeiro vira admin, como nas salas do Slack. Com `startOnJoin`, o primeiro foco começa
+  sozinho quando essa pessoa entra, sem passar pela antessala; quem chega depois entra no
+  relógio que já corre. Vale só para essa primeira vez: "mais uma rodada" volta à antessala.
 - **`get_room`** recebe o link ou o código e diz a fase, o tempo que falta, o ciclo, quem está
   na sala e os tomates da cesta. É a mesma prévia de `GET /api/rooms/{slug}`: tarefas e chat
   ficam de fora.

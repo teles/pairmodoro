@@ -304,10 +304,11 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
       p.full === false &&
       typeof p.remainingMs === 'number' &&
       p.remainingMs > 0 &&
-      p.harvest === 0,
+      p.harvest === 0 &&
+      p.startsOnJoin === false,
     `${empty.status} ${empty.text}`,
   )
-  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 15 && !empty.text.includes(ownerKey))
+  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 16 && !empty.text.includes(ownerKey))
 
   const ghost = `fumaca-de-teste-${fakeCode()}`
   const miss = await api('GET', `/api/rooms/${ghost}`)
@@ -420,6 +421,25 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
   const seen = await rpc('tools/call', { name: 'get_room', arguments: { room: madeLink } })
   const seenRoom = seen.data?.result?.structuredContent
   check('get_room mostra a sala pelo link', seenRoom?.phase === 'lobby' && seenRoom?.people?.length === 0, seen.text.slice(0, 200))
+  const auto = await rpc('tools/call', { name: 'create_room', arguments: { session: 'short', startOnJoin: true } })
+  const autoSlug = /\/r\/([^/]+)$/.exec(auto.data?.result?.structuredContent?.link ?? '')?.[1] ?? ''
+  const autoPreview = SLUG.test(autoSlug) ? await api('GET', `/api/rooms/${autoSlug}`) : null
+  check(
+    'com startOnJoin, a sala espera vazia e avisa que começa sozinha',
+    autoPreview?.data?.phase === 'lobby' && autoPreview.data?.startsOnJoin === true,
+    `${auto.status} ${auto.text.slice(0, 200)}`,
+  )
+  if (SLUG.test(autoSlug)) {
+    const first = new Client('primeira', autoSlug)
+    await first.opened
+    const entered = await first.hello('Bia', 'blue')
+    check(
+      'a primeira pessoa a entrar já cai no primeiro foco',
+      entered.state.phase === 'focus' && entered.state.cycle === 1 && entered.state.startOnJoin === undefined,
+      show({ phase: entered.state.phase, cycle: entered.state.cycle }),
+    )
+    first.close()
+  }
   const unknown = await rpc('tools/call', { name: 'get_room', arguments: { room: `sala-inexistente-${fakeCode()}` } })
   check('get_room avisa quando a sala não existe', unknown.data?.result?.isError === true, unknown.text.slice(0, 200))
   const foreign = await rpc('tools/list', {}, { origin: OTHER_SITE })

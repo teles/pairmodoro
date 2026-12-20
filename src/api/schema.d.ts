@@ -316,6 +316,8 @@ export interface components {
             full: boolean;
             /** @description Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa. */
             harvest: number;
+            /** @description A sala ainda está vazia e o primeiro foco começa sozinho quando a primeira pessoa entrar, sem passar pela antessala. Só salas criadas pelo MCP com `startOnJoin`. */
+            startsOnJoin: boolean;
         };
     };
     responses: {

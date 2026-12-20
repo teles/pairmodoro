@@ -196,6 +196,11 @@ export interface RoomState {
   /** Sala fixa de um hábito: quem entra pode fazer dela um hábito seu. Salas antigas não têm o campo. */
   habit?: boolean
   /**
+   * Criada por um assistente com "começar ao entrar": o primeiro foco começa quando a
+   * primeira pessoa entra, sem passar pela antessala. Some assim que o foco começa.
+   */
+  startOnJoin?: boolean
+  /**
    * Cesta da sala: um tomate por pessoa em cada foco colhido. Acumula enquanto a sala
    * existir, de rodada em rodada. Salas guardadas antes não têm os campos da colheita.
    */
