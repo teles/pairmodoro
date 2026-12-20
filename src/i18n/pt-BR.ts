@@ -164,6 +164,8 @@ export const ptBR = {
       ended: 'Sessão encerrada',
     },
     cycleOf: (cycle: number, cycles: number) => `Ciclo ${cycle} de ${cycles}`,
+    miniWindow: 'Abrir a mini janela do timer',
+    miniPaused: 'Foco pausado',
     reconnecting: 'Reconectando. O relógio continua certo.',
     adminOfflineYou: (admin: string, you: string) =>
       `${admin} perdeu a conexão. ${you}, você controla o timer até a volta.`,

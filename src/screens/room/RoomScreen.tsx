@@ -12,6 +12,8 @@ import type { ActiveReaction, PhaseProps } from './context'
 import { EndedPhase } from './EndedPhase'
 import { FocusPhase } from './FocusPhase'
 import { LobbyPhase } from './LobbyPhase'
+import { useMiniWindow } from '../../room/pip'
+import { MiniWindowPortal } from './MiniWindow'
 import { RoomHeader } from './RoomHeader'
 
 export interface RoomScreenProps {
@@ -64,6 +66,7 @@ export function RoomScreen({
   const [successor, setSuccessor] = useState<string | null>(null)
 
   const onTomato = useTomatoFocus(state.phase)
+  const mini = useMiniWindow(state.name)
   const view = buildView(state, you, now)
   if (!view) return null
 
@@ -104,7 +107,9 @@ export function RoomScreen({
         onToggleNotify={onToggleNotify}
         onAmbient={onAmbient}
         onLeave={leave}
+        onMiniWindow={mini.supported ? () => void mini.open() : undefined}
       />
+      {mini.pip && <MiniWindowPortal pip={mini.pip} view={view} send={send} offline={reconnecting} />}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-12 sm:px-6 sm:pt-6">
         <Notices view={view} send={send} reconnecting={reconnecting} lastError={lastError} />

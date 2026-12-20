@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
 import { addHabit, linkHabitRoom, recordHabitProgress } from '../../room/habits'
 import { renderApp } from '../../test/render'
@@ -480,5 +480,36 @@ describe('Ajustes', () => {
     await user.click(trigger)
     await user.click(screen.getByRole('main'))
     expect(screen.queryByRole('dialog', { name: 'Ajustes' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Mini janela', () => {
+  afterEach(() => {
+    delete window.documentPictureInPicture
+  })
+
+  it('sem suporte no navegador, o botão não aparece', () => {
+    open('Ana', new Scenario().focus())
+    expect(noButton('Abrir a mini janela do timer')).not.toBeInTheDocument()
+  })
+
+  it('abre com o relógio da sala, e quem mexe no timer pausa por ela', async () => {
+    // Um iframe faz as vezes da mini janela: um documento à parte, com janela própria.
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const pip = frame.contentWindow as Window
+    const pipDoc = pip.document
+    const requestWindow = vi.fn(async () => pip)
+    window.documentPictureInPicture = { requestWindow, window: null }
+
+    const { user, send } = open('Ana', new Scenario().focus(60_000))
+    await user.click(button('Abrir a mini janela do timer'))
+    expect(requestWindow).toHaveBeenCalledWith({ width: 320, height: 200 })
+    const mini = within(pipDoc.body)
+    expect(await mini.findByRole('timer')).toHaveTextContent('24:00')
+    expect(mini.getByText('Ciclo 1 de 4')).toBeInTheDocument()
+    expect(pipDoc.title).toBe('Lontra Calma')
+    await user.click(mini.getByRole('button', { name: 'Pausar para todos' }))
+    expect(send).toHaveBeenCalledWith({ type: 'pause' })
   })
 })

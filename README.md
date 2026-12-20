@@ -39,6 +39,10 @@ meio não conta. A sala conta isso por pessoa (`focusCount` em `shared/room.ts`)
 soma no hábito daquela sala (`src/room/habits.ts`). Os hábitos ficam só no navegador, sem conta:
 somem se ele for limpo e não passam do celular para o computador.
 
+**Mini janela.** No Chrome e no Edge do computador, um botão no cabeçalho da sala abre uma
+janelinha que fica por cima das outras, com a fase, o relógio, o ciclo e, para quem mexe no
+timer, pausar e retomar (`src/room/pip.ts`). Nos outros navegadores o botão não aparece.
+
 **Privacidade e termos** ficam em `/privacy` e `/terms`, nos três idiomas
 (`src/legal/content.ts`), com links no rodapé da página inicial. Mudou o que o app guarda ou
 mede? Atualize o texto e a data de lá.
@@ -335,8 +339,6 @@ por conta.
 - Lembrete diário dos hábitos (também precisaria de push pelo servidor).
 - Avisos com a aba fechada (precisariam de push pelo servidor).
 - Trancar a sala e pedir para entrar.
-- Mini-janela flutuante do timer. Por enquanto a contagem aparece no título da aba e há sons
-  nas viradas de fase.
 
 ## Licença
 

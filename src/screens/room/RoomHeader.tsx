@@ -1,4 +1,4 @@
-import { Check, Copy, LogOut } from 'lucide-react'
+import { Check, Copy, LogOut, PictureInPicture2 } from 'lucide-react'
 import { Button, cx, Logo } from '../../design'
 import { useT } from '../../i18n'
 import { useCopied, useTomatoFocus } from '../../room/hooks'
@@ -17,10 +17,12 @@ export interface RoomHeaderProps {
   onToggleNotify: () => void
   onAmbient: (next: AmbientSettings) => void
   onLeave: () => void
+  /** Abre a mini janela do timer. Sem ela (navegador sem suporte), o botão some. */
+  onMiniWindow?: () => void
 }
 
 /** Cabeçalho de dentro da sala: logo, bolinha de status e nome da sala; link, ajustes e sair. */
-export function RoomHeader({ view, shareUrl, onLeave, ...settings }: RoomHeaderProps) {
+export function RoomHeader({ view, shareUrl, onLeave, onMiniWindow, ...settings }: RoomHeaderProps) {
   const t = useT()
   const [copied, copy] = useCopied()
   const onTomato = useTomatoFocus(view.state.phase)
@@ -48,6 +50,17 @@ export function RoomHeader({ view, shareUrl, onLeave, ...settings }: RoomHeaderP
           >
             <span className="max-md:sr-only">{copied ? t.common.copied : t.common.copyLink}</span>
           </Button>
+          {onMiniWindow && (
+            <Button
+              size="sm"
+              variant={variant}
+              className="px-2.5"
+              onClick={onMiniWindow}
+              aria-label={t.room.miniWindow}
+              title={t.room.miniWindow}
+              icon={<PictureInPicture2 className="size-4" aria-hidden="true" />}
+            />
+          )}
           <SettingsMenu {...settings} variant={variant} />
           <Button size="sm" variant={variant} className="max-sm:px-2.5" onClick={onLeave} icon={<LogOut className="size-4" aria-hidden="true" />}>
             <span className="max-sm:sr-only">{t.common.leave}</span>

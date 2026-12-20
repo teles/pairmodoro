@@ -149,6 +149,8 @@ export const es: Dictionary = {
       ended: 'Sesión terminada',
     },
     cycleOf: (cycle, cycles) => `Ciclo ${cycle} de ${cycles}`,
+    miniWindow: 'Abrir la mini ventana del temporizador',
+    miniPaused: 'Foco en pausa',
     reconnecting: 'Reconectando. El reloj sigue en hora.',
     adminOfflineYou: (admin, you) =>
       `${admin} perdió la conexión. ${you}, controlas el temporizador hasta que vuelva.`,

@@ -149,6 +149,8 @@ export const en: Dictionary = {
       ended: 'Session ended',
     },
     cycleOf: (cycle, cycles) => `Cycle ${cycle} of ${cycles}`,
+    miniWindow: 'Open the mini timer window',
+    miniPaused: 'Focus paused',
     reconnecting: 'Reconnecting. The clock is still right.',
     adminOfflineYou: (admin, you) =>
       `${admin} lost connection. ${you}, you control the timer until they're back.`,
