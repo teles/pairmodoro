@@ -1,7 +1,7 @@
-import { MonitorDown, Smartphone, X } from 'lucide-react'
+import { Download, MonitorDown, Smartphone, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button, cx } from '../design'
-import { useT } from '../i18n'
+import { useI18n, useT } from '../i18n'
 import { useInstall } from './useInstall'
 
 const DISMISSED = 'pairmodoro:install-dismissed'
@@ -60,5 +60,28 @@ export function InstallBanner({ className }: { className?: string }) {
       </button>
       {guide}
     </div>
+  )
+}
+
+/**
+ * O mesmo convite, discreto, no cabeçalho da página inicial de quem já usou: ícone de
+ * download e "Instalar app", sem borda. No celular, só o ícone.
+ */
+export function InstallButton() {
+  const { t } = useI18n()
+  const { mode, start, guide } = useInstall()
+  if (mode === 'none') return null
+  return (
+    <>
+      <button
+        type="button"
+        onClick={start}
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-ink-soft transition hover:bg-mist hover:text-ink"
+      >
+        <Download className="size-[18px]" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">{t.home.installApp}</span>
+      </button>
+      {guide}
+    </>
   )
 }

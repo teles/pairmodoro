@@ -1,12 +1,13 @@
-import { ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link } from 'wouter'
+import { LogIn } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'wouter'
+import { slugFromInput } from '@shared/names'
 import { ROOM_TTL_MS } from '@shared/protocol'
 import type { RoomPreview } from '@shared/preview'
-import { getRoomPreview } from '../api/client'
-import { cx } from '../design'
-import { useI18n } from '../i18n'
-import { loadProfile, markJoined } from '../room/identity'
+import { createRoom, getRoomPreview } from '../api/client'
+import { Button, Card, cx, TextField } from '../design'
+import { useI18n, type Dictionary } from '../i18n'
+import { browserKey, loadProfile, markJoined } from '../room/identity'
 import { habitForRoom } from '../room/habits'
 import { forgetRoom, loadRecent, type RecentRoom } from '../room/recent'
 
@@ -26,13 +27,11 @@ function fresh(room: RecentRoom, now: number): boolean {
 }
 
 /**
- * "Voltar para a sala", no topo da página inicial: as salas em que a pessoa esteve neste
- * navegador e que ainda existem, com a fase e quantas pessoas estão nelas. Sem conta: a
- * lista fica no navegador. As visitadas dentro do prazo aparecem na hora; as outras,
- * só se a prévia confirmar que a sala segue de pé.
+ * As salas em que a pessoa esteve neste navegador e que ainda existem, com a prévia de cada
+ * uma. Sem conta: a lista fica no navegador. As visitadas dentro do prazo aparecem na hora;
+ * as outras, só se a prévia confirmar que a sala segue de pé.
  */
-export function RecentRooms() {
-  const { t } = useI18n()
+function useRecentRooms(): Entry[] {
   const [entries, setEntries] = useState<Entry[]>(() => {
     const now = Date.now()
     return rooms()
@@ -66,48 +65,181 @@ export function RecentRooms() {
     return () => controller.abort()
   }, [])
 
-  if (entries.length === 0) return null
+  return entries
+}
+
+/** Dias de calendário entre a última visita e hoje: 0 é hoje, 1 é ontem. */
+function daysSince(at: number, now: number): number {
+  const day = (time: number) => {
+    const date = new Date(time)
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  }
+  return Math.max(0, Math.round((day(now) - day(at)) / 86_400_000))
+}
+
+type Kind = 'active' | 'ended' | 'idle'
+
+/** Uma linha da lista: com gente agora (em destaque), encerrada ou vazia. */
+function describe(entry: Entry, now: number, t: Dictionary): { kind: Kind; text: string } {
+  const { preview } = entry
+  // O espaço fixo segura a altura enquanto a prévia não chega.
+  if (!preview) return { kind: 'idle', text: '\u00a0' }
+  if (preview.phase === 'ended') return { kind: 'ended', text: t.home.roomEnded(daysSince(entry.room.at, now)) }
+  // Quem fechou a aba fica uns minutos guardando o lugar, mas já não está na sala.
+  const people = preview.members.filter((member) => member.connected).length
+  if (people === 0) return { kind: 'idle', text: t.home.roomEmpty }
+  const who = t.common.people(people)
+  const status = t.home.roomStatus
+  const text =
+    preview.paused ? status.paused(who)
+    : preview.phase === 'focus' ? status.focus(who, preview.cycle, preview.cycles)
+    : preview.phase === 'break' ? status.break(who, preview.cycle, preview.cycles)
+    : status.lobby(who)
+  return { kind: 'active', text }
+}
+
+const TEXT_ACTION =
+  'shrink-0 rounded-md px-2 py-1 text-sm font-bold text-ink-soft transition hover:text-ink hover:underline disabled:opacity-60'
+
+/**
+ * "Voltar pra uma sala", na página inicial de quem já usou: as salas recentes, a que tem
+ * gente agora em destaque, e embaixo o campo para colar um link ou código. Sem salas
+ * recentes, fica só o campo.
+ */
+export function BackToRoom({ className }: { className?: string }) {
+  const { t, locale } = useI18n()
+  const [, navigate] = useLocation()
+  const entries = useRecentRooms()
+  const [now] = useState(Date.now)
+  const [link, setLink] = useState('')
+  const [linkInvalid, setLinkInvalid] = useState(false)
+  const [recreating, setRecreating] = useState<string | null>(null)
+  const [recreateFailed, setRecreateFailed] = useState(false)
+
+  const described = entries.map((entry) => ({ entry, ...describe(entry, now, t) }))
+  // Quem tem gente agora vem primeiro; de resto, a ordem da última visita.
+  described.sort((a, b) => Number(b.kind === 'active') - Number(a.kind === 'active'))
+
+  const enter = (slug: string) => {
+    // Quem volta já tinha entrado: vai direto para a sala, sem a antessala.
+    if (loadProfile()) markJoined(slug, true)
+    navigate(`/r/${slug}`)
+  }
+
+  /** Uma sala nova, no mesmo ritmo e com a mesma meta da que acabou. */
+  const recreate = async (preview: RoomPreview) => {
+    setRecreating(preview.slug)
+    setRecreateFailed(false)
+    try {
+      const room = await createRoom({ rhythm: preview.rhythm, locale, ownerKey: browserKey(), goal: preview.goal || undefined })
+      enter(room.slug)
+    } catch {
+      setRecreateFailed(true)
+      setRecreating(null)
+    }
+  }
+
+  const open = (event: FormEvent) => {
+    event.preventDefault()
+    const slug = slugFromInput(link)
+    if (!slug) return setLinkInvalid(true)
+    navigate(`/r/${slug}`)
+  }
+
+  const hasRooms = entries.length > 0
 
   return (
-    <section aria-labelledby="recent-title" className="mx-4 mt-2 mb-4 lg:mx-0 lg:mb-6">
-      <h2 id="recent-title" className="mb-2 px-1 text-sm font-bold">
-        {t.home.recentTitle(entries.length)}
-      </h2>
-      <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:gap-3">
-        {entries.map(({ room, preview }) => {
-          const phase = preview ? (preview.paused ? 'paused' : preview.phase) : null
-          // Quem fechou a aba fica uns minutos guardando o lugar, mas já não está na sala.
-          const people = preview?.members.filter((member) => member.connected).length ?? 0
-          return (
-            <li key={room.slug}>
-              <Link
-                href={`/r/${room.slug}`}
-                // Quem volta já tinha entrado: vai direto para a sala, sem a antessala.
-                onClick={() => {
-                  if (loadProfile()) markJoined(room.slug, true)
-                }}
-                className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3 transition hover:border-ash"
-              >
-                <span
-                  aria-hidden="true"
+    <Card className={cx('lg:!p-7', className)} aria-labelledby={hasRooms ? 'back-title' : 'code-title'}>
+      {hasRooms && (
+        <>
+          <h2 id="back-title" className="title text-xl lg:text-2xl">
+            {t.home.backTitle}
+          </h2>
+          <ul className="mt-4 flex flex-col gap-1.5">
+            {described.map(({ entry, kind, text }) => {
+              const { preview } = entry
+              const name = preview?.name ?? entry.room.name
+              return (
+                <li
+                  key={entry.room.slug}
                   className={cx(
-                    'size-2.5 shrink-0 rounded-full',
-                    phase === 'focus' ? 'bg-tomato' : phase === 'break' || phase === 'paused' ? 'bg-break' : 'bg-ash',
+                    'flex items-center gap-3 rounded-xl border px-3.5 py-3',
+                    kind === 'active' ? 'border-line bg-mist' : 'border-transparent',
                   )}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-extrabold">{preview?.name ?? room.name}</span>
-                  {/* O espaço fixo segura a altura enquanto a prévia não chega. */}
-                  <span className="block truncate text-sm text-ink-soft">
-                    {phase ? `${t.join.phase[phase]} · ${people > 0 ? t.common.people(people) : t.home.recentNobody}` : '\u00a0'}
+                >
+                  <span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-full', kind === 'active' ? 'bg-go' : 'bg-ash')} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block truncate font-extrabold', kind !== 'active' && 'text-ink-soft')}>{name}</span>
+                    <span className="block truncate text-sm text-ink-soft">{text}</span>
                   </span>
-                </span>
-                <ChevronRight className="size-5 shrink-0 text-tomato" aria-hidden="true" />
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+                  {kind === 'active' ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t.home.enterRoom(name)}
+                      className="shrink-0 !rounded-lg"
+                      onClick={() => enter(entry.room.slug)}
+                    >
+                      {t.home.enter}
+                    </Button>
+                  ) : kind === 'ended' && preview ? (
+                    <button
+                      type="button"
+                      aria-label={t.home.recreateRoom(name)}
+                      disabled={recreating !== null}
+                      onClick={() => void recreate(preview)}
+                      className={TEXT_ACTION}
+                    >
+                      {recreating === entry.room.slug ? t.home.creating : t.home.recreate}
+                    </button>
+                  ) : (
+                    <button type="button" aria-label={t.home.enterRoom(name)} onClick={() => enter(entry.room.slug)} className={TEXT_ACTION}>
+                      {t.home.enter}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {recreateFailed && (
+            <p role="alert" className="mt-2 text-sm font-bold text-tomato-ink">
+              {t.home.recreateError}
+            </p>
+          )}
+        </>
+      )}
+
+      <form onSubmit={open} noValidate className={cx(hasRooms && 'mt-5 border-t border-line pt-5')}>
+        <h3 id="code-title" className={hasRooms ? 'font-bold' : 'title text-xl lg:text-2xl'}>
+          {t.home.codeTitle}
+        </h3>
+        <div className="mt-3 flex items-start gap-2">
+          <TextField
+            label={t.home.codeLabel}
+            hideLabel
+            tone="outline"
+            value={link}
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={t.home.codePlaceholder}
+            error={linkInvalid ? t.home.linkInvalid : undefined}
+            className="flex-1"
+            onChange={(event) => {
+              setLink(event.target.value)
+              setLinkInvalid(false)
+            }}
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            className="h-11 shrink-0 !rounded-xl"
+            trailingIcon={<LogIn className="size-4" aria-hidden="true" />}
+          >
+            {t.home.enter}
+          </Button>
+        </div>
+      </form>
+    </Card>
   )
 }

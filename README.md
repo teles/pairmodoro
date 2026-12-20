@@ -30,9 +30,17 @@ Abrir `pairmodoro.com/new` já cria uma sala com o padrão da página inicial (s
 entra nela: quem já tem apelido cai direto na sala; quem não tem passa pela antessala. Serve
 para favorito ou atalho. Buscadores ficam de fora desse endereço (`robots.txt` e `noindex`).
 
-**Hábitos.** Na página inicial dá para criar até três hábitos, como "Leitura · 1 pomodoro por
-dia". Cada cartão mostra se o dia de hoje está feito, quantos dias seguidos e as duas últimas
-semanas em quadradinhos. O "Começar" abre a sala fixa do hábito, com o nome dele como meta; se
+**Página inicial.** Quem chega pela primeira vez vê a apresentação, o formulário de criar sala,
+o campo de colar link e o passo a passo. Quem já usou (criou ou entrou numa sala, ou tem um
+hábito, tudo guardado neste navegador) vê uma página de atalhos: saudação com o apelido, "Nova
+sala" com o apelido já preenchido, "Voltar pra uma sala" com as salas recentes e o campo de
+link, os hábitos e o "Como funciona" recolhido. Nas salas recentes, a que tem gente aparece em
+destaque, e a encerrada dá para recriar com o mesmo ritmo e a mesma meta. O "Instalar app"
+vai para o cabeçalho.
+
+**Hábitos.** Na página inicial de quem já usou dá para criar até três hábitos, como "Leitura ·
+1 pomodoro por dia". Cada cartão mostra se o dia de hoje está feito, quantos dias seguidos e as
+duas últimas semanas em quadradinhos. O botão do cartão abre a sala fixa do hábito, com o nome dele como meta; se
 ela expirou ou ainda não existe, cria outra (sessão curta, ou a longa quando a meta é de 4). A
 sala é uma sala comum: dá para mandar o link para alguém fazer junto. Conta como pomodoro do
 hábito o foco que termina pelo relógio com a pessoa na sala; pular para a pausa ou encerrar no
@@ -313,7 +321,7 @@ O código está em `worker/metrics.ts`.
 - **Nada roda no navegador:** não há script de terceiros, cookie nem identificador novo no
   aparelho. A política de conteúdo continua fechada.
 - **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
-  de foco, nota da sessão). A sala criada diz de onde veio: do site, do "Começar" de um hábito
+  de foco, nota da sessão). A sala criada diz de onde veio: do site, do botão de um hábito
   (`source: habit`), do endereço /new (`source: new`) ou do Slack.
 - **A nota é só de quem deu:** ela fica no servidor, fora do estado que vai para a sala, então
   ninguém vê a nota dos outros, nem pelo navegador.

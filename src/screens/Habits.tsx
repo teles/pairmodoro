@@ -1,4 +1,4 @@
-import { Bell, Check, ChevronRight, Pencil, Play, Plus, Users } from 'lucide-react'
+import { Bell, Check, Pencil, Plus, Users } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
 import { RHYTHMS, type RhythmId } from '@shared/protocol'
@@ -323,18 +323,17 @@ function habitRhythm(habit: Habit, demo: boolean): RhythmId {
 }
 
 export interface HabitsSectionProps {
-  /** `top`: a lista, no alto da página, quando já há hábitos. `invite`: o convite, quando não há. */
-  variant: 'top' | 'invite'
   /** Sala de hábito com o ritmo de demonstração (só no desenvolvimento). */
   demoRhythm?: boolean
   className?: string
 }
 
 /**
- * Os hábitos na página inicial. "Começar" volta para a sala fixa do hábito ou, se ela
- * expirou ou ainda não existe, cria outra com o nome do hábito como meta.
+ * "Seus hábitos", na página inicial de quem já usou: um cartão por hábito e o cartão
+ * tracejado para criar outro. O botão de cada um volta para a sala fixa do hábito ou, se
+ * ela expirou ou ainda não existe, cria outra com o nome do hábito como meta.
  */
-export function HabitsSection({ variant, demoRhythm = false, className }: HabitsSectionProps) {
+export function HabitsSection({ demoRhythm = false, className }: HabitsSectionProps) {
   const { t, locale } = useI18n()
   const [, navigate] = useLocation()
   const habits = useHabits()
@@ -373,41 +372,12 @@ export function HabitsSection({ variant, demoRhythm = false, className }: Habits
     }
   }
 
-  if (variant === 'invite') {
-    // Com o hábito criado, o convite some, mas o diálogo fica aberto até a pessoa fechar: um erro do lembrete aparece nele.
-    if (habits.length > 0) return dialog || null
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => open(null)}
-          className={cx(
-            'flex items-center gap-4 rounded-2xl border-2 border-dashed border-tomato-soft px-5 py-4 text-left transition hover:bg-tomato-tint',
-            className,
-          )}
-        >
-          <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-tomato-soft text-tomato">
-            <Plus className="size-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-extrabold">{t.habits.add}</span>
-            <span className="block text-sm text-ink-soft text-pretty">{t.habits.addHint}</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-tomato" aria-hidden="true" />
-        </button>
-        {dialog}
-      </>
-    )
-  }
-
-  if (habits.length === 0) return null
-
   return (
     <section aria-labelledby="habits-title" className={className}>
       <h2 id="habits-title" className="title mb-3 px-1 text-xl lg:text-2xl">
         {t.habits.title}
       </h2>
-      <ul className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
         {habits.map((habit) => (
           <li key={habit.id}>
             <HabitCard
@@ -416,15 +386,15 @@ export function HabitsSection({ variant, demoRhythm = false, className }: Habits
               onEdit={() => open(habit)}
               action={
                 <>
+                  {/* Contorno: na página, o único botão tomate cheio é o de criar sala. */}
                   <Button
-                    variant="primary"
+                    variant="outline"
                     block
                     disabled={starting !== null}
                     className="!rounded-xl"
-                    icon={<Play className="size-4" aria-hidden="true" />}
                     onClick={() => void start(habit)}
                   >
-                    {starting === habit.id ? t.habits.starting : t.habits.start}
+                    {starting === habit.id ? t.habits.starting : habit.room ? t.habits.openRoomFor(habit.name) : t.habits.createRoomFor(habit.name)}
                   </Button>
                   {failed === habit.id && (
                     <p role="alert" className="mt-2 text-center text-sm font-bold text-tomato-ink">

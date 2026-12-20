@@ -33,9 +33,17 @@ describe('Hábitos na página inicial', () => {
     preview.mockReset()
   })
 
-  it('sem hábitos, só o convite, embaixo; criar um põe o cartão no alto', async () => {
-    const { user } = renderApp(<Home />)
+  it('na primeira visita, nada de hábitos', () => {
+    renderApp(<Home />)
     expect(screen.queryByRole('heading', { name: 'Seus hábitos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Novo hábito/ })).not.toBeInTheDocument()
+  })
+
+  it('quem já usou e não tem hábito vê só o cartão de criar; criar um põe o cartão ao lado', async () => {
+    saveProfile({ name: 'Ana', color: 'tomato' })
+    const { user } = renderApp(<Home />)
+    expect(screen.getByRole('heading', { name: 'Seus hábitos' })).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Novo hábito/ }))
 
     const dialog = screen.getByRole('dialog', { name: 'Novo hábito' })
@@ -52,7 +60,8 @@ describe('Hábitos na página inicial', () => {
     expect(card).toHaveTextContent('Hoje: 0 de 2')
     expect(card).toHaveTextContent('Comece hoje')
     expect(within(card).getByRole('img')).toHaveAccessibleName('Últimas 2 semanas: 0 de 14 dias com a meta cumprida')
-    // O convite some quando já há um hábito: o "Novo hábito" agora fica ao lado dos cartões.
+    // O botão é de contorno: o único tomate cheio da página é o de criar sala.
+    expect(within(card).getByRole('button', { name: 'Criar sala de Inglês' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Novo hábito/ })).toHaveLength(1)
   })
 
@@ -82,28 +91,29 @@ describe('Hábitos na página inicial', () => {
     await user.click(screen.getByRole('button', { name: 'Apagar hábito' }))
     expect(screen.getByText('Apagar "Leitura da noite" e o histórico dele deste aparelho?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Apagar' }))
-    expect(screen.queryByRole('heading', { name: 'Seus hábitos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Novo hábito/ })).toBeInTheDocument()
     expect(loadHabits()).toEqual([])
   })
 
-  it('"Começar" volta para a sala fixa quando ela ainda existe', async () => {
+  it('o botão volta para a sala fixa quando ela ainda existe', async () => {
     saveProfile({ name: 'Ana', color: 'tomato' })
     habitWithRoom()
     preview.mockResolvedValue(new Scenario().preview())
     const { user, history } = renderApp(<Home />)
-    await user.click(screen.getByRole('button', { name: 'Começar' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar na sala de Leitura' }))
     await waitFor(() => expect(history.at(-1)).toBe(`/r/${ROOM.slug}`))
     expect(create).not.toHaveBeenCalled()
     expect(hasJoined(ROOM.slug)).toBe(true)
     expect(takeHabitStart(ROOM.slug)).toBe(true)
   })
 
-  it('"Começar" cria outra sala, com o hábito como meta, quando a fixa expirou', async () => {
+  it('o botão cria outra sala, com o hábito como meta, quando a fixa expirou', async () => {
     habitWithRoom()
     preview.mockResolvedValue(null)
     create.mockResolvedValue({ slug: 'coruja-sabia-p3n8vw', name: 'Coruja Sábia' })
     const { user, history } = renderApp(<Home />)
-    await user.click(screen.getByRole('button', { name: 'Começar' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar na sala de Leitura' }))
     await waitFor(() => expect(history.at(-1)).toBe('/r/coruja-sabia-p3n8vw'))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ rhythm: 'short', goal: 'Leitura', source: 'habit' }))
     expect(loadHabits()[0].room).toEqual({ slug: 'coruja-sabia-p3n8vw', name: 'Coruja Sábia' })
@@ -115,14 +125,15 @@ describe('Hábitos na página inicial', () => {
     habitWithRoom()
     preview.mockRejectedValue(new Error('rede'))
     const { user } = renderApp(<Home />)
-    await user.click(screen.getByRole('button', { name: 'Começar' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar na sala de Leitura' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para abrir a sala. Tente de novo.')
   })
 
-  it('a sala do hábito não se repete em "Voltar para uma sala"', () => {
+  it('a sala do hábito não se repete em "Voltar pra uma sala"', () => {
     habitWithRoom()
     rememberRoom(ROOM)
     renderApp(<Home />)
-    expect(screen.queryByRole('heading', { name: /Voltar para/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Voltar pra uma sala' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tem um link ou código?' })).toBeInTheDocument()
   })
 })

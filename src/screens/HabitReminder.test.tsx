@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addHabit, linkHabitRoom, loadHabits, recordHabitProgress, removeHabit, setHabitReminder } from '../room/habits'
+import { saveProfile } from '../room/identity'
 import { askPermission, reminderDone, removeReminder, saveReminder, usePushAvailable } from '../room/push'
 import { renderApp } from '../test/render'
 import { Home } from './Home'
@@ -22,6 +23,8 @@ describe('Lembrete diário dos hábitos', () => {
     vi.mocked(saveReminder).mockClear().mockResolvedValue(ID)
     vi.mocked(removeReminder).mockClear()
     vi.mocked(reminderDone).mockClear()
+    // Os hábitos aparecem na página inicial de quem já usou.
+    saveProfile({ name: 'Ana', color: 'tomato' })
   })
 
   it('liga o lembrete ao criar o hábito e mostra a hora no cartão', async () => {

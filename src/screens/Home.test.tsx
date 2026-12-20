@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { saveProfile } from '../room/identity'
 import { renderApp } from '../test/render'
 import { Home } from './Home'
 
@@ -47,5 +48,40 @@ describe('Página inicial', () => {
     renderApp(<Home />, { locale: 'en' })
     expect(screen.getByText('2h 10m')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Short/ })).toBeInTheDocument()
+  })
+
+  it('na primeira visita, a apresentação sem relógio de enfeite e o apelido vazio', () => {
+    renderApp(<Home />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Pomodoro em grupo, no mesmo relógio.' })).toBeInTheDocument()
+    expect(screen.queryByText('25:00')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Seu apelido' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Seu apelido' })).toHaveAttribute('placeholder', 'Ex.: Teles')
+    expect(screen.getByRole('heading', { name: 'Uma sessão, do começo ao fim' })).toBeInTheDocument()
+  })
+})
+
+describe('Página inicial de quem já usou', () => {
+  it('troca a apresentação pela saudação, com o apelido já preenchido', () => {
+    saveProfile({ name: 'Bruno Lima', color: 'blue' })
+    renderApp(<Home />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^(Bom dia|Boa tarde|Boa noite), Bruno\.$/)
+    expect(screen.getByText('Crie uma sala ou volte pra uma que já tem gente focando.')).toBeInTheDocument()
+    expect(screen.queryByText('Pomodoro em grupo, no mesmo relógio.')).not.toBeInTheDocument()
+    const room = screen.getByRole('region', { name: 'Nova sala' })
+    expect(within(room).getByRole('textbox', { name: 'Seu apelido' })).toHaveValue('Bruno Lima')
+    expect(within(room).getByText('Você cria a sala e recebe o link pra chamar até 7 pessoas.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Uma sessão, do começo ao fim' })).not.toBeInTheDocument()
+  })
+
+  it('como funciona fica recolhido, e o passo a passo abre num toque', async () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    const { user } = renderApp(<Home />)
+    const how = screen.getByRole('region', { name: 'Como funciona' })
+    expect(within(how).getByRole('img')).toHaveAccessibleName(/^Linha do tempo · sessão longa\. Ciclo 1: Foco 25 min/)
+    expect(within(how).getByText('Pausa longa')).toBeInTheDocument()
+    const step = within(how).getByText('Antes: cada pessoa escreve no que vai focar.')
+    expect(step).not.toBeVisible()
+    await user.click(within(how).getByText('Ver o passo a passo'))
+    expect(step).toBeVisible()
   })
 })
