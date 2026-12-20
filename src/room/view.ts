@@ -1,5 +1,5 @@
 import { RHYTHMS, WARNING_MS, breakMsAfter, sessionMs, type Member, type Rhythm, type RhythmId, type RoomState } from '@shared/protocol'
-import { controllerId, remainingMs } from '@shared/room'
+import { controllerId, remainingMs } from '@shared/timer'
 import type { Dictionary } from '../i18n'
 import { durationParts } from './time'
 

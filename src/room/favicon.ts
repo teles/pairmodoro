@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { RoomState } from '@shared/protocol'
-import { phaseDurationMs, remainingMs } from '@shared/room'
+import { phaseDurationMs, remainingMs } from '@shared/timer'
 
 /**
  * O ícone da aba acompanha o relógio da sala: o tomate do favicon vai enchendo de baixo para

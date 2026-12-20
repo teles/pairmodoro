@@ -1,5 +1,5 @@
 import type { RoomState } from '@shared/protocol'
-import { phaseDurationMs } from '@shared/room'
+import { phaseDurationMs } from '@shared/timer'
 import { Avatar, Card, Tomato } from '../../design'
 import { useT } from '../../i18n'
 import { progress } from '../../room/time'

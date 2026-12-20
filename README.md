@@ -16,15 +16,25 @@ se a aba não estiver à vista. Isso funciona com a aba aberta em segundo plano;
 quem avisa é o servidor, por push (veja abaixo). No iPhone, só com o site adicionado à tela de
 início.
 
-O botão "Ajustes" da sala junta o que vale só para quem está olhando: som ambiente (chuva, café
-ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do navegador e tema
+O botão "Ajustes" da sala junta o que vale só para quem está olhando: som ambiente (lo-fi, chuva,
+café ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do navegador e tema
 (claro, escuro ou o do sistema). O som ambiente toca na antessala e no foco, silencia nas pausas
-e volta sozinho no foco seguinte. É gerado no próprio navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
-num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
+e volta sozinho no foco seguinte. O lo-fi (seis faixas de HoliznaCC0) e a chuva (gravada por
+Ylmir) são gravações em domínio público, CC0 1.0, guardadas no próprio site em `public/audio/`.
+Café e ruído marrom são gerados no navegador (`src/room/ambient-render.ts`, calculado num worker
+para a tela não travar). Nada vem de serviço de fora. Fora da sala, o tema fica num botão ao lado
+dos idiomas.
 
 O ícone da aba acompanha o relógio: o tomate vai enchendo de baixo para cima conforme a fase
 passa, vermelho no foco, laranja na pausa e cinza com o foco pausado. Dá para ver o tempo sem
 voltar para a aba (`src/room/favicon.ts`, desenhado no navegador).
+
+Quem chega sozinho pode ver a sala com gente dentro em `pairmodoro.com/demo` (o botão "Ver
+demonstração", na primeira visita à página inicial): uma sessão de uns 3 minutos, com 2 focos de
+40 s, ao lado de três colegas simulados que escrevem tarefa, contam como foi e conversam na pausa.
+Um cartão explica cada fase, e no fim um convite leva a criar uma sala de verdade. Tudo roda no
+navegador de quem visita, com as mesmas regras da sala (`src/demo/`): nada é criado no servidor e
+a demonstração não aparece em "Voltar para a sala" nem no PostHog.
 
 Abrir `pairmodoro.com/new` já cria uma sala com o padrão da página inicial (sessão longa) e
 entra nela: quem já tem apelido cai direto na sala; quem não tem passa pela antessala. Serve
@@ -150,6 +160,7 @@ worker/     Servidor: Cloudflare Worker + um Durable Object por sala
   mcp.ts    Servidor MCP, para assistentes de IA
 src/
   api/      Cliente HTTP tipado pelo OpenAPI
+  demo/     A demonstração de /demo, com a sala rodando no navegador
   design/   Design system (tokens em src/index.css)
   i18n/     Português, inglês e espanhol
   mocks/    Servidor simulado para desenvolvimento e Storybook
@@ -158,8 +169,9 @@ src/
 ```
 
 **As regras moram em um lugar só.** `shared/room.ts` é uma função pura: estado da sala +
-evento + hora = novo estado. O Durable Object e o servidor simulado rodam esse mesmo código,
-então o modo demonstração se comporta como a produção, e as regras são testadas sem rede.
+evento + hora = novo estado. O Durable Object, o servidor simulado e a página `/demo` rodam esse
+mesmo código, então a demonstração se comporta como a produção, e as regras são testadas sem rede.
+A tela da sala só lê o relógio (`shared/timer.ts`), para o site não baixar as regras inteiras.
 
 **O servidor é a fonte da verdade do tempo.** O cliente não conta os segundos: ele recebe
 quando a fase termina e a diferença entre o relógio dele e o do servidor. Por isso todo mundo

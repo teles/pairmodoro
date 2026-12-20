@@ -10,7 +10,7 @@ import type { MockRoomHost } from './host'
 const FLAG = 'pairmodoro:mock:bots'
 const LOCK = 'pairmodoro:mock:bots-driver'
 
-type BotLocale = 'pt-BR' | 'en' | 'es'
+export type BotLocale = 'pt-BR' | 'en' | 'es'
 
 interface Bot {
   key: string
@@ -105,12 +105,20 @@ export function isBotKey(key: string): boolean {
   return key.startsWith('bot:')
 }
 
+export interface BotOptions {
+  /** Sem a opção, vale o interruptor "Colegas simulados" da barra do modo de desenvolvimento. */
+  enabled?: boolean
+  /** O Diego pede pausa no primeiro foco. A demonstração desliga: o foco dela é curto demais. */
+  askPause?: boolean
+}
+
 /** Um passo dos colegas simulados em uma sala. Exportado para os testes. */
 export function stepBots(
   record: RoomRecord,
   now: number,
   memory: { joined: Set<string>; askedPause: boolean },
   lang: BotLocale = 'pt-BR',
+  options: BotOptions = {},
 ): RoomRecord {
   let current = record
   const act = (botId: string, event: RoomEvent) => {
@@ -122,7 +130,7 @@ export function stepBots(
   const humans = current.state.members.filter((member) => !botIds.has(member.id))
   const anyoneHere = humans.some((member) => member.connected)
 
-  if (!anyoneHere || !botsEnabledSafe()) {
+  if (!anyoneHere || !(options.enabled ?? botsEnabledSafe())) {
     // Sem gente de verdade a sala precisa poder esvaziar e expirar.
     for (const id of botIds) act(id, { type: 'leave' })
     memory.joined.clear()
@@ -160,6 +168,7 @@ export function stepBots(
         act(id, { type: 'toggle_done' })
       }
       const wantsPause =
+        options.askPause !== false &&
         bot.key === 'bot:diego' &&
         !memory.askedPause &&
         state.cycle === 1 &&
@@ -189,6 +198,28 @@ export function stepBots(
 
   return current
 }
+
+/**
+ * Põe os três colegas na sala de uma vez, já com a tarefa do primeiro foco. É assim que a
+ * demonstração começa: quem chega encontra a sala cheia.
+ */
+export function seatBots(record: RoomRecord, now: number, lang: BotLocale = 'pt-BR'): RoomRecord {
+  let current = record
+  for (const bot of BOTS) {
+    if (current.keys[bot.key]) continue
+    const joined = join(current, { key: bot.key, name: bot.name, color: bot.color }, now)
+    if (!joined.memberId) continue
+    const task = apply(joined.record, joined.memberId, { type: 'set_task', text: bot.tasks[lang][0] }, now)
+    current = task.ok ? task.record : joined.record
+  }
+  return current
+}
+
+/** As chaves dos colegas, para quem precisa reconhecê-los. */
+export const BOT_KEYS: readonly string[] = BOTS.map((bot) => bot.key)
+
+/** As cores dos colegas: quem visita a demonstração fica com outra. */
+export const BOT_COLORS: readonly AvatarColor[] = BOTS.map((bot) => bot.color)
 
 function botsEnabledSafe(): boolean {
   return typeof localStorage === 'undefined' ? true : botsEnabled()

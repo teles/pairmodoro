@@ -1,5 +1,5 @@
 import { MAX_MEMBERS, RHYTHMS, type AvatarColor, type Phase, type RhythmId, type RoomState } from './protocol.ts'
-import { remainingMs } from './room.ts'
+import { remainingMs } from './timer.ts'
 
 /** Corpo de `GET /api/rooms/{slug}`. Espelha o schema `RoomPreview` do OpenAPI. */
 export interface RoomPreview {

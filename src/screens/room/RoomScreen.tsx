@@ -1,5 +1,5 @@
 import { LoaderCircle, TimerReset, WifiOff } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
 import { Avatar, Button, cx, Dialog, Notice } from '../../design'
 import { useT } from '../../i18n'
@@ -35,6 +35,12 @@ export interface RoomScreenProps {
   onToggleSound?: () => void
   onToggleNotify?: () => void
   onAmbient?: (next: AmbientSettings) => void
+  /** Faixa acima do cabeçalho (a da demonstração). */
+  banner?: ReactNode
+  /** Cartão-guia da demonstração, embaixo do relógio. */
+  guide?: ReactNode
+  /** Cartão do fim da demonstração. */
+  finale?: ReactNode
 }
 
 /**
@@ -57,6 +63,9 @@ export function RoomScreen({
   onToggleSound = () => {},
   onToggleNotify = () => {},
   onAmbient = () => {},
+  banner,
+  guide,
+  finale,
 }: RoomScreenProps) {
   const t = useT()
   const [managing, setManaging] = useState<string | null>(null)
@@ -94,10 +103,13 @@ export function RoomScreen({
     onAmbient,
     onMember: (member: Member) => setManaging(member.id),
     onEnd: () => setEnding(true),
+    guide,
+    finale,
   }
 
   return (
     <div className={cx('flex min-h-dvh flex-col', onTomato && 'on-tomato bg-tomato text-white')}>
+      {banner}
       <RoomHeader
         view={view}
         shareUrl={shareUrl}

@@ -1,11 +1,11 @@
-import { ArrowRight, Check, ChevronDown, Link2, ListTodo, LogIn, MessagesSquare, Timer } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Link2, ListTodo, LogIn, MessagesSquare, Play, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { slugFromInput } from '@shared/names'
 import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, sessionMs, type RhythmId } from '@shared/protocol'
 import { createRoom } from '../api/client'
 import { Button, Card, cx, TextField } from '../design'
-import { useI18n } from '../i18n'
+import { useI18n, useT } from '../i18n'
 import { loadHabits } from '../room/habits'
 import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identity'
 import { loadRecent } from '../room/recent'
@@ -76,6 +76,7 @@ function FirstVisitHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
 
           <div>
             <CreateRoomForm demoRhythm={demoRhythm} rhythm={rhythm} onRhythm={onRhythm} className="px-5 pt-7 pb-6 lg:px-0 lg:pt-2" />
+            <TryDemo className="px-5 pb-7 lg:px-0" />
 
             <section aria-labelledby="have-link" className="mx-5 border-t border-line pt-7 lg:mx-0">
               <h2 id="have-link" className="flex items-center gap-2 text-base font-extrabold">
@@ -128,6 +129,27 @@ function FirstVisitHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
         </section>
       </main>
       <HomeFooter />
+    </div>
+  )
+}
+
+/** Quem chega sozinho vê a sala com gente dentro: três colegas simulados, em /demo. */
+function TryDemo({ className }: { className?: string }) {
+  const t = useT()
+  const [, navigate] = useLocation()
+  return (
+    <div className={className}>
+      <Button
+        variant="outline"
+        size="lg"
+        block
+        className="!rounded-2xl"
+        icon={<Play className="size-5" aria-hidden="true" />}
+        onClick={() => navigate('/demo')}
+      >
+        {t.home.tryDemo}
+      </Button>
+      <p className="mx-auto mt-3 max-w-75 text-center text-sm leading-[1.45] text-balance text-ink-soft">{t.home.tryDemoHint}</p>
     </div>
   )
 }

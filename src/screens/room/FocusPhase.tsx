@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Clock as ClockIcon, Flag, Lock, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_TASK_LENGTH } from '@shared/protocol'
-import { phaseDurationMs } from '@shared/room'
+import { phaseDurationMs } from '@shared/timer'
 import { Button, Card, CardHeader, Chip, Clock, cx, TimerRing } from '../../design'
 import { useT } from '../../i18n'
 import { useTomatoFocus } from '../../room/hooks'
@@ -13,7 +13,7 @@ import { Basket } from './Harvest'
 import { PersonRow } from './People'
 
 /** Foco: relógio grande e a conversa da sessão só para leitura. Escrever, só na pausa. */
-export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, ambient, onAmbient }: PhaseProps) {
+export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, ambient, onAmbient, guide }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, controller, iControlTimer, remaining, lastCycle } = view
   const paused = state.paused
@@ -69,6 +69,8 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, am
             </p>
           </>
         )}
+
+        {guide}
 
         <div
           className={cx(

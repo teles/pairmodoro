@@ -629,3 +629,30 @@ describe('Mini janela', () => {
     expect(send).toHaveBeenCalledWith({ type: 'pause' })
   })
 })
+
+describe('Sala de demonstração', () => {
+  const extras = { banner: <p>faixa da demonstração</p>, guide: <p>cartão-guia</p>, finale: <p>cartão do fim</p> }
+
+  it('mostra a faixa e o cartão-guia no foco e na pausa', () => {
+    const { unmount } = open('Ana', new Scenario().focus(), extras)
+    expect(screen.getByText('faixa da demonstração')).toBeInTheDocument()
+    expect(screen.getByText('cartão-guia')).toBeInTheDocument()
+    expect(screen.queryByText('cartão do fim')).not.toBeInTheDocument()
+    unmount()
+    open('Ana', new Scenario().break(), extras)
+    expect(screen.getByText('cartão-guia')).toBeInTheDocument()
+  })
+
+  it('no fim, mostra o guia e o cartão do fim', () => {
+    open('Ana', new Scenario().ended(), extras)
+    expect(screen.getByText('cartão-guia')).toBeInTheDocument()
+    expect(screen.getByText('cartão do fim')).toBeInTheDocument()
+    // A demonstração some com a página: o aviso dos 7 dias não vale para ela.
+    expect(screen.queryByText(/expira depois de 7 dias/)).not.toBeInTheDocument()
+  })
+
+  it('a sala de verdade não tem nada disso', () => {
+    open('Ana', new Scenario().focus())
+    expect(screen.queryByText('faixa da demonstração')).not.toBeInTheDocument()
+  })
+})

@@ -8,9 +8,12 @@ export function useRoom(options: ConnectionOptions): {
   snapshot: RoomSnapshot
   connection: RoomConnection
 } {
-  const { slug, key, name, color } = options
+  const { slug, key, name, color, openSocket } = options
   // Criar a instância não abre nada: quem abre e fecha é o efeito abaixo.
-  const connection = useMemo(() => new RoomConnection({ slug, key, name, color }), [slug, key, name, color])
+  const connection = useMemo(
+    () => new RoomConnection({ slug, key, name, color, openSocket }),
+    [slug, key, name, color, openSocket],
+  )
 
   useEffect(() => {
     connection.connect()

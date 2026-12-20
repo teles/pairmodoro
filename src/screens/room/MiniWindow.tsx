@@ -1,7 +1,7 @@
 import { Pause, Play } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import type { RoomEvent } from '@shared/protocol'
-import { phaseDurationMs } from '@shared/room'
+import { phaseDurationMs } from '@shared/timer'
 import { Clock, cx } from '../../design'
 import { useT } from '../../i18n'
 import { useTomatoFocus } from '../../room/hooks'

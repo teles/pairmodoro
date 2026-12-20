@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
 import type { RoomPreview } from '@shared/preview'
 import { getRoomPreview } from '../api/client'
@@ -22,8 +22,9 @@ import {
 import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
 import { formatClock } from '../room/time'
 import { roomUrl, shortDuration } from '../room/view'
-import { canControl, remainingMs } from '@shared/room'
-import { RHYTHMS, WARNING_MS } from '@shared/protocol'
+import { canControl, remainingMs } from '@shared/timer'
+import { RHYTHMS, WARNING_MS, type RoomState } from '@shared/protocol'
+import type { SocketLike } from '../room/connection'
 import { RoomError, RoomFull, RoomKicked, RoomLoading, RoomMissing } from './ClosedScreen'
 import { JoinScreen } from './JoinScreen'
 import type { ActiveReaction } from './room/context'
@@ -139,17 +140,34 @@ function Antechamber({
   return <JoinScreen preview={preview} now={now} initial={loadProfile()} onJoin={onJoin} />
 }
 
-function ConnectedRoom({
+/**
+ * A sala da demonstração: roda no navegador e não existe no servidor. Fica de fora tudo o
+ * que fala com o servidor ou guarda a sala neste navegador (avisos com a aba fechada,
+ * "Voltar para a sala", hábitos).
+ */
+export interface DemoMode {
+  openSocket: (slug: string) => SocketLike
+  /** O link que o "Copiar link" copia. */
+  shareUrl: string
+  /** Faixa acima do cabeçalho. */
+  banner: ReactNode
+  /** Cartão-guia de cada fase e o cartão do fim. */
+  extras: (state: RoomState) => { guide?: ReactNode; finale?: ReactNode }
+}
+
+export function ConnectedRoom({
   slug,
   profile,
   onClosed,
+  demo,
 }: {
   slug: string
   profile: Profile
   onClosed: (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => void
+  demo?: DemoMode
 }) {
   const { t, locale } = useI18n()
-  const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile })
+  const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile, openSocket: demo?.openSocket })
   const now = useServerNow(snapshot.clockOffset)
   const [sound, setSound] = useState(soundEnabled)
   const [notify, setNotify] = useState(notifyStatus)
@@ -159,9 +177,10 @@ function ConnectedRoom({
 
   // A sala entra no topo do "Voltar para a sala" da página inicial.
   const roomName = state?.name
+  const real = !demo
   useEffect(() => {
-    if (roomName) rememberRoom({ slug, name: roomName })
-  }, [slug, roomName])
+    if (roomName && real) rememberRoom({ slug, name: roomName })
+  }, [slug, roomName, real])
 
   useEffect(() => {
     if (status === 'closed' && closedReason) onClosed(closedReason)
@@ -171,13 +190,13 @@ function ConnectedRoom({
   const you = snapshot.you
   const focusCount = state?.members.find((member) => member.id === you)?.focusCount
   useEffect(() => {
-    if (you && focusCount !== undefined) recordHabitProgress(slug, you, focusCount)
-  }, [slug, you, focusCount])
+    if (you && focusCount !== undefined && real) recordHabitProgress(slug, you, focusCount)
+  }, [slug, you, focusCount, real])
 
   // O "Começar" de um hábito que cai na sessão já encerrada volta a sala para o começo.
   const ready = Boolean(state && you)
   useEffect(() => {
-    if (!ready || !state || !you || !takeHabitStart(slug)) return
+    if (!ready || !state || !you || !real || !takeHabitStart(slug)) return
     if (state.phase === 'ended' && canControl(state, you)) connection.send({ type: 'again' })
     // Só na chegada à sala: o recado vale uma vez.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -204,8 +223,8 @@ function ConnectedRoom({
   // Na rodada seguinte (a sala volta de "encerrada"), o pedido é feito de novo.
   const ended = state?.phase === 'ended'
   useEffect(() => {
-    if (notify === 'on' && you && !ended) void followRoom(slug, you, locale)
-  }, [slug, you, notify, ended, locale])
+    if (notify === 'on' && you && !ended && real) void followRoom(slug, you, locale)
+  }, [slug, you, notify, ended, locale, real])
 
   // Som e aviso nas viradas de fase. A primeira fase vista ao entrar não toca nada.
   const seen = useRef<string | null>(null)
@@ -262,8 +281,12 @@ function ConnectedRoom({
 
   if (!state || !snapshot.you) return <RoomLoading />
 
+  const extras = demo?.extras(state)
   return (
     <RoomScreen
+      banner={demo?.banner}
+      guide={extras?.guide}
+      finale={extras?.finale}
       state={state}
       you={snapshot.you}
       now={now}
@@ -271,10 +294,10 @@ function ConnectedRoom({
       lastError={snapshot.lastError}
       reactions={reactions}
       sound={sound}
-      shareUrl={roomUrl(slug)}
+      shareUrl={demo?.shareUrl ?? roomUrl(slug)}
       send={(event) => connection.send(event)}
       onLeave={(successorId) => {
-        void unfollowRoom(slug)
+        if (real) void unfollowRoom(slug)
         connection.leave(successorId)
       }}
       onToggleSound={() => {
@@ -287,7 +310,7 @@ function ConnectedRoom({
       onToggleNotify={() => {
         if (notify === 'on') {
           setNotify(disableNotify())
-          void unfollowRoom(slug)
+          if (real) void unfollowRoom(slug)
         } else void enableNotify().then(setNotify)
       }}
     />

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
-import { PageNotFound } from './screens/ClosedScreen'
+import { PageNotFound, RoomLoading } from './screens/ClosedScreen'
 import { Home } from './screens/Home'
 import { NewRoom } from './screens/NewRoom'
 import { RoomRoute } from './screens/RoomRoute'
@@ -9,6 +9,8 @@ import { RoomRoute } from './screens/RoomRoute'
 const DemoBar = lazy(() => import('./mocks/DemoBar'))
 // Privacidade e termos: texto longo que quase ninguém abre, então fica num arquivo à parte.
 const LegalPage = lazy(() => import('./screens/Legal'))
+// A demonstração traz a sala simulada e os colegas: só baixa quem abre /demo.
+const DemoRoute = lazy(() => import('./demo/DemoRoute'))
 
 export function App({ mocks = false }: { mocks?: boolean }) {
   return (
@@ -24,6 +26,11 @@ export function App({ mocks = false }: { mocks?: boolean }) {
         </Route>
         <Route path="/new">
           <NewRoom />
+        </Route>
+        <Route path="/demo">
+          <Suspense fallback={<RoomLoading />}>
+            <DemoRoute />
+          </Suspense>
         </Route>
         <Route path="/privacy">
           <Suspense fallback={null}>

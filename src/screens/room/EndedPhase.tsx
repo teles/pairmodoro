@@ -12,7 +12,7 @@ import { RoundHarvest } from './Harvest'
 import { RatingCard } from './RatingCard'
 
 /** Fim da sessão: quanto o grupo focou, o que cada pessoa fez, se a meta saiu e, na sala de um hábito, como ele ficou. */
-export function EndedPhase({ view, send, offline }: PhaseProps) {
+export function EndedPhase({ view, send, offline, guide, finale }: PhaseProps) {
   const t = useT()
   const { state, rhythm, admin, controller, iAmController, iControlTimer } = view
   const [copied, copy] = useCopied()
@@ -29,12 +29,15 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div>
+        {guide}
         <Chip tone="tomato" size="md" icon={<CircleCheck className="size-3.5" aria-hidden="true" />}>
           {t.ended.chip}
         </Chip>
         <h1 className="title mt-4 text-4xl sm:text-5xl">{t.ended.title(state.cycle, longDuration(state.focusedMs, t))}</h1>
 
         <RoundHarvest state={state} className="mt-6" />
+
+        {finale}
 
         {/* Sala fixa de um hábito deste navegador: como ficou o hábito com esta sessão. */}
         {habit && <HabitCard habit={habit} now={now} highlight className="mt-6" />}
@@ -179,10 +182,13 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
           </ul>
         </Card>
 
-        <p className="flex gap-3 rounded-xl border border-dashed border-tomato-soft bg-mist p-5 text-sm text-ink-soft">
-          <Hourglass className="mt-0.5 size-4 shrink-0 text-tomato" aria-hidden="true" />
-          {t.ended.temporary}
-        </p>
+        {/* A demonstração (a única sala com cartão do fim) some com a página, não em 7 dias. */}
+        {!finale && (
+          <p className="flex gap-3 rounded-xl border border-dashed border-tomato-soft bg-mist p-5 text-sm text-ink-soft">
+            <Hourglass className="mt-0.5 size-4 shrink-0 text-tomato" aria-hidden="true" />
+            {t.ended.temporary}
+          </p>
+        )}
       </div>
     </div>
   )

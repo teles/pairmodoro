@@ -33,11 +33,28 @@ export interface ReactionEvent {
   emoji: Reaction
 }
 
+/**
+ * O pedaço do WebSocket que a conexão usa. A demonstração troca o WebSocket por uma sala
+ * que roda no próprio navegador, com esta mesma cara.
+ */
+export interface SocketLike {
+  readonly readyState: number
+  send(data: string): void
+  close(code?: number): void
+  addEventListener(type: 'open', listener: () => void): void
+  addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void
+  addEventListener(type: 'close', listener: (event: { code: number }) => void): void
+}
+
+const OPEN = 1
+
 export interface ConnectionOptions {
   slug: string
   key: string
   name: string
   color: AvatarColor
+  /** Abre a conexão com a sala. Sem ela, um WebSocket para o servidor. */
+  openSocket?: (slug: string) => SocketLike
   /** Trocáveis nos testes. */
   socketUrl?: (slug: string) => string
   roomExists?: (slug: string) => Promise<boolean>
@@ -54,7 +71,7 @@ const PING_MS = 30_000
  */
 export class RoomConnection {
   private readonly options: ConnectionOptions
-  private socket: WebSocket | null = null
+  private socket: SocketLike | null = null
   private listeners = new Set<() => void>()
   private reactionListeners = new Set<(event: ReactionEvent) => void>()
   private retryTimer: ReturnType<typeof setTimeout> | null = null
@@ -91,8 +108,9 @@ export class RoomConnection {
     // Depois de um `dispose`, conectar de novo reabre a mesma instância.
     this.disposed = false
     if (this.socket || this.snapshot.status === 'closed') return
-    const url = (this.options.socketUrl ?? roomSocketUrl)(this.options.slug)
-    const socket = new WebSocket(url)
+    const socket: SocketLike = this.options.openSocket
+      ? this.options.openSocket(this.options.slug)
+      : new WebSocket((this.options.socketUrl ?? roomSocketUrl)(this.options.slug))
     this.socket = socket
 
     socket.addEventListener('open', () => {
@@ -114,7 +132,7 @@ export class RoomConnection {
   }
 
   send(event: RoomEvent): void {
-    if (this.socket?.readyState !== WebSocket.OPEN) return
+    if (this.socket?.readyState !== OPEN) return
     this.update({ lastError: null })
     this.socket.send(JSON.stringify(event))
   }
@@ -213,7 +231,7 @@ export class RoomConnection {
     this.awaitingPong = false
     this.pingTimer = setInterval(() => {
       const socket = this.socket
-      if (!socket || socket.readyState !== WebSocket.OPEN) return
+      if (!socket || socket.readyState !== OPEN) return
       if (this.awaitingPong) {
         // Sem resposta desde o último ping: a conexão morreu sem avisar.
         socket.close(4000)

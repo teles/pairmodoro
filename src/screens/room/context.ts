@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Reaction, RoomEvent } from '@shared/protocol'
 import type { Member } from '@shared/protocol'
 import type { AmbientSettings } from '../../room/ambient'
@@ -28,6 +29,10 @@ export interface PhaseProps {
   /** Som ambiente de quem está olhando: a pílula do foco liga e desliga. */
   ambient: AmbientSettings
   onAmbient: (next: AmbientSettings) => void
+  /** Cartão-guia da demonstração, embaixo do relógio. */
+  guide?: ReactNode
+  /** Cartão do fim da demonstração, logo depois da colheita. */
+  finale?: ReactNode
 }
 
 export const EMOJI: Record<Reaction, string> = { thumbs_up: '👍', coffee: '☕' }

@@ -10,7 +10,7 @@ import { CycleHarvest } from './Harvest'
 import { PersonRow } from './People'
 
 /** Pausa: o chat abre, cada pessoa conta como foi e escreve a próxima tarefa. */
-export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: PhaseProps) {
+export function BreakPhase({ view, send, offline, reactions, onMember, onEnd, guide }: PhaseProps) {
   const t = useT()
   const { state, me, rhythm, controller, iControlTimer, remaining, finalBreak } = view
   const controllerName = controller?.name ?? t.common.admin
@@ -64,6 +64,8 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
             )}
           </div>
         </Card>
+
+        {guide}
 
         <CycleHarvest state={state} />
 

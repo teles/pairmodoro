@@ -44,6 +44,13 @@ describe('Página inicial', () => {
     expect(history.at(-1)).toBe('/r/lontra-calma-k7m2xq')
   })
 
+  it('quem chega pela primeira vez pode ver a demonstração', async () => {
+    const { user, history } = renderApp(<Home />)
+    expect(screen.getByText('Sem cadastro. Você foca 2 ciclos curtos com 3 colegas simulados.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ver demonstração · 3 min' }))
+    expect(history.at(-1)).toBe('/demo')
+  })
+
   it('o rodapé avisa que o app não tem relação com o dono das marcas Pomodoro', () => {
     renderApp(<Home />)
     expect(within(screen.getByRole('contentinfo')).getByText(/marcas registradas de Francesco Cirillo/)).toBeInTheDocument()

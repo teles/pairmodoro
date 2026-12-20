@@ -28,6 +28,9 @@ import {
   type RoomState,
   type Score,
 } from './protocol.ts'
+import { canControl, controllerId, isController, phaseDurationMs, remainingMs } from './timer.ts'
+
+export { canControl, controllerId, isController, phaseDurationMs, remainingMs }
 
 /** A avaliação de uma pessoa: a nota e, se respondeu, o que pesou. */
 export interface Rating {
@@ -174,19 +177,6 @@ function ensureAdmin(state: RoomState): void {
   }
 }
 
-/** Quem toma as decisões do timer agora. */
-export function controllerId(state: RoomState): string | null {
-  return state.actingAdminId ?? state.adminId
-}
-
-export function canControl(state: RoomState, memberId: string): boolean {
-  if (!findMember(state, memberId)) return false
-  return state.control === 'everyone' || controllerId(state) === memberId
-}
-
-export function isController(state: RoomState, memberId: string): boolean {
-  return controllerId(state) === memberId
-}
 
 export function join(
   input: RoomRecord,
@@ -687,24 +677,3 @@ export function nextDeadline(record: RoomRecord): number {
   return Math.min(...times)
 }
 
-/** Tempo que falta na fase, já considerando o foco pausado. */
-export function remainingMs(state: RoomState, now: number): number {
-  if (state.paused) return state.paused.remainingMs
-  if (state.phaseEndsAt === null) {
-    return state.phase === 'lobby' ? RHYTHMS[state.rhythm].focusMs : 0
-  }
-  return Math.max(0, state.phaseEndsAt - now)
-}
-
-export function phaseDurationMs(state: RoomState): number {
-  const rhythm = RHYTHMS[state.rhythm]
-  if (state.phase === 'break') {
-    const planned = breakMsAfter(rhythm, state.cycle)
-    // A pausa pode ter sido esticada: usa o intervalo real quando ele é maior.
-    if (state.phaseStartedAt !== null && state.phaseEndsAt !== null) {
-      return Math.max(planned, state.phaseEndsAt - state.phaseStartedAt)
-    }
-    return planned
-  }
-  return rhythm.focusMs
-}
