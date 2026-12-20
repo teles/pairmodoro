@@ -9,6 +9,7 @@ import {
   addHabit,
   editHabit,
   habitGoal,
+  joinHabitName,
   lastDays,
   linkHabitRoom,
   loadHabits,
@@ -19,6 +20,7 @@ import {
   recordHabitProgress,
   removeHabit,
   setHabitReminder,
+  splitHabitName,
   streak,
   today,
   useHabits,
@@ -26,6 +28,7 @@ import {
 } from '../room/habits'
 import { browserKey, loadProfile, markJoined } from '../room/identity'
 import { askPermission, removeReminder, saveReminder, usePushAvailable } from '../room/push'
+import { HabitNameField } from './HabitNameField'
 
 /** Os quadradinhos dos últimos dias: cheio com a meta cumprida, claro com parte dela. */
 export function HabitDays({ habit, now }: { habit: Habit; now: number }) {
@@ -125,7 +128,9 @@ const DEFAULT_REMINDER_TIME = '20:00'
 /** Criar ou editar um hábito. Montado a cada abertura, para começar do que está guardado. */
 function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialogProps) {
   const { t, locale } = useI18n()
-  const [name, setName] = useState(habit?.name ?? initialName.slice(0, MAX_HABIT_NAME))
+  const [initial] = useState(() => splitHabitName(habit?.name ?? initialName.slice(0, MAX_HABIT_NAME)))
+  const [emoji, setEmoji] = useState(initial.emoji)
+  const [text, setText] = useState(initial.text)
   const [perDay, setPerDay] = useState(String(habit?.perDay ?? 1))
   const [missing, setMissing] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -137,8 +142,8 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return setMissing(true)
-    const input = { name, perDay: Number(perDay) }
+    if (!text.trim()) return setMissing(true)
+    const input = { name: joinHabitName(emoji, text), perDay: Number(perDay) }
     let saved = habit
     if (habit) editHabit(habit.id, input)
     else {
@@ -190,19 +195,15 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-5 pt-2 text-ink">
-          <TextField
-            label={t.habits.name}
-            tone="outline"
-            size="lg"
-            value={name}
-            maxLength={MAX_HABIT_NAME}
-            placeholder={t.habits.namePlaceholder}
-            error={missing ? t.habits.nameRequired : undefined}
-            labelClassName="!mb-2"
-            onChange={(event) => {
-              setName(event.target.value)
+          <HabitNameField
+            emoji={emoji}
+            text={text}
+            onEmoji={setEmoji}
+            onText={(value) => {
+              setText(value)
               setMissing(false)
             }}
+            error={missing ? t.habits.nameRequired : undefined}
           />
           <div>
             <p aria-hidden="true" className="mb-2 text-sm font-bold">

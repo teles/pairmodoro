@@ -4,6 +4,7 @@ import {
   dayKey,
   editHabit,
   habitForRoom,
+  joinHabitName,
   lastDays,
   linkHabitRoom,
   loadHabits,
@@ -11,6 +12,7 @@ import {
   MAX_HABITS,
   recordHabitProgress,
   removeHabit,
+  splitHabitName,
   streak,
   takeHabitStart,
   today,
@@ -131,5 +133,28 @@ describe('recado do "Começar"', () => {
     markHabitStart(ROOM.slug)
     expect(takeHabitStart(ROOM.slug)).toBe(true)
     expect(takeHabitStart(ROOM.slug)).toBe(false)
+  })
+})
+
+describe('emoji no nome', () => {
+  it('separa o emoji do começo do nome', () => {
+    expect(splitHabitName('📚 Leitura')).toEqual({ emoji: '📚', text: 'Leitura' })
+    expect(splitHabitName('📚Leitura')).toEqual({ emoji: '📚', text: 'Leitura' })
+    expect(splitHabitName('✍️ Escrita')).toEqual({ emoji: '✍️', text: 'Escrita' })
+    expect(splitHabitName('👍🏽 Treino')).toEqual({ emoji: '👍🏽', text: 'Treino' })
+    expect(splitHabitName('👩‍💻 Código')).toEqual({ emoji: '👩‍💻', text: 'Código' })
+    expect(splitHabitName('🇧🇷 Português')).toEqual({ emoji: '🇧🇷', text: 'Português' })
+  })
+
+  it('sem emoji no começo, o nome fica inteiro', () => {
+    expect(splitHabitName('Leitura 📚')).toEqual({ emoji: '', text: 'Leitura 📚' })
+    expect(splitHabitName('3 páginas')).toEqual({ emoji: '', text: '3 páginas' })
+    expect(splitHabitName('')).toEqual({ emoji: '', text: '' })
+  })
+
+  it('junta emoji e texto com um espaço', () => {
+    expect(joinHabitName('📚', ' Leitura ')).toBe('📚 Leitura')
+    expect(joinHabitName('', 'Leitura')).toBe('Leitura')
+    expect(splitHabitName(joinHabitName('🧘', 'Meditar'))).toEqual({ emoji: '🧘', text: 'Meditar' })
   })
 })

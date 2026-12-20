@@ -96,6 +96,43 @@ describe('Hábitos na página inicial', () => {
     expect(loadHabits()).toEqual([])
   })
 
+  it('escolhe um emoji para o nome, troca e tira na edição', async () => {
+    saveProfile({ name: 'Ana', color: 'tomato' })
+    const { user } = renderApp(<Home />)
+    await user.click(screen.getByRole('button', { name: /Novo hábito/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Novo hábito' })
+
+    const emoji = within(dialog).getByRole('button', { name: 'Escolher emoji' })
+    expect(emoji).toHaveAttribute('aria-expanded', 'false')
+    await user.click(emoji)
+    const grid = within(dialog).getByRole('group', { name: 'Emojis' })
+    await user.click(within(grid).getByRole('button', { name: '📖' }))
+    // Escolher fecha a grade e, sem nome ainda, leva para o nome.
+    expect(within(dialog).queryByRole('group', { name: 'Emojis' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: 'Nome' })).toHaveFocus()
+    await user.keyboard('Leitura')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar hábito' }))
+
+    expect(screen.getByRole('heading', { name: '📖 Leitura' })).toBeInTheDocument()
+    expect(loadHabits()[0].name).toBe('📖 Leitura')
+
+    await user.click(screen.getByRole('button', { name: 'Editar 📖 Leitura' }))
+    const edit = screen.getByRole('dialog', { name: 'Editar hábito' })
+    expect(within(edit).getByRole('textbox', { name: 'Nome' })).toHaveValue('Leitura')
+    await user.click(within(edit).getByRole('button', { name: 'Trocar emoji (📖)' }))
+    expect(within(edit).getByRole('button', { name: '📖' })).toHaveAttribute('aria-pressed', 'true')
+    // Esc fecha só a grade, não o diálogo.
+    await user.keyboard('{Escape}')
+    expect(within(edit).queryByRole('group', { name: 'Emojis' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Editar hábito' })).toBeInTheDocument()
+
+    await user.click(within(edit).getByRole('button', { name: 'Trocar emoji (📖)' }))
+    await user.click(within(edit).getByRole('button', { name: 'Sem emoji' }))
+    expect(within(edit).getByRole('button', { name: 'Escolher emoji' })).toHaveFocus()
+    await user.click(within(edit).getByRole('button', { name: 'Salvar' }))
+    expect(loadHabits()[0].name).toBe('Leitura')
+  })
+
   it('o botão volta para a sala fixa quando ela ainda existe', async () => {
     saveProfile({ name: 'Ana', color: 'tomato' })
     habitWithRoom()

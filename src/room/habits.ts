@@ -107,6 +107,26 @@ function cleanName(name: string): string {
   return name.replace(/\s+/g, ' ').trim().slice(0, MAX_HABIT_NAME)
 }
 
+/**
+ * Um emoji no começo do nome: uma bandeira, ou uma figura com o seletor de variação, o tom
+ * de pele e as junções que formam um emoji só (👩‍💻).
+ */
+const LEADING_EMOJI =
+  /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u
+
+/**
+ * O emoji fica guardado no próprio nome ("📚 Leitura"), para aparecer em todo lugar que já
+ * mostra o nome: cartão, sala, lembrete. O formulário separa os dois para editar.
+ */
+export function splitHabitName(name: string): { emoji: string; text: string } {
+  const emoji = LEADING_EMOJI.exec(name)?.[0] ?? ''
+  return { emoji, text: name.slice(emoji.length).trimStart() }
+}
+
+export function joinHabitName(emoji: string, text: string): string {
+  return emoji ? `${emoji} ${text.trim()}` : text
+}
+
 function clampPerDay(perDay: number): number {
   return Math.min(MAX_PER_DAY, Math.max(1, Math.round(perDay)))
 }

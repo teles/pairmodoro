@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { cx } from './cx'
 
 const TONES = {
@@ -21,6 +21,9 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   hint?: ReactNode
   error?: ReactNode
   labelClassName?: string
+  /** Vem antes do campo, na mesma linha, como o botão do emoji do hábito. */
+  start?: ReactNode
+  ref?: Ref<HTMLInputElement>
 }
 
 export function TextField({
@@ -32,6 +35,7 @@ export function TextField({
   error,
   className,
   labelClassName,
+  start,
   id,
   ...rest
 }: TextFieldProps) {
@@ -39,6 +43,19 @@ export function TextField({
   const inputId = id ?? auto
   const noteId = `${inputId}-note`
   const note = error ?? hint
+  const input = (
+    <input
+      id={inputId}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={note ? noteId : undefined}
+      className={cx(
+        'block w-full min-w-0 px-4 outline-none transition',
+        size === 'md' ? 'h-11 text-sm' : 'h-12 text-base',
+        TONES[tone],
+      )}
+      {...rest}
+    />
+  )
   return (
     <div className={cx('min-w-0', className)}>
       <label
@@ -47,17 +64,14 @@ export function TextField({
       >
         {label}
       </label>
-      <input
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? noteId : undefined}
-        className={cx(
-          'block w-full min-w-0 px-4 outline-none transition',
-          size === 'md' ? 'h-11 text-sm' : 'h-12 text-base',
-          TONES[tone],
-        )}
-        {...rest}
-      />
+      {start ? (
+        <div className="flex gap-2">
+          {start}
+          {input}
+        </div>
+      ) : (
+        input
+      )}
       {note && (
         <p
           id={noteId}
