@@ -46,6 +46,8 @@ o botão mostra o caminho pelo menu do navegador, que funciona a qualquer moment
 No iPhone e no iPad não existe essa janela: o botão mostra os passos do Safari, e a antessala
 avisa que lá os avisos só funcionam com o app instalado. O app não funciona sem internet; o
 service worker (`public/sw.js`) só troca a tela de erro do navegador por um aviso de sem conexão.
+Com o app instalado, segurar o ícone (Android) ou clicar nele com o botão direito (computador)
+mostra o atalho "Nova sala", que abre o /new.
 
 ## Rodando
 
