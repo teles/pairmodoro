@@ -91,7 +91,10 @@ O Chrome só libera essa janela depois de um toque e de 30 segundos no site; at�
 o botão mostra o caminho pelo menu do navegador, que funciona a qualquer momento.
 No iPhone e no iPad não existe essa janela: o botão mostra os passos do Safari, e a antessala
 avisa que lá os avisos só funcionam com o app instalado. O app não funciona sem internet; o
-service worker (`public/sw.js`) só troca a tela de erro do navegador por um aviso de sem conexão.
+service worker (`public/sw.js`) troca a tela de erro do navegador pela página "Sem conexão", no
+idioma e no tema escolhidos no site, com "Tentar de novo". Ela recarrega sozinha quando a rede
+volta. O service worker não guarda o site, para ninguém ficar preso numa versão antiga depois
+de uma publicação: guarda só as duas fontes do app, para essa página sair com a mesma letra.
 Com o app instalado, segurar o ícone (Android) ou clicar nele com o botão direito (computador)
 mostra o atalho "Nova sala", que abre o /new.
 
