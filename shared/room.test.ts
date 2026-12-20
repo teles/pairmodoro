@@ -231,6 +231,51 @@ describe('ciclo de foco e pausa', () => {
   })
 })
 
+describe('focos completos de cada pessoa', () => {
+  const countOf = (room: RoomRecord, id: string) => room.state.members.find((member) => member.id === id)?.focusCount
+
+  it('conta o foco que chega ao fim do tempo para quem está na sala', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    // Diego cai perto do fim, ainda dentro do tempo em que guarda o lugar.
+    room = disconnect(room, ids.Diego, T0 + FOCUS - 1000)
+    room = must(apply(room, ids.Carla, { type: 'away', on: true }, T0 + 2000))
+    room = tick(room, T0 + FOCUS).record
+    expect(countOf(room, ids.Ana)).toBe(1)
+    expect(countOf(room, ids.Bruno)).toBe(1)
+    // Quem caiu ou saiu da mesa não fez o foco junto.
+    expect(countOf(room, ids.Carla)).toBe(0)
+    expect(countOf(room, ids.Diego)).toBe(0)
+
+    room = tick(room, T0 + FOCUS + BREAK + FOCUS).record
+    expect(countOf(room, ids.Ana)).toBe(2)
+  })
+
+  it('pular o foco ou encerrar no meio não conta', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 1000))
+    expect(countOf(room, ids.Ana)).toBe(0)
+    room = tick(room, T0 + 1000 + BREAK).record
+    expect(room.state.phase).toBe('focus')
+    room = must(apply(room, ids.Ana, { type: 'end' }, T0 + 2000 + BREAK))
+    expect(countOf(room, ids.Ana)).toBe(0)
+  })
+
+  it('continua contando depois de "mais uma rodada"', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: 'short' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS + RHYTHMS.short.finalBreakMs).record
+    expect(room.state.phase).toBe('ended')
+    const again = T0 + FOCUS + RHYTHMS.short.finalBreakMs + 1000
+    room = must(apply(room, ids.Ana, { type: 'again' }, again))
+    room = must(apply(room, ids.Ana, { type: 'start' }, again))
+    room = tick(room, again + FOCUS).record
+    expect(countOf(room, ids.Ana)).toBe(2)
+  })
+})
+
 describe('tarefas, check-in e resumo', () => {
   it('guarda o que cada pessoa fez em cada ciclo', () => {
     const { record, ids } = fourPeople()

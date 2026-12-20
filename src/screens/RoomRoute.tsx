@@ -4,6 +4,7 @@ import type { RoomPreview } from '@shared/preview'
 import { getRoomPreview } from '../api/client'
 import { useT } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
+import { recordHabitProgress, takeHabitStart } from '../room/habits'
 import { forgetRoom, rememberRoom } from '../room/recent'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
@@ -19,7 +20,7 @@ import {
 import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
 import { formatClock } from '../room/time'
 import { roomUrl, shortDuration } from '../room/view'
-import { remainingMs } from '@shared/room'
+import { canControl, remainingMs } from '@shared/room'
 import { RHYTHMS, WARNING_MS } from '@shared/protocol'
 import { RoomError, RoomFull, RoomKicked, RoomLoading, RoomMissing } from './ClosedScreen'
 import { JoinScreen } from './JoinScreen'
@@ -163,6 +164,22 @@ function ConnectedRoom({
   useEffect(() => {
     if (status === 'closed' && closedReason) onClosed(closedReason)
   }, [status, closedReason, onClosed])
+
+  // Hábitos: cada foco que a sala conta para esta pessoa entra no hábito desta sala, se houver.
+  const you = snapshot.you
+  const focusCount = state?.members.find((member) => member.id === you)?.focusCount
+  useEffect(() => {
+    if (you && focusCount !== undefined) recordHabitProgress(slug, you, focusCount)
+  }, [slug, you, focusCount])
+
+  // O "Começar" de um hábito que cai na sessão já encerrada volta a sala para o começo.
+  const ready = Boolean(state && you)
+  useEffect(() => {
+    if (!ready || !state || !you || !takeHabitStart(slug)) return
+    if (state.phase === 'ended' && canControl(state, you)) connection.send({ type: 'again' })
+    // Só na chegada à sala: o recado vale uma vez.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
 
   // Reações passam pela tela e somem: não fazem parte do estado da sala.
   useEffect(() => {

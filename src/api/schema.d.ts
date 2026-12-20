@@ -125,6 +125,13 @@ export interface components {
             locale: components["schemas"]["Locale"];
             /** @description Chave secreta do navegador de quem cria. Nunca é devolvida. */
             ownerKey: string;
+            /** @description Meta da sessão já definida na criação. O hábito manda o próprio nome. */
+            goal?: string;
+            /**
+             * @description De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito.
+             * @enum {string}
+             */
+            source?: "habit";
         };
         CreatedRoom: {
             /** @example lontra-calma-k7m2xq */

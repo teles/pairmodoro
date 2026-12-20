@@ -202,6 +202,14 @@ components:
           pattern: '^[A-Za-z0-9_-]{16,64}$'
           minLength: 16
           maxLength: 64
+        goal:
+          type: string
+          description: Meta da sessão já definida na criação. O hábito manda o próprio nome.
+          maxLength: 80
+        source:
+          type: string
+          description: De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito.
+          enum: [habit]
     CreatedRoom:
       type: object
       required: [slug, name]

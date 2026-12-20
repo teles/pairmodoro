@@ -215,6 +215,8 @@ async function main() {
     'ownerKey com caractere fora do padrão': { rhythm: 'long', locale: 'pt-BR', ownerKey: `${ownerKey} <x>` },
     'corpo que não é JSON': 'rhythm=25-5',
     'corpo grande demais': { rhythm: 'long', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
+    'meta longa demais': { rhythm: 'long', locale: 'pt-BR', ownerKey, goal: 'x'.repeat(81) },
+    'origem desconhecida': { rhythm: 'long', locale: 'pt-BR', ownerKey, source: 'slack' },
   }
   for (const [name, body] of Object.entries(invalidBodies)) {
     const refused = await api('POST', '/api/rooms', body)

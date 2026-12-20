@@ -7,11 +7,17 @@ import { getRoomPreview } from '../api/client'
 import { cx } from '../design'
 import { useI18n } from '../i18n'
 import { loadProfile, markJoined } from '../room/identity'
+import { habitForRoom } from '../room/habits'
 import { forgetRoom, loadRecent, type RecentRoom } from '../room/recent'
 
 interface Entry {
   room: RecentRoom
   preview: RoomPreview | null
+}
+
+/** As salas recentes, menos as de hábito: essas já têm o cartão do hábito para voltar. */
+function rooms(): RecentRoom[] {
+  return loadRecent().filter((room) => !habitForRoom(room.slug))
 }
 
 /** Visitada dentro do prazo da sala: a própria visita conta como uso, então a sala ainda existe. */
@@ -29,17 +35,17 @@ export function RecentRooms() {
   const { t } = useI18n()
   const [entries, setEntries] = useState<Entry[]>(() => {
     const now = Date.now()
-    return loadRecent()
+    return rooms()
       .filter((room) => fresh(room, now))
       .map((room) => ({ room, preview: null }))
   })
 
   useEffect(() => {
-    const rooms = loadRecent()
-    if (rooms.length === 0) return
+    const recent = rooms()
+    if (recent.length === 0) return
     const controller = new AbortController()
     void Promise.all(
-      rooms.map(async (room) => {
+      recent.map(async (room) => {
         try {
           return { room, preview: await getRoomPreview(room.slug, controller.signal), failed: false }
         } catch {

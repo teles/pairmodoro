@@ -125,6 +125,11 @@ export interface Member {
   checkin: Checkin | null
   /** Avaliação da sessão na tela final. Salas guardadas antes dela não têm o campo. */
   feedback?: Feedback | null
+  /**
+   * Focos que terminaram pelo relógio com a pessoa na sala (conectada e sem "Volto já"),
+   * desde que ela entrou. É o que os hábitos contam. Salas guardadas antes não têm o campo.
+   */
+  focusCount?: number
   joinedAt: number
   log: CycleLog[]
 }

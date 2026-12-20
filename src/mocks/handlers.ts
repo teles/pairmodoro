@@ -1,6 +1,6 @@
 import { http, HttpResponse, ws } from 'msw'
 import { isValidSlug } from '@shared/names'
-import { isValidKey } from '@shared/protocol'
+import { isValidKey, MAX_GOAL_LENGTH } from '@shared/protocol'
 import type { components } from '../api/schema'
 import { MockRoomHost, parseRhythm } from './host'
 
@@ -29,13 +29,16 @@ export function createHandlers(host: MockRoomHost) {
         rhythm &&
         typeof body.locale === 'string' &&
         LOCALES.includes(body.locale) &&
-        isValidKey(body.ownerKey)
+        isValidKey(body.ownerKey) &&
+        (body.goal === undefined || (typeof body.goal === 'string' && body.goal.length <= MAX_GOAL_LENGTH)) &&
+        (body.source === undefined || body.source === 'habit')
       if (!valid) return error('invalid', 400)
 
       const created = host.create({
         rhythm,
         locale: body.locale as Schemas['Locale'],
         ownerKey: body.ownerKey as string,
+        goal: body.goal,
       })
       if (!created) return error('unavailable', 503)
       return HttpResponse.json(created satisfies Schemas['CreatedRoom'], { status: 201 })

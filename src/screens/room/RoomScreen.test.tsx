@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
+import { addHabit, linkHabitRoom, recordHabitProgress } from '../../room/habits'
 import { renderApp } from '../../test/render'
 import { Scenario } from '../../test/scenario'
 import { RoomScreen, type RoomScreenProps } from './RoomScreen'
@@ -269,6 +270,24 @@ describe('Fim da sessão', () => {
     expect(screen.getByRole('heading', { name: '4 ciclos, 1 h 40 de foco em grupo.' })).toBeInTheDocument()
     expect(screen.getByText('Fechar o fluxo de checkout')).toBeInTheDocument()
     expect(screen.getByText('Testes do cupom de desconto')).toBeInTheDocument()
+  })
+
+  it('na sala de um hábito, mostra como o hábito ficou', () => {
+    const habit = addHabit({ name: 'Leitura', perDay: 1 })
+    if (!habit) throw new Error('hábito não criado')
+    linkHabitRoom(habit.id, { slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma' })
+    recordHabitProgress('lontra-calma-k7m2xq', 'm1', 0)
+    recordHabitProgress('lontra-calma-k7m2xq', 'm1', 1)
+    open('Ana', new Scenario().ended())
+    const card = screen.getByRole('article')
+    expect(within(card).getByRole('heading', { name: 'Leitura' })).toBeInTheDocument()
+    expect(card).toHaveTextContent('Feito hoje')
+    expect(card).toHaveTextContent('1 dia seguido')
+  })
+
+  it('fora da sala de um hábito, nada de hábito', () => {
+    open('Ana', new Scenario().ended())
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 
   it('só o admin responde se a meta foi atingida e começa outra rodada', async () => {

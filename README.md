@@ -21,6 +21,16 @@ ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do nav
 e volta sozinho no foco seguinte. É gerado no próprio navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
 num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
 
+**Hábitos.** Na página inicial dá para criar até três hábitos, como "Leitura · 1 pomodoro por
+dia". Cada cartão mostra se o dia de hoje está feito, quantos dias seguidos e as duas últimas
+semanas em quadradinhos. O "Começar" abre a sala fixa do hábito, com o nome dele como meta; se
+ela expirou ou ainda não existe, cria outra (sessão curta, ou a longa quando a meta é de 4). A
+sala é uma sala comum: dá para mandar o link para alguém fazer junto. Conta como pomodoro do
+hábito o foco que termina pelo relógio com a pessoa na sala; pular para a pausa ou encerrar no
+meio não conta. A sala conta isso por pessoa (`focusCount` em `shared/room.ts`) e o navegador
+soma no hábito daquela sala (`src/room/habits.ts`). Os hábitos ficam só no navegador, sem conta:
+somem se ele for limpo e não passam do celular para o computador.
+
 Dá para instalar como app (PWA): abre pelo ícone, em tela cheia. No Android e no Chrome ou Edge
 do computador, o botão "Instalar" da página inicial (e de Ajustes) abre a janela do navegador.
 O Chrome só libera essa janela depois de um toque e de 30 segundos no site; até lá, no Android,
@@ -265,7 +275,8 @@ O código está em `worker/metrics.ts`.
 - **Nada roda no navegador:** não há script de terceiros, cookie nem identificador novo no
   aparelho. A política de conteúdo continua fechada.
 - **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
-  de foco, nota da sessão).
+  de foco, nota da sessão). A sala criada diz de onde veio: do site, do "Começar" de um hábito
+  (`source: habit`) ou do Slack.
 - **A nota é só de quem deu:** ela fica no servidor, fora do estado que vai para a sala, então
   ninguém vê a nota dos outros, nem pelo navegador.
 - **O que nunca vai:** endereço e nome da sala, apelidos, metas, tarefas, texto do chat e IP.
@@ -306,7 +317,8 @@ por conta.
 
 ## O que ficou fora da v1
 
-- Contas, salas fixas e ritmo personalizado.
+- Contas e ritmo personalizado. Sala fixa, só a de cada hábito.
+- Lembrete diário dos hábitos (também precisaria de push pelo servidor).
 - Avisos com a aba fechada (precisariam de push pelo servidor).
 - Trancar a sala e pedir para entrar.
 - Mini-janela flutuante do timer. Por enquanto a contagem aparece no título da aba e há sons

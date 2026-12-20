@@ -216,6 +216,7 @@ export function join(
       taskDone: false,
       checkin: null,
       feedback: null,
+      focusCount: 0,
       joinedAt: now,
       log: [],
     }
@@ -295,8 +296,17 @@ function endSession(state: RoomState, at: number): void {
   state.chat = []
 }
 
-/** Todo foco termina numa pausa; depois do último, ela é a pausa final (a longa, na sessão longa). */
-function endFocus(state: RoomState, at: number): void {
+/**
+ * Todo foco termina numa pausa; depois do último, ela é a pausa final (a longa, na sessão longa).
+ * `byClock`: o foco chegou ao fim do tempo. Só esse conta como foco completo de quem está na sala;
+ * pular para a pausa não conta.
+ */
+function endFocus(state: RoomState, at: number, byClock: boolean): void {
+  if (byClock) {
+    for (const member of state.members) {
+      if (member.connected && !member.away) member.focusCount = (member.focusCount ?? 0) + 1
+    }
+  }
   writeLogs(state)
   closeFocusClock(state, at)
   state.phase = 'break'
@@ -422,7 +432,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     }
     case 'skip': {
       if (!controls) return fail(input, 'not_allowed')
-      if (state.phase === 'focus') endFocus(state, now)
+      if (state.phase === 'focus') endFocus(state, now, false)
       else if (state.phase === 'break') endBreak(state, now)
       else return fail(input, 'wrong_phase')
       return done()
@@ -586,7 +596,7 @@ export function tick(input: RoomRecord, now: number): { record: RoomRecord; chan
       closeFocusClock(state, at)
       resetToLobby(state)
     } else if (state.phase === 'focus') {
-      endFocus(state, at)
+      endFocus(state, at, true)
     } else if (state.phase === 'break') {
       endBreak(state, at)
     } else {

@@ -1,18 +1,22 @@
 import { Check, CircleCheck, Clock, Copy, Hourglass, PieChart, RotateCcw, ShieldCheck } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import type { GoalResult } from '@shared/protocol'
 import { Avatar, Button, Card, CardHeader, Chip, cx } from '../../design'
 import { useT } from '../../i18n'
+import { useHabitForRoom } from '../../room/habits'
 import { useCopied } from '../../room/hooks'
 import { longDuration, shortDuration, summaryText, unique } from '../../room/view'
+import { HabitCard } from '../Habits'
 import type { PhaseProps } from './context'
 import { RatingCard } from './RatingCard'
 
-/** Fim da sessão: quanto o grupo focou, o que cada pessoa fez e se a meta saiu. */
+/** Fim da sessão: quanto o grupo focou, o que cada pessoa fez, se a meta saiu e, na sala de um hábito, como ele ficou. */
 export function EndedPhase({ view, send, offline }: PhaseProps) {
   const t = useT()
   const { state, rhythm, admin, controller, iAmController, iControlTimer } = view
   const [copied, copy] = useCopied()
+  const habit = useHabitForRoom(state.slug)
+  const [now] = useState(Date.now)
   const cycles = Array.from({ length: state.cycle }, (_, index) => index + 1)
 
   const results: { value: GoalResult; label: string; icon: ReactNode }[] = [
@@ -28,6 +32,9 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
           {t.ended.chip}
         </Chip>
         <h1 className="title mt-4 text-4xl sm:text-5xl">{t.ended.title(state.cycle, longDuration(state.focusedMs, t))}</h1>
+
+        {/* Sala fixa de um hábito deste navegador: como ficou o hábito com esta sessão. */}
+        {habit && <HabitCard habit={habit} now={now} highlight className="mt-6" />}
 
         <RatingCard me={view.me} send={send} offline={offline} />
 

@@ -108,13 +108,19 @@ export class MockRoomHost {
     this.schedule()
   }
 
-  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string }): {
+  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string; goal?: string }): {
     slug: string
     name: string
   } | null {
     for (const candidate of roomCandidates(input.locale)) {
       if (this.read(candidate.slug)) continue
-      const record = createRoom({ ...candidate, rhythm: input.rhythm, ownerKey: input.ownerKey, now: this.now() })
+      const record = createRoom({
+        ...candidate,
+        rhythm: input.rhythm,
+        ownerKey: input.ownerKey,
+        goal: input.goal,
+        now: this.now(),
+      })
       this.write(record)
       return candidate
     }

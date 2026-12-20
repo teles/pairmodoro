@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { cx } from './cx'
 
 export interface DialogProps {
   open: boolean
@@ -7,10 +8,12 @@ export interface DialogProps {
   children?: ReactNode
   /** Botões, com a ação principal por último. */
   actions?: ReactNode
+  /** No celular, sobe de baixo ocupando a largura da tela; no computador, fica no meio. */
+  sheet?: boolean
 }
 
 /** Diálogo modal sobre o `<dialog>` nativo: foco preso e Esc para fechar já vêm do navegador. */
-export function Dialog({ open, onClose, title, children, actions }: DialogProps) {
+export function Dialog({ open, onClose, title, children, actions, sheet = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -30,10 +33,16 @@ export function Dialog({ open, onClose, title, children, actions }: DialogProps)
         // Clique fora do conteúdo cai no próprio <dialog>.
         if (event.target === ref.current) onClose()
       }}
-      className="m-auto w-[min(92vw,27rem)] rounded-xl bg-surface p-0 text-ink shadow-float open:animate-pop"
+      className={cx(
+        'bg-surface p-0 text-ink shadow-float open:animate-pop',
+        sheet
+          ? 'mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-none rounded-t-3xl sm:m-auto sm:w-[min(92vw,27rem)] sm:rounded-xl'
+          : 'm-auto w-[min(92vw,27rem)] rounded-xl',
+      )}
     >
       {open && (
-        <div className="p-6">
+        <div className={cx('p-6', sheet && 'pb-[max(1.5rem,env(safe-area-inset-bottom))]')}>
+          {sheet && <span aria-hidden="true" className="mx-auto -mt-2 mb-4 block h-1 w-10 rounded-full bg-tomato-soft sm:hidden" />}
           <h2 id={titleId} className="title text-xl">
             {title}
           </h2>

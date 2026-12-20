@@ -9,6 +9,7 @@ import { useI18n } from '../i18n'
 import { browserKey, loadProfile, markJoined, saveProfile } from '../room/identity'
 import { durationParts } from '../room/time'
 import { sessionFacts, shortDuration } from '../room/view'
+import { HabitsSection } from './Habits'
 import { InstallBanner } from './InstallBanner'
 import { RecentRooms } from './RecentRooms'
 import { SiteHeader } from './shell'
@@ -19,7 +20,8 @@ export interface HomeProps {
 }
 
 /**
- * Início: criar uma sala, e embaixo colar o link de uma que já existe. No celular, tudo
+ * Início: criar uma sala, e embaixo colar o link de uma que já existe. Quem tem hábitos
+ * vê os cartões deles no alto; quem não tem, um convite para criar um. No celular, tudo
  * numa coluna, e o formulário de criar cabe inteiro na primeira tela. No computador, a
  * primeira tela vira duas colunas: o bloco tomate à esquerda, os formulários à direita.
  */
@@ -65,6 +67,7 @@ export function Home({ demoRhythm = false }: HomeProps) {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12 lg:max-w-6xl lg:px-8 lg:pb-20">
+        <HabitsSection variant="top" demoRhythm={demoRhythm} className="mx-4 mt-2 mb-6 lg:mx-0 lg:mb-8" />
         <RecentRooms />
         <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
           <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white lg:mx-0 lg:mt-0 lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:rounded-[2rem] lg:p-12">
@@ -165,6 +168,12 @@ export function Home({ demoRhythm = false }: HomeProps) {
             </section>
           </div>
         </div>
+
+        <HabitsSection
+          variant="invite"
+          demoRhythm={demoRhythm}
+          className="mx-4 mt-10 w-[calc(100%-2rem)] lg:mx-0 lg:mt-12 lg:w-full lg:px-6"
+        />
 
         <InstallBanner className="mx-4 mt-10 lg:mx-0 lg:mt-12 lg:px-6" />
 
