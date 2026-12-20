@@ -18,7 +18,7 @@ export interface SettingsMenuProps {
   variant: 'inverse' | 'outline'
 }
 
-const AMBIENT_OPTIONS: ('off' | AmbientKind)[] = ['off', 'rain', 'cafe', 'brown']
+const AMBIENT_OPTIONS: ('off' | AmbientKind)[] = ['off', 'lofi', 'rain', 'cafe', 'brown']
 
 /**
  * Botão "Ajustes" do cabeçalho da sala e o painel que ele abre: som ambiente, sinais
@@ -101,7 +101,10 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
                 className="h-6 w-full cursor-pointer accent-tomato disabled:cursor-not-allowed disabled:opacity-50"
               />
             </label>
-            <p className="mt-2 text-xs text-ink-soft">{t.settings.ambientNote}</p>
+            <p className="mt-2 text-xs text-ink-soft">
+              {t.settings.ambientNote}
+              {ambient.on && ambient.kind === 'lofi' && <> {t.settings.lofiCredit}</>}
+            </p>
           </section>
 
           <SwitchRow title={t.settings.cues} note={t.settings.cuesNote} checked={sound} onChange={onToggleSound} />

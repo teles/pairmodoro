@@ -326,9 +326,10 @@ export const es: Dictionary = {
   settings: {
     title: 'Ajustes',
     ambient: 'Sonido ambiente',
-    ambientOption: { off: 'Apagado', rain: 'Lluvia', cafe: 'Café', brown: 'Ruido marrón' },
+    ambientOption: { off: 'Apagado', lofi: 'Lo-fi', rain: 'Lluvia', cafe: 'Café', brown: 'Ruido marrón' },
     volume: 'Volumen del sonido ambiente',
     ambientNote: 'Suena antes y durante el foco y se calla en las pausas. Cada persona elige el suyo.',
+    lofiCredit: 'Lo-fi de HoliznaCC0, en dominio público.',
     cues: 'Señales sonoras',
     cuesNote: 'Un toque corto cuando empiezan el foco y la pausa.',
     notify: 'Avisos del navegador',

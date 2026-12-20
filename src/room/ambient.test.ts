@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIENT_KINDS, ambientGain, ambientPlaysIn, DEFAULT_AMBIENT, loadAmbient, playAmbient, saveAmbient, stopAmbient } from './ambient'
+import { ambientGain, ambientPlaysIn, DEFAULT_AMBIENT, GENERATED_KINDS, loadAmbient, playAmbient, saveAmbient, stopAmbient } from './ambient'
 import { renderAmbient } from './ambient-render'
 
 describe('preferências do som ambiente', () => {
-  it('começa desligado, com chuva e volume no meio', () => {
-    expect(loadAmbient()).toEqual({ on: false, kind: 'rain', volume: 0.5 })
+  it('começa desligado, com o lo-fi e volume no meio', () => {
+    expect(loadAmbient()).toEqual({ on: false, kind: 'lofi', volume: 0.5 })
   })
 
   it('guarda e lê de volta', () => {
@@ -46,7 +46,7 @@ describe('volume', () => {
 describe('síntese', () => {
   const RATE = 16000
 
-  it.each(AMBIENT_KINDS)('%s: trecho do tamanho pedido, sem valor inválido, no volume comum', (kind) => {
+  it.each(GENERATED_KINDS)('%s: trecho do tamanho pedido, sem valor inválido, no volume comum', (kind) => {
     const data = renderAmbient(kind, RATE, 3)
     expect(data.length).toBe(3 * RATE)
     let sum = 0
@@ -62,7 +62,7 @@ describe('síntese', () => {
     expect(Math.sqrt(sum / data.length)).toBeLessThanOrEqual(0.161)
   })
 
-  it.each(AMBIENT_KINDS)('%s: a volta do laço não dá salto maior que os do próprio som', (kind) => {
+  it.each(GENERATED_KINDS)('%s: a volta do laço não dá salto maior que os do próprio som', (kind) => {
     const data = renderAmbient(kind, RATE, 3)
     let biggest = 0
     for (let i = 1; i < data.length; i++) biggest = Math.max(biggest, Math.abs(data[i] - data[i - 1]))
@@ -74,7 +74,7 @@ describe('síntese', () => {
   })
 
   it('cada som é diferente dos outros', () => {
-    const [rain, cafe, brown] = AMBIENT_KINDS.map((kind) => renderAmbient(kind, RATE, 1))
+    const [rain, cafe, brown] = GENERATED_KINDS.map((kind) => renderAmbient(kind, RATE, 1))
     expect(rain).not.toEqual(cafe)
     expect(cafe).not.toEqual(brown)
   })

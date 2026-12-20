@@ -1,4 +1,4 @@
-import type { AmbientKind } from './ambient'
+import type { GeneratedKind } from './ambient'
 
 /**
  * Síntese do som ambiente, sem nada de navegador: roda no worker (ambient.worker.ts) e
@@ -165,8 +165,8 @@ function cafe(out: Float32Array, rate: number, random: () => number) {
   }
 }
 
-const SECONDS: Record<AmbientKind, number> = { rain: 14, cafe: 20, brown: 10 }
-const SEEDS: Record<AmbientKind, number> = { rain: 11, cafe: 23, brown: 37 }
+const SECONDS: Record<GeneratedKind, number> = { rain: 14, cafe: 20, brown: 10 }
+const SEEDS: Record<GeneratedKind, number> = { rain: 11, cafe: 23, brown: 37 }
 /** Volume médio de todos os sons, para trocar de um para outro sem susto. */
 const TARGET_RMS = 0.16
 
@@ -174,7 +174,7 @@ const TARGET_RMS = 0.16
  * Calcula o trecho que se repete. O fim é emendado no começo com um segundo de transição,
  * então a volta do laço não estala. Função pura: mesma entrada, mesmo som.
  */
-export function renderAmbient(kind: AmbientKind, rate: number, seconds = SECONDS[kind]): Float32Array<ArrayBuffer> {
+export function renderAmbient(kind: GeneratedKind, rate: number, seconds = SECONDS[kind]): Float32Array<ArrayBuffer> {
   const length = Math.round(seconds * rate)
   const overlap = Math.min(Math.round(rate), Math.floor(length / 4))
   const raw = new Float32Array(new ArrayBuffer((length + overlap) * 4))

@@ -326,9 +326,10 @@ export const en: Dictionary = {
   settings: {
     title: 'Settings',
     ambient: 'Ambient sound',
-    ambientOption: { off: 'Off', rain: 'Rain', cafe: 'Café', brown: 'Brown noise' },
+    ambientOption: { off: 'Off', lofi: 'Lo-fi', rain: 'Rain', cafe: 'Café', brown: 'Brown noise' },
     volume: 'Ambient sound volume',
     ambientNote: 'Plays before and during focus and goes quiet on breaks. Everyone picks their own.',
+    lofiCredit: 'Lo-fi by HoliznaCC0, in the public domain.',
     cues: 'Sound cues',
     cuesNote: 'A short chime when focus and break start.',
     notify: 'Browser alerts',

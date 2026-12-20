@@ -4,8 +4,9 @@
 
 /*
   # Só carrega código, estilo, fonte e imagem do próprio site, e só conversa com ele
-  # (o WebSocket da sala incluído). Nada de script ou estilo embutido na página.
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  # (o WebSocket da sala incluído). Nada de script ou estilo embutido na página. O áudio
+  # vem do próprio site ou de blob:, que é como o lo-fi toca a faixa já baixada.
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   # Nenhum outro site pode exibir o Pairmodoro dentro de uma moldura.
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
@@ -25,6 +26,10 @@
   # O nome de cada arquivo daqui muda quando o conteúdo muda: o navegador pode guardá-lo por um
   # ano sem perguntar de novo. Uma página antiga aberta continua achando os arquivos dela.
   Cache-Control: public, max-age=31536000, immutable
+
+/audio/*
+  # As faixas do lo-fi não mudam: um arquivo trocado ganha nome novo (veja src/room/lofi.ts).
+  Cache-Control: public, max-age=2592000
 
 /sw.js
   # O service worker dos avisos sempre é conferido de novo, para uma correção chegar logo.

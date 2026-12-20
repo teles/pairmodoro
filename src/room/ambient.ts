@@ -1,15 +1,19 @@
 import type { Phase } from '@shared/protocol'
 import { renderAmbient } from './ambient-render'
+import { playLofi, setLofiLevel, stopLofi, warmLofi } from './lofi'
 import { audioContext } from './sound'
 
 /**
- * Som ambiente na antessala e no foco (silencia nas pausas): chuva, café ou ruído marrom. Cada pessoa escolhe o seu e
- * ajusta o volume; nada passa pelo servidor. Os sons são gerados no navegador, sem arquivo
- * e sem serviço de fora (veja ambient-render.ts), num worker para a tela não travar.
+ * Som ambiente na antessala e no foco (silencia nas pausas): lo-fi, chuva, café ou ruído
+ * marrom. Cada pessoa escolhe o seu e ajusta o volume; nada passa pelo servidor. O lo-fi são
+ * faixas em domínio público servidas pelo próprio site (veja lofi.ts). Os outros sons são
+ * gerados no navegador, sem arquivo (veja ambient-render.ts), num worker para a tela não travar.
  */
-export type AmbientKind = 'rain' | 'cafe' | 'brown'
+export type GeneratedKind = 'rain' | 'cafe' | 'brown'
+export type AmbientKind = 'lofi' | GeneratedKind
 
-export const AMBIENT_KINDS: AmbientKind[] = ['rain', 'cafe', 'brown']
+export const GENERATED_KINDS: GeneratedKind[] = ['rain', 'cafe', 'brown']
+export const AMBIENT_KINDS: AmbientKind[] = ['lofi', ...GENERATED_KINDS]
 
 export interface AmbientSettings {
   on: boolean
@@ -19,7 +23,7 @@ export interface AmbientSettings {
   volume: number
 }
 
-export const DEFAULT_AMBIENT: AmbientSettings = { on: false, kind: 'rain', volume: 0.5 }
+export const DEFAULT_AMBIENT: AmbientSettings = { on: false, kind: 'lofi', volume: 0.5 }
 
 /** Ligado, toca na antessala e no foco; silencia na pausa e no fim, e volta no foco seguinte. */
 export function ambientPlaysIn(phase: Phase | undefined, on: boolean): boolean {
@@ -59,28 +63,28 @@ export function ambientGain(volume: number): number {
 }
 
 interface Playing {
-  kind: AmbientKind
+  kind: GeneratedKind
   source: AudioBufferSourceNode
   gain: GainNode
 }
 
 interface Wanted {
-  kind: AmbientKind
+  kind: GeneratedKind
   volume: number
 }
 
 /** Taxa fixa do trecho gerado; o navegador converte se a saída de áudio usar outra. */
 const RATE = 48000
-const buffers = new Map<AmbientKind, Promise<AudioBuffer>>()
+const buffers = new Map<GeneratedKind, Promise<AudioBuffer>>()
 let worker: Worker | null | undefined
 let nextJob = 0
-const jobs = new Map<number, { kind: AmbientKind; resolve: (data: Float32Array<ArrayBuffer>) => void }>()
+const jobs = new Map<number, { kind: GeneratedKind; resolve: (data: Float32Array<ArrayBuffer>) => void }>()
 
 let playing: Playing | null = null
 /** O som pedido enquanto o trecho ainda está sendo calculado. */
 let wanted: Wanted | null = null
 
-function render(kind: AmbientKind): Promise<Float32Array<ArrayBuffer>> {
+function render(kind: GeneratedKind): Promise<Float32Array<ArrayBuffer>> {
   if (worker === undefined) {
     try {
       worker = new Worker(new URL('./ambient.worker.ts', import.meta.url), { type: 'module' })
@@ -110,7 +114,7 @@ function render(kind: AmbientKind): Promise<Float32Array<ArrayBuffer>> {
 }
 
 /** O trecho pronto para tocar. Não depende do contexto de áudio, então dá para preparar antes de qualquer clique. */
-function bufferFor(kind: AmbientKind): Promise<AudioBuffer> {
+function bufferFor(kind: GeneratedKind): Promise<AudioBuffer> {
   let buffer = buffers.get(kind)
   if (!buffer) {
     buffer = render(kind).then((data) => {
@@ -126,7 +130,8 @@ function bufferFor(kind: AmbientKind): Promise<AudioBuffer> {
 
 /** Calcula o trecho antes da hora, para o som entrar sem espera quando o foco começar. */
 export function warmAmbient(kind: AmbientKind): void {
-  if (typeof AudioBuffer !== 'undefined') bufferFor(kind).catch(() => {})
+  if (kind === 'lofi') warmLofi()
+  else if (typeof AudioBuffer !== 'undefined') bufferFor(kind).catch(() => {})
 }
 
 function rampTo(gain: GainNode, value: number, seconds: number, audio: AudioContext) {
@@ -164,6 +169,12 @@ function begin(audio: AudioContext, buffer: AudioBuffer, want: Wanted) {
 
 /** Toca sem parar, em laço. Se já está tocando o mesmo som, só acerta o volume; se é outro, troca. */
 export function playAmbient(kind: AmbientKind, volume: number): void {
+  if (kind === 'lofi') {
+    stopGenerated(0.4)
+    playLofi(ambientGain(volume))
+    return
+  }
+  stopLofi(0.4)
   const audio = audioContext()
   if (!audio) return
   if (playing?.kind === kind) {
@@ -194,6 +205,7 @@ export function playAmbient(kind: AmbientKind, volume: number): void {
 }
 
 export function setAmbientVolume(volume: number): void {
+  setLofiLevel(ambientGain(volume))
   if (wanted) wanted.volume = volume
   const audio = audioContext()
   if (audio && playing) rampTo(playing.gain, ambientGain(volume), 0.15, audio)
@@ -201,6 +213,11 @@ export function setAmbientVolume(volume: number): void {
 
 /** Para com um esmaecimento curto. */
 export function stopAmbient(fadeSeconds = 1.2): void {
+  stopLofi(fadeSeconds)
+  stopGenerated(fadeSeconds)
+}
+
+function stopGenerated(fadeSeconds: number): void {
   wanted = null
   const current = playing
   playing = null

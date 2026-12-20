@@ -345,9 +345,10 @@ export const ptBR = {
   settings: {
     title: 'Ajustes',
     ambient: 'Som ambiente',
-    ambientOption: { off: 'Desligado', rain: 'Chuva', cafe: 'Café', brown: 'Ruído marrom' },
+    ambientOption: { off: 'Desligado', lofi: 'Lo-fi', rain: 'Chuva', cafe: 'Café', brown: 'Ruído marrom' },
     volume: 'Volume do som ambiente',
     ambientNote: 'Toca antes e durante o foco e silencia nas pausas. Cada pessoa escolhe o seu.',
+    lofiCredit: 'Lo-fi de HoliznaCC0, em domínio público.',
     cues: 'Sinais sonoros',
     cuesNote: 'Um toque curto quando o foco e a pausa começam.',
     notify: 'Avisos do navegador',

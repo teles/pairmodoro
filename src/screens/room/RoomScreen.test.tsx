@@ -181,10 +181,11 @@ describe('Sala em foco', () => {
   it('a pílula do som ambiente liga e desliga o som de quem clica, mesmo sem conexão', async () => {
     const onAmbient = vi.fn()
     const { user, send } = open('Bruno', new Scenario().focus(), { onAmbient, reconnecting: true })
-    const pill = button('Som ambiente: Chuva')
+    // Sem escolha guardada, a pílula começa no lo-fi.
+    const pill = button('Som ambiente: Lo-fi')
     expect(pill).toHaveAttribute('aria-pressed', 'false')
     await user.click(pill)
-    expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'rain', volume: 0.5 })
+    expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'lofi', volume: 0.5 })
     expect(send).not.toHaveBeenCalled()
   })
 
@@ -433,6 +434,14 @@ describe('Ajustes', () => {
     expect(within(panel).getByRole('slider', { name: 'Volume do som ambiente' })).toBeDisabled()
     await user.click(within(panel).getByRole('radio', { name: 'Café' }))
     expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'cafe', volume: 0.5 })
+  })
+
+  it('com o lo-fi tocando, o painel cita o artista', async () => {
+    const { user } = open('Bruno', new Scenario(), { ambient: { on: true, kind: 'lofi', volume: 0.5 } })
+    await user.click(button('Ajustes'))
+    const panel = screen.getByRole('dialog', { name: 'Ajustes' })
+    expect(within(panel).getByRole('radio', { name: 'Lo-fi' })).toHaveAttribute('aria-checked', 'true')
+    expect(panel).toHaveTextContent('Lo-fi de HoliznaCC0, em domínio público.')
   })
 
   it('no computador é um menu sob o botão: a página segue rolando', async () => {
