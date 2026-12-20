@@ -2,7 +2,7 @@
  * Texto das páginas de privacidade e de termos, nos três idiomas. Fica fora do pacote
  * principal: só carrega quando alguém abre uma dessas páginas.
  *
- * Mudou o que o app guarda ou mede? Atualize aqui, a data de `UPDATED` e o README.
+ * Mudou o que o app guarda ou mede? Atualize aqui, a data de `UPDATED` e o docs/security.md.
  */
 import type { Locale } from '../i18n'
 
