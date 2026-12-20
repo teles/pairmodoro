@@ -73,7 +73,8 @@ timer, pausar e retomar (`src/room/pip.ts`). Nos outros navegadores o botão nã
 
 **Privacidade e termos** ficam em `/privacy` e `/terms`, nos três idiomas
 (`src/legal/content.ts`), com links no rodapé da página inicial. Mudou o que o app guarda ou
-mede? Atualize o texto e a data de lá.
+mede? Atualize o texto e a data de lá. Os termos e o rodapé avisam que o Pairmodoro não tem
+relação com Francesco Cirillo, dono das marcas Pomodoro® e Pomodoro Technique®.
 
 Dá para instalar como app (PWA): abre pelo ícone, em tela cheia. No Android e no Chrome ou Edge
 do computador, o botão "Instalar" da página inicial (e de Ajustes) abre a janela do navegador.

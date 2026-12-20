@@ -95,6 +95,7 @@ export const ptBR = {
     ],
     footer: 'Salas de 2 a 8 pessoas. A entrada é só pelo link.',
     tagline: 'Foco compartilhado em tempo real.',
+    trademark: 'Pomodoro® e Pomodoro Technique® são marcas registradas de Francesco Cirillo. O Pairmodoro não tem relação com ele.',
     /** Página inicial de quem já usou: saudação pela hora do dia, com o primeiro nome do apelido. */
     greeting: (part: 'morning' | 'afternoon' | 'evening', name: string | null): string =>
       `${part === 'morning' ? 'Bom dia' : part === 'afternoon' ? 'Boa tarde' : 'Boa noite'}${name ? `, ${name}` : ''}.`,
@@ -349,8 +350,8 @@ export const ptBR = {
     volume: 'Volume do som ambiente',
     ambientNote: 'Toca antes e durante o foco e silencia nas pausas. Cada pessoa escolhe o seu.',
     lofiCredit: 'Lo-fi de HoliznaCC0, em domínio público.',
-    cues: 'Sinais sonoros',
     rainCredit: 'Chuva gravada por Ylmir, em domínio público.',
+    cues: 'Sinais sonoros',
     cuesNote: 'Um toque curto quando o foco e a pausa começam.',
     notify: 'Avisos do navegador',
     notifyNote: 'Aparecem quando a aba não está à vista.',

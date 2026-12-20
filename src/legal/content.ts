@@ -19,7 +19,7 @@ export interface LegalDoc {
 
 export type LegalKind = 'privacy' | 'terms'
 
-export const UPDATED = '2026-12-19'
+export const UPDATED = '2026-12-20'
 export const CONTACT_URL = 'https://github.com/teles/pairmodoro/issues'
 
 export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
@@ -103,6 +103,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Hábitos e avisos',
           paragraphs: [
             'Hábitos ficam só no seu aparelho: trocar de aparelho ou limpar o navegador apaga o histórico. Avisos e lembretes dependem do navegador e do sistema, e podem atrasar ou não chegar.',
+          ],
+        },
+        {
+          title: 'Marcas',
+          paragraphs: [
+            'Pomodoro® e Pomodoro Technique® são marcas registradas de Francesco Cirillo. O Pairmodoro não tem relação com ele, não é endossado por ele e respeita essas marcas.',
           ],
         },
         {
@@ -203,6 +209,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           ],
         },
         {
+          title: 'Trademarks',
+          paragraphs: [
+            'Pomodoro® and Pomodoro Technique® are registered trademarks of Francesco Cirillo. Pairmodoro is not affiliated with or endorsed by him, and respects these trademarks.',
+          ],
+        },
+        {
           title: 'Liability',
           paragraphs: [
             'To the extent the law allows, Pairmodoro is not liable for losses caused by using the app or by it being down.',
@@ -297,6 +309,12 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Hábitos y avisos',
           paragraphs: [
             'Los hábitos quedan solo en tu dispositivo: cambiar de dispositivo o limpiar el navegador borra el historial. Avisos y recordatorios dependen del navegador y del sistema, y pueden retrasarse o no llegar.',
+          ],
+        },
+        {
+          title: 'Marcas',
+          paragraphs: [
+            'Pomodoro® y Pomodoro Technique® son marcas registradas de Francesco Cirillo. Pairmodoro no tiene relación con él, no está respaldado por él y respeta esas marcas.',
           ],
         },
         {

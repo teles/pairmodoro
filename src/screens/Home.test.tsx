@@ -44,6 +44,11 @@ describe('Página inicial', () => {
     expect(history.at(-1)).toBe('/r/lontra-calma-k7m2xq')
   })
 
+  it('o rodapé avisa que o app não tem relação com o dono das marcas Pomodoro', () => {
+    renderApp(<Home />)
+    expect(within(screen.getByRole('contentinfo')).getByText(/marcas registradas de Francesco Cirillo/)).toBeInTheDocument()
+  })
+
   it('escreve a duração no formato de cada idioma', () => {
     renderApp(<Home />, { locale: 'en' })
     expect(screen.getByText('2h 10m')).toBeInTheDocument()
