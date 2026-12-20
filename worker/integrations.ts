@@ -1,7 +1,7 @@
 /**
- * Integrações da sala com outros apps (hoje, só o Slack). A sala não sabe quais existem:
- * ela avisa o que mudou, acorda quando alguma integração tem prazo e repassa os pedidos
- * que chegam de fora. Cada integração guarda o que precisa numa chave própria, fora do
+ * Integrações da sala com outros apps: o Slack e os avisos com a página fechada (push).
+ * A sala não sabe quais existem: ela avisa o que mudou, acorda quando alguma integração
+ * tem prazo e repassa os pedidos que chegam de fora. Cada integração guarda o que precisa numa chave própria, fora do
  * registro da sala (nada disso vai para o navegador), e faz as chamadas externas em
  * segundo plano.
  *
@@ -9,6 +9,7 @@
  * e uma linha em `INTEGRATIONS`. A sala não muda.
  */
 import type { RoomRecord } from '../shared/room.ts'
+import { pushIntegration } from './push/room.ts'
 import { slackIntegration } from './slack/integration.ts'
 
 /** O que a sala oferece a uma integração. */
@@ -35,6 +36,7 @@ export interface RoomIntegration {
 
 export const INTEGRATIONS = {
   slack: slackIntegration,
+  push: pushIntegration,
 } satisfies Record<string, (host: IntegrationHost) => RoomIntegration>
 
 export type IntegrationKind = keyof typeof INTEGRATIONS

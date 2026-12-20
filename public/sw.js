@@ -1,7 +1,8 @@
 // Service worker mínimo do Pairmodoro. Ele existe para os avisos de fim de foco e de pausa
-// funcionarem também no Android e para o site poder ser instalado como app. Não guarda nada
-// em cache: só abre as páginas e, se a internet cair, mostra um aviso em vez da tela de erro
-// do navegador. Arquivos, API e WebSocket passam direto, sem ele.
+// funcionarem também no Android, para os avisos que o servidor manda com a página fechada
+// (push) e para o site poder ser instalado como app. Não guarda nada em cache: só abre as
+// páginas e, se a internet cair, mostra um aviso em vez da tela de erro do navegador.
+// Arquivos, API e WebSocket passam direto, sem ele.
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) =>
@@ -48,6 +49,30 @@ self.addEventListener('fetch', (event) => {
         })
       }
     })(),
+  )
+})
+
+// Aviso que chega do servidor com a página fechada: virada de fase da sala ou lembrete de um
+// hábito. O texto vem pronto; o endereço é sempre um caminho do próprio site.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = {}
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Pairmodoro'
+  const body = typeof data.body === 'string' ? data.body : ''
+  const path = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/'
+  const tag = typeof data.tag === 'string' ? data.tag : 'pairmodoro'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icon-192.png',
+      tag,
+      renotify: true,
+      data: { url: new URL(path, self.location.origin).href },
+    }),
   )
 })
 

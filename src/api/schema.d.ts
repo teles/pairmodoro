@@ -33,7 +33,7 @@ export interface paths {
         /**
          * Cria uma sala temporária
          * @description A sala nasce vazia. Quem criou entra em seguida pelo WebSocket com a mesma
-         *     `ownerKey` e vira admin. Sem uso por 24 horas, a sala deixa de existir.
+         *     `ownerKey` e vira admin. Sem uso por 7 dias, a sala deixa de existir.
          */
         post: operations["createRoom"];
         delete?: never;
@@ -97,6 +97,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{slug}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
+                 */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pede aviso das viradas de fase com a página fechada
+         * @description Vale para a sessão em andamento. O aviso só sai para quem não está com a sala
+         *     aberta. A chave do navegador precisa ser a da pessoa indicada. Responde 404 se
+         *     os avisos com a página fechada estão desligados no servidor.
+         */
+        post: operations["subscribeRoomPush"];
+        /** Cancela o aviso de fase deste navegador nesta sala */
+        delete: operations["unsubscribeRoomPush"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chave pública VAPID, para o navegador se inscrever nos avisos */
+        get: operations["getPushKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria o lembrete diário de um hábito */
+        post: operations["createReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+                id: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca horário, nome, idioma ou inscrição do lembrete */
+        put: operations["updateReminder"];
+        post?: never;
+        /** Apaga o lembrete */
+        delete: operations["deleteReminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+                id: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Avisa que a meta do dia foi cumprida, e o lembrete de hoje não sai */
+        post: operations["reminderDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -120,6 +225,45 @@ export interface components {
         Phase: "lobby" | "focus" | "break" | "ended";
         /** @enum {string} */
         AvatarColor: "tomato" | "blue" | "orange" | "green" | "purple" | "pink" | "cyan" | "brown";
+        /** @description A inscrição de push do navegador, como `PushSubscription.toJSON()` entrega. */
+        PushTarget: {
+            /** @description Endereço do serviço de push do navegador (Google, Mozilla, Apple ou Microsoft) */
+            endpoint: string;
+            keys: {
+                p256dh: string;
+                auth: string;
+            };
+        };
+        PushKey: {
+            /** @description Chave pública VAPID em base64url */
+            publicKey: string;
+        };
+        RoomPushRequest: {
+            key: string;
+            memberId: string;
+            target: components["schemas"]["PushTarget"];
+            locale: components["schemas"]["Locale"];
+        };
+        RoomPushCancel: {
+            key: string;
+        };
+        ReminderRequest: {
+            target: components["schemas"]["PushTarget"];
+            /** @description Hora do lembrete no fuso da pessoa, como "21:00" */
+            time: string;
+            /** @description Fuso do navegador, como "America/Sao_Paulo" */
+            timeZone: string;
+            /** @description Nome do hábito, que vira o título do aviso */
+            name: string;
+            locale: components["schemas"]["Locale"];
+        };
+        CreatedReminder: {
+            id: string;
+        };
+        ReminderDone: {
+            /** @description O dia, no fuso da pessoa, em que a meta foi cumprida */
+            day: string;
+        };
         CreateRoomRequest: {
             rhythm: components["schemas"]["RhythmId"];
             locale: components["schemas"]["Locale"];
@@ -217,6 +361,8 @@ export interface components {
          * @example lontra-calma-k7m2xq
          */
         Slug: string;
+        /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+        ReminderId: string;
     };
     requestBodies: never;
     headers: never;
@@ -343,6 +489,203 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    subscribeRoomPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
+                 */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPushRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido guardado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    unsubscribeRoomPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Endereço da sala, como em `/r/lontra-calma-k7m2xq`. Termina com um código
+                 *     aleatório de 6 caracteres: é ele que impede alguém de achar a sala por tentativa.
+                 * @example lontra-calma-k7m2xq
+                 */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPushCancel"];
+            };
+        };
+        responses: {
+            /** @description Cancelado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPushKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avisos com a página fechada ligados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushKey"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Lembrete criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedReminder"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+                id: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Lembrete trocado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+                id: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Apagado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reminderDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais) */
+                id: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderDone"];
+            };
+        };
+        responses: {
+            /** @description Anotado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

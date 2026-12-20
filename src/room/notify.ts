@@ -2,9 +2,9 @@
  * Avisos do navegador no fim do foco e da pausa. Só aparecem quando a aba não está
  * à vista: com a aba na frente, a tela e o som já bastam.
  *
- * Funciona com a aba aberta em segundo plano. Com a aba fechada, não há aviso: isso
- * pediria push pelo servidor, que fica para depois. No iPhone, só com o site
- * adicionado à tela de início.
+ * Funciona com a aba aberta em segundo plano. Com a aba fechada, quem avisa é o
+ * servidor, por push (`src/room/push.ts`), quando ele tem as chaves para isso. No
+ * iPhone, só com o site adicionado à tela de início.
  */
 
 const STORAGE = 'pairmodoro:notify'
@@ -44,7 +44,7 @@ let pending: Promise<ServiceWorkerRegistration | undefined> | null = null
  * service worker. O nosso (`/sw.js`) não guarda nada em cache; só trata o clique no
  * aviso. Se já houver um registrado (o do MSW, no `pnpm dev`), ele serve.
  */
-function registration(): Promise<ServiceWorkerRegistration | undefined> {
+export function registration(): Promise<ServiceWorkerRegistration | undefined> {
   if (!('serviceWorker' in navigator)) return Promise.resolve(undefined)
   pending ??= navigator.serviceWorker
     .getRegistration()

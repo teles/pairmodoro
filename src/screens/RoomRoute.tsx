@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import type { RoomPreview } from '@shared/preview'
 import { getRoomPreview } from '../api/client'
-import { useT } from '../i18n'
+import { useI18n } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
 import { useRoomFavicon } from '../room/favicon'
 import { recordHabitProgress, takeHabitStart } from '../room/habits'
 import { forgetRoom, rememberRoom } from '../room/recent'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
+import { followRoom, unfollowRoom } from '../room/push'
 import {
   ambientPlaysIn,
   loadAmbient,
@@ -147,7 +148,7 @@ function ConnectedRoom({
   profile: Profile
   onClosed: (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => void
 }) {
-  const t = useT()
+  const { t, locale } = useI18n()
   const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile })
   const now = useServerNow(snapshot.clockOffset)
   const [sound, setSound] = useState(soundEnabled)
@@ -198,6 +199,13 @@ function ConnectedRoom({
   const warning = phase === 'break' && remaining <= WARNING_MS
 
   useEffect(() => warmUpNotify(), [])
+
+  // Com os avisos ligados, o servidor também avisa com a aba fechada, até a sessão acabar.
+  // Na rodada seguinte (a sala volta de "encerrada"), o pedido é feito de novo.
+  const ended = state?.phase === 'ended'
+  useEffect(() => {
+    if (notify === 'on' && you && !ended) void followRoom(slug, you, locale)
+  }, [slug, you, notify, ended, locale])
 
   // Som e aviso nas viradas de fase. A primeira fase vista ao entrar não toca nada.
   const seen = useRef<string | null>(null)
@@ -265,7 +273,10 @@ function ConnectedRoom({
       sound={sound}
       shareUrl={roomUrl(slug)}
       send={(event) => connection.send(event)}
-      onLeave={(successorId) => connection.leave(successorId)}
+      onLeave={(successorId) => {
+        void unfollowRoom(slug)
+        connection.leave(successorId)
+      }}
       onToggleSound={() => {
         setSoundEnabled(!sound)
         setSound(!sound)
@@ -274,8 +285,10 @@ function ConnectedRoom({
       ambient={ambient}
       onAmbient={changeAmbient}
       onToggleNotify={() => {
-        if (notify === 'on') setNotify(disableNotify())
-        else void enableNotify().then(setNotify)
+        if (notify === 'on') {
+          setNotify(disableNotify())
+          void unfollowRoom(slug)
+        } else void enableNotify().then(setNotify)
       }}
     />
   )

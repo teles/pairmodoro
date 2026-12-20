@@ -23,11 +23,16 @@
 		"run_worker_first": ["/api/*"]
 	},
 	"durable_objects": {
-		"bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+		"bindings": [
+			{ "name": "ROOMS", "class_name": "Room" },
+			// Lembretes diários dos hábitos: um objeto por lembrete, com alarme próprio.
+			{ "name": "REMINDERS", "class_name": "Reminder" }
+		]
 	},
 	"migrations": [
 		// O plano gratuito só aceita Durable Objects com armazenamento SQLite.
-		{ "tag": "v1", "new_sqlite_classes": ["Room"] }
+		{ "tag": "v1", "new_sqlite_classes": ["Room"] },
+		{ "tag": "v2", "new_sqlite_classes": ["Reminder"] }
 	],
 	"ratelimits": [
 		{

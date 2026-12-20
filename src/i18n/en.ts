@@ -309,6 +309,7 @@ export const en: Dictionary = {
     cuesNote: 'A short chime when focus and break start.',
     notify: 'Browser alerts',
     notifyNote: 'They show up when the tab is out of sight.',
+    notifyNoteClosed: 'They show up when the tab is out of sight, and also when it is closed.',
     notifyDenied: 'Blocked in this browser. You can allow them in the site settings.',
     theme: 'Theme',
   },
@@ -348,6 +349,12 @@ export const en: Dictionary = {
     joinBody: (name: string) =>
       `This room belongs to a daily habit: ${name}. Create yours and come back through the same link, with your own streak.`,
     joinCta: 'Create my habit',
+    reminder: 'Daily reminder',
+    reminderNote: "A notification at that time, if the day's goal isn't done yet. It arrives even with the site closed.",
+    reminderTime: 'Time',
+    reminderAt: (time: string) => `reminder at ${time}`,
+    reminderBlocked: 'Notifications are blocked in this browser. Allow them in the site settings to turn on the reminder.',
+    reminderError: "Couldn't turn on the reminder. Try again.",
   },
   legal: {
     privacy: 'Privacy',

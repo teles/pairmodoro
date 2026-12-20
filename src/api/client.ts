@@ -62,3 +62,60 @@ export function roomSocketUrl(slug: string): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${protocol}//${location.host}/api/rooms/${slug}/ws`
 }
+
+export type PushTarget = components['schemas']['PushTarget']
+export type ReminderRequest = components['schemas']['ReminderRequest']
+
+/** Avisos com a página fechada. Todos tratam falha de rede como erro, menos a chave. */
+async function call<T>(run: () => Promise<{ data?: T; error?: { error: ApiErrorCode }; response: Response }>): Promise<T | undefined> {
+  try {
+    const { data, error, response } = await run()
+    if (!response.ok) fail(error)
+    return data
+  } catch (cause) {
+    if (cause instanceof ApiError) throw cause
+    throw new ApiError('network')
+  }
+}
+
+/** A chave pública VAPID, ou `null` se o servidor está sem avisos com a página fechada. */
+export async function getPushKey(): Promise<string | null> {
+  try {
+    const { data } = await client.GET('/api/push/key')
+    return data?.publicKey ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function subscribeRoomPush(slug: string, body: components['schemas']['RoomPushRequest']): Promise<void> {
+  await call(() => client.POST('/api/rooms/{slug}/push', { params: { path: { slug } }, body }))
+}
+
+export async function unsubscribeRoomPush(slug: string, key: string): Promise<void> {
+  await call(() => client.DELETE('/api/rooms/{slug}/push', { params: { path: { slug } }, body: { key } }))
+}
+
+export async function createReminder(body: ReminderRequest): Promise<string> {
+  const data = await call(() => client.POST('/api/reminders', { body }))
+  return data?.id ?? fail(undefined)
+}
+
+/** `false` se o lembrete não existe mais no servidor (e precisa ser criado de novo). */
+export async function updateReminder(id: string, body: ReminderRequest): Promise<boolean> {
+  try {
+    await call(() => client.PUT('/api/reminders/{id}', { params: { path: { id } }, body }))
+    return true
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 'not_found') return false
+    throw cause
+  }
+}
+
+export async function deleteReminder(id: string): Promise<void> {
+  await call(() => client.DELETE('/api/reminders/{id}', { params: { path: { id } } }))
+}
+
+export async function markReminderDone(id: string, day: string): Promise<void> {
+  await call(() => client.POST('/api/reminders/{id}/done', { params: { path: { id } }, body: { day } }))
+}

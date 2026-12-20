@@ -309,6 +309,7 @@ export const es: Dictionary = {
     cuesNote: 'Un toque corto cuando empiezan el foco y la pausa.',
     notify: 'Avisos del navegador',
     notifyNote: 'Aparecen cuando la pestaña no está a la vista.',
+    notifyNoteClosed: 'Aparecen cuando la pestaña no está a la vista, y también con ella cerrada.',
     notifyDenied: 'Bloqueados en este navegador. Puedes permitirlos en la configuración del sitio.',
     theme: 'Tema',
   },
@@ -348,6 +349,12 @@ export const es: Dictionary = {
     joinBody: (name: string) =>
       `Esta sala es de un hábito diario: ${name}. Crea el tuyo y vuelve por el mismo enlace, con tu propia racha.`,
     joinCta: 'Crear mi hábito',
+    reminder: 'Recordatorio diario',
+    reminderNote: 'Un aviso a esa hora, si la meta del día todavía no salió. Llega aunque el sitio esté cerrado.',
+    reminderTime: 'Hora',
+    reminderAt: (time: string) => `recordatorio a las ${time}`,
+    reminderBlocked: 'Los avisos están bloqueados en este navegador. Permítelos en la configuración del sitio para activar el recordatorio.',
+    reminderError: 'No se pudo activar el recordatorio. Inténtalo de nuevo.',
   },
   legal: {
     privacy: 'Privacidad',

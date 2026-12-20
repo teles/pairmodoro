@@ -1,9 +1,9 @@
-import { Check, ChevronRight, Pencil, Play, Plus, Users } from 'lucide-react'
+import { Bell, Check, ChevronRight, Pencil, Play, Plus, Users } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
 import { RHYTHMS, type RhythmId } from '@shared/protocol'
 import { createRoom, getRoomPreview } from '../api/client'
-import { Button, Card, Chip, cx, Dialog, Segmented, TextField } from '../design'
+import { Button, Card, Chip, cx, Dialog, Segmented, Switch, TextField } from '../design'
 import { useI18n, useT } from '../i18n'
 import {
   addHabit,
@@ -11,18 +11,21 @@ import {
   habitGoal,
   lastDays,
   linkHabitRoom,
+  loadHabits,
   markHabitStart,
   MAX_HABIT_NAME,
   MAX_HABITS,
   MAX_PER_DAY,
   recordHabitProgress,
   removeHabit,
+  setHabitReminder,
   streak,
   today,
   useHabits,
   type Habit,
 } from '../room/habits'
 import { browserKey, loadProfile, markJoined } from '../room/identity'
+import { askPermission, removeReminder, saveReminder, usePushAvailable } from '../room/push'
 
 /** Os quadradinhos dos últimos dias: cheio com a meta cumprida, claro com parte dela. */
 export function HabitDays({ habit, now }: { habit: Habit; now: number }) {
@@ -74,6 +77,12 @@ export function HabitCard({ habit, now, action, onEdit, highlight = false, class
         <div className="min-w-0 flex-1">
           <h3 className="title truncate text-xl leading-tight">{habit.name}</h3>
           <p className="mt-0.5 text-sm text-ink-soft">{t.habits.perDay(habit.perDay)}</p>
+          {habit.reminder && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-ink-soft">
+              <Bell className="size-3.5" aria-hidden="true" />
+              {t.habits.reminderAt(habit.reminder.time)}
+            </p>
+          )}
         </div>
         {done ? (
           <Chip tone="go" icon={<Check className="size-3" strokeWidth={3} aria-hidden="true" />}>
@@ -111,22 +120,48 @@ interface HabitDialogProps {
   onCreated?: (habit: Habit) => void
 }
 
+const DEFAULT_REMINDER_TIME = '20:00'
+
 /** Criar ou editar um hábito. Montado a cada abertura, para começar do que está guardado. */
 function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialogProps) {
-  const t = useT()
+  const { t, locale } = useI18n()
   const [name, setName] = useState(habit?.name ?? initialName.slice(0, MAX_HABIT_NAME))
   const [perDay, setPerDay] = useState(String(habit?.perDay ?? 1))
   const [missing, setMissing] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const pushAvailable = usePushAvailable()
+  const [remind, setRemind] = useState(Boolean(habit?.reminder))
+  const [time, setTime] = useState(habit?.reminder?.time ?? DEFAULT_REMINDER_TIME)
+  const [saving, setSaving] = useState(false)
+  const [reminderError, setReminderError] = useState<string | null>(null)
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!name.trim()) return setMissing(true)
     const input = { name, perDay: Number(perDay) }
+    let saved = habit
     if (habit) editHabit(habit.id, input)
     else {
-      const saved = addHabit(input)
+      saved = addHabit(input)
       if (saved) onCreated?.(saved)
+    }
+    if (saved && pushAvailable) {
+      const current = loadHabits().find((item) => item.id === saved.id)
+      if (remind && current) {
+        setSaving(true)
+        const allowed = await askPermission()
+        const id = allowed ? await saveReminder({ id: current.reminder?.id ?? null, time, name: current.name, locale }) : null
+        setSaving(false)
+        if (!id) {
+          // O hábito já foi guardado; o que falhou foi só o lembrete. A pessoa tenta de novo pelo lápis.
+          setRemind(false)
+          return setReminderError(allowed ? t.habits.reminderError : t.habits.reminderBlocked)
+        }
+        setHabitReminder(current.id, { id, time })
+      } else if (!remind && current?.reminder) {
+        void removeReminder(current.reminder.id)
+        setHabitReminder(current.id, null)
+      }
     }
     onClose()
   }
@@ -175,12 +210,49 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
             </p>
             <Segmented label={t.habits.perDayLabel} size="lg" value={perDay} options={options} onChange={setPerDay} />
           </div>
+          {pushAvailable && (
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p id="habit-reminder" className="text-sm font-bold">
+                    {t.habits.reminder}
+                  </p>
+                  <p className="text-xs text-ink-soft text-pretty">{t.habits.reminderNote}</p>
+                </div>
+                <Switch
+                  aria-labelledby="habit-reminder"
+                  checked={remind}
+                  onChange={(on) => {
+                    setRemind(on)
+                    setReminderError(null)
+                  }}
+                />
+              </div>
+              {remind && (
+                <TextField
+                  label={t.habits.reminderTime}
+                  type="time"
+                  tone="outline"
+                  value={time}
+                  required
+                  className="mt-3"
+                  labelClassName="!mb-2"
+                  onChange={(event) => setTime(event.target.value || DEFAULT_REMINDER_TIME)}
+                />
+              )}
+              {reminderError && (
+                <p role="alert" className="mt-2 text-sm font-semibold text-tomato-ink">
+                  {reminderError}
+                </p>
+              )}
+            </div>
+          )}
           <div className="text-sm text-ink-soft">
             <p className="text-pretty">{t.habits.roomNote}</p>
             <p className="mt-1 text-xs text-ink-mute">{t.habits.localNote}</p>
           </div>
           <div className="flex flex-col gap-2">
-            <Button type="submit" variant="primary" size="lg" block className="!rounded-2xl">
+            <Button type="submit" variant="primary" size="lg" block disabled={saving} className="!rounded-2xl">
               {habit ? t.habits.save : t.habits.create}
             </Button>
             {habit && (
@@ -302,7 +374,8 @@ export function HabitsSection({ variant, demoRhythm = false, className }: Habits
   }
 
   if (variant === 'invite') {
-    if (habits.length > 0) return null
+    // Com o hábito criado, o convite some, mas o diálogo fica aberto até a pessoa fechar: um erro do lembrete aparece nele.
+    if (habits.length > 0) return dialog || null
     return (
       <>
         <button

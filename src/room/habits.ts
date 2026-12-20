@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { isValidSlug } from '@shared/names'
 import { MAX_GOAL_LENGTH } from '@shared/protocol'
+import { reminderDone, removeReminder } from './push'
 
 /**
  * Hábitos: compromissos que se repetem, como "Leitura · 1 pomodoro por dia". Ficam só neste
@@ -35,6 +36,8 @@ export interface Habit {
    * pessoa desde que ela entrou; o hábito soma só o que mudou desde a última vez.
    */
   seen: { slug: string; memberId: string; count: number } | null
+  /** Lembrete diário no servidor: o código dele e a hora ("21:00"). Hábitos antigos não têm o campo. */
+  reminder?: { id: string; time: string } | null
 }
 
 export type DayState = 'done' | 'partial' | 'none'
@@ -56,6 +59,11 @@ function valid(item: unknown): item is Habit {
   )
 }
 
+function validReminder(value: unknown): value is { id: string; time: string } {
+  const reminder = value as { id?: unknown; time?: unknown } | null | undefined
+  return typeof reminder?.id === 'string' && /^[0-9a-f]{32}$/.test(reminder.id) && typeof reminder.time === 'string' && /^\d{2}:\d{2}$/.test(reminder.time)
+}
+
 let cache: { raw: string | null; habits: Habit[] } = { raw: null, habits: [] }
 
 /** Os hábitos guardados, na ordem em que foram criados. Lixo de outra versão é ignorado. */
@@ -72,7 +80,7 @@ export function loadHabits(): Habit[] {
   try {
     const parsed: unknown = JSON.parse(raw ?? '[]')
     habits = Array.isArray(parsed)
-      ? parsed.filter(valid).map((habit) => ({ ...habit, seen: habit.seen ?? null })).slice(0, MAX_HABITS)
+      ? parsed.filter(valid).map((habit) => ({ ...habit, seen: habit.seen ?? null, reminder: validReminder(habit.reminder) ? habit.reminder : null })).slice(0, MAX_HABITS)
       : []
   } catch {
     habits = []
@@ -124,7 +132,14 @@ export function editHabit(id: string, input: { name: string; perDay: number }): 
 }
 
 export function removeHabit(id: string): void {
+  const reminder = loadHabits().find((habit) => habit.id === id)?.reminder
+  if (reminder) void removeReminder(reminder.id)
   save(loadHabits().filter((habit) => habit.id !== id))
+}
+
+/** Guarda (ou tira, com `null`) o lembrete que o servidor criou para o hábito. */
+export function setHabitReminder(id: string, reminder: { id: string; time: string } | null): void {
+  update(id, (habit) => ({ ...habit, reminder }))
 }
 
 /** Liga o hábito à sala que o "Começar" acabou de criar. */
@@ -181,6 +196,9 @@ export function recordHabitProgress(slug: string, memberId: string, count: numbe
     seen: { slug, memberId, count },
     days: added > 0 ? trim({ ...current.days, [key]: (current.days[key] ?? 0) + added }) : current.days,
   }))
+  // A meta de hoje acabou de ser cumprida: o lembrete de hoje não precisa sair.
+  const before = doneOn(habit, key)
+  if (habit.reminder && before < habit.perDay && before + added >= habit.perDay) void reminderDone(habit.reminder.id, key)
 }
 
 export function doneOn(habit: Habit, key: string): number {

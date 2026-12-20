@@ -13,7 +13,8 @@ A sessão termina quando a última pausa zera, e aí aparece o resumo. As mensag
 para a sessão inteira: no foco elas continuam à vista, só para leitura, e se escreve de novo na
 pausa. Quem liga os avisos recebe uma notificação do navegador quando o foco e a pausa acabam,
 se a aba não estiver à vista. Isso funciona com a aba aberta em segundo plano; com ela fechada,
-não. No iPhone, só com o site adicionado à tela de início.
+quem avisa é o servidor, por push (veja abaixo). No iPhone, só com o site adicionado à tela de
+início.
 
 O botão "Ajustes" da sala junta o que vale só para quem está olhando: som ambiente (chuva, café
 ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do navegador e tema
@@ -42,6 +43,21 @@ somem se ele for limpo e não passam do celular para o computador.
 Quem entra na sala fixa do hábito de outra pessoa vê, no fim da sessão, o cartão "Fazer junto
 todo dia": um toque cria o mesmo hábito neste navegador, ligado à mesma sala, e o que a pessoa
 acabou de focar já conta. A sala sabe que é de um hábito pelo campo `habit` do estado.
+
+**Avisos com a página fechada e lembrete diário.** Com os avisos ligados na sala, o servidor
+manda push nas viradas de fase para quem não está com a sala aberta: quem fechou a aba ou teve
+o app congelado pelo celular. Quem está com a aba aberta, mesmo escondida, recebe o aviso do
+próprio navegador, sem duplicar. O pedido vale até o fim da sessão; sair pelo botão ou ser
+tirado da sala cancela na hora. Cada hábito também pode ter um lembrete diário num horário: o
+aviso só sai se a meta do dia ainda não foi cumprida (o navegador avisa o servidor quando ela
+sai). O envio é feito pelo próprio Worker, só com WebCrypto (`worker/push/webpush.ts`, RFC 8291
+e 8292), e só para os serviços de push conhecidos (Google, Mozilla, Apple, Microsoft). O aviso
+da sala é uma integração como o Slack (`worker/push/room.ts`); cada lembrete é um Durable Object
+pequeno com alarme próprio (`worker/push/reminder.ts`), que se apaga quando a inscrição morre.
+Sem as chaves VAPID, tudo isso fica desligado e o site esconde os controles. Para ligar, rode
+`node scripts/vapid-keys.mjs`: as duas linhas vão para o `.dev.vars` (local) ou viram segredos
+(`wrangler secret put VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`). Trocar o par invalida as
+inscrições que já existem. No iPhone, só com o app instalado.
 
 **Mini janela.** No Chrome e no Edge do computador, um botão no cabeçalho da sala abre uma
 janelinha que fica por cima das outras, com a fase, o relógio, o ciclo e, para quem mexe no
@@ -277,7 +293,7 @@ O que o código faz, pelos itens do OWASP Top 10 de 2025:
 | A02 Configuração | Cabeçalhos de segurança no site (`public/_headers`) e na API (`worker/http.ts`): política de conteúdo que só aceita arquivos do próprio endereço, sem iframes, sem `Referer`, HTTPS obrigatório. Sem `*.workers.dev`. Erros saem genéricos. |
 | A03 Cadeia de dependências | Instalação travada pelo `pnpm-lock.yaml`. Versões novas esperam 7 dias (`pnpm-workspace.yaml` e Dependabot). Scripts de instalação só dos pacotes liberados em `package.json`. Ações do CI fixadas por commit. `pnpm audit` a cada push. |
 | A04 Criptografia | Chaves e códigos vêm de `crypto.getRandomValues`. Nenhuma senha é guardada. O HTTPS fica com a Cloudflare. |
-| A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado, e a única chamada a outro servidor é o envio da medição de uso, para um endereço fixo. |
+| A05 Injeção | O React escapa todo texto e o código não usa HTML cru. Nome, meta, tarefa e chat chegam com tamanho limitado e sem caracteres invisíveis ou de controle. Não há SQL montado, e as chamadas a outros servidores vão para endereços fixos (medição de uso, Slack) ou, no push, só para os serviços de push conhecidos. |
 | A06 Desenho | Limites em tudo que vem de fora: 8 pessoas por sala, 2 KB por mensagem, 20 eventos a cada 10 s por conexão, 10 salas e 120 consultas por minuto por IP. Sala parada some em 7 dias. |
 | A07 Autenticação | Sem contas na v1. A chave do navegador tem formato e tamanho conferidos na entrada e nunca vai para as outras pessoas. |
 | A08 Integridade | Nenhum script, fonte ou estilo vem de terceiros: tudo sai do próprio build. |
@@ -340,9 +356,9 @@ por conta.
 ## O que ficou fora da v1
 
 - Contas e ritmo personalizado. Sala fixa, só a de cada hábito.
-- Lembrete diário dos hábitos (também precisaria de push pelo servidor).
-- Avisos com a aba fechada (precisariam de push pelo servidor).
 - Trancar a sala e pedir para entrar.
+- Renovar sozinho a inscrição de push quando o navegador a troca: o aviso da sala se refaz na
+  próxima visita, mas o lembrete de um hábito só volta quando a pessoa salva o hábito de novo.
 
 ## Licença
 

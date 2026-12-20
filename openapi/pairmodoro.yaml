@@ -17,6 +17,8 @@ servers:
 tags:
   - name: rooms
     description: Salas
+  - name: push
+    description: Avisos com a página fechada e lembretes dos hábitos (desligados sem as chaves VAPID)
   - name: meta
     description: Estado do serviço
 paths:
@@ -39,7 +41,7 @@ paths:
       summary: Cria uma sala temporária
       description: |
         A sala nasce vazia. Quem criou entra em seguida pelo WebSocket com a mesma
-        `ownerKey` e vira admin. Sem uso por 24 horas, a sala deixa de existir.
+        `ownerKey` e vira admin. Sem uso por 7 dias, a sala deixa de existir.
       requestBody:
         required: true
         content:
@@ -111,6 +113,156 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/rooms/{slug}/push:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    post:
+      tags: [push]
+      operationId: subscribeRoomPush
+      summary: Pede aviso das viradas de fase com a página fechada
+      description: |
+        Vale para a sessão em andamento. O aviso só sai para quem não está com a sala
+        aberta. A chave do navegador precisa ser a da pessoa indicada. Responde 404 se
+        os avisos com a página fechada estão desligados no servidor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomPushRequest'
+      responses:
+        '204':
+          description: Pedido guardado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [push]
+      operationId: unsubscribeRoomPush
+      summary: Cancela o aviso de fase deste navegador nesta sala
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomPushCancel'
+      responses:
+        '204':
+          description: Cancelado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/push/key:
+    get:
+      tags: [push]
+      operationId: getPushKey
+      summary: Chave pública VAPID, para o navegador se inscrever nos avisos
+      responses:
+        '200':
+          description: Avisos com a página fechada ligados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushKey'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/reminders:
+    post:
+      tags: [push]
+      operationId: createReminder
+      summary: Cria o lembrete diário de um hábito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRequest'
+      responses:
+        '201':
+          description: Lembrete criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedReminder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/reminders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReminderId'
+    put:
+      tags: [push]
+      operationId: updateReminder
+      summary: Troca horário, nome, idioma ou inscrição do lembrete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderRequest'
+      responses:
+        '204':
+          description: Lembrete trocado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [push]
+      operationId: deleteReminder
+      summary: Apaga o lembrete
+      responses:
+        '204':
+          description: Apagado
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/reminders/{id}/done:
+    parameters:
+      - $ref: '#/components/parameters/ReminderId'
+    post:
+      tags: [push]
+      operationId: reminderDone
+      summary: Avisa que a meta do dia foi cumprida, e o lembrete de hoje não sai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderDone'
+      responses:
+        '204':
+          description: Anotado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   parameters:
     Slug:
@@ -126,6 +278,14 @@ components:
         minLength: 8
         maxLength: 48
       example: lontra-calma-k7m2xq
+    ReminderId:
+      name: id
+      in: path
+      required: true
+      description: Código do lembrete, sorteado pelo servidor (32 caracteres hexadecimais)
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{32}$'
   responses:
     BadRequest:
       description: Pedido inválido
@@ -188,6 +348,85 @@ components:
     AvatarColor:
       type: string
       enum: [tomato, blue, orange, green, purple, pink, cyan, brown]
+    PushTarget:
+      type: object
+      description: A inscrição de push do navegador, como `PushSubscription.toJSON()` entrega.
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1024
+          description: Endereço do serviço de push do navegador (Google, Mozilla, Apple ou Microsoft)
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+            auth:
+              type: string
+    PushKey:
+      type: object
+      required: [publicKey]
+      properties:
+        publicKey:
+          type: string
+          description: Chave pública VAPID em base64url
+    RoomPushRequest:
+      type: object
+      required: [key, memberId, target, locale]
+      properties:
+        key:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{16,64}$'
+        memberId:
+          type: string
+        target:
+          $ref: '#/components/schemas/PushTarget'
+        locale:
+          $ref: '#/components/schemas/Locale'
+    RoomPushCancel:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{16,64}$'
+    ReminderRequest:
+      type: object
+      required: [target, time, timeZone, name, locale]
+      properties:
+        target:
+          $ref: '#/components/schemas/PushTarget'
+        time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Hora do lembrete no fuso da pessoa, como "21:00"
+        timeZone:
+          type: string
+          maxLength: 64
+          description: Fuso do navegador, como "America/Sao_Paulo"
+        name:
+          type: string
+          maxLength: 40
+          description: Nome do hábito, que vira o título do aviso
+        locale:
+          $ref: '#/components/schemas/Locale'
+    CreatedReminder:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+    ReminderDone:
+      type: object
+      required: [day]
+      properties:
+        day:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          description: O dia, no fuso da pessoa, em que a meta foi cumprida
     CreateRoomRequest:
       type: object
       required: [rhythm, locale, ownerKey]

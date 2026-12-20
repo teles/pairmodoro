@@ -8,8 +8,10 @@ import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json, readText } from './http.ts'
 import { page } from './pages.ts'
+import { pushRoute } from './push/routes.ts'
 import { slackRoute } from './slack/routes.ts'
 
+export { Reminder } from './push/reminder.ts'
 export { Room } from './room.ts'
 
 const LOCALES: readonly NameLocale[] = ['pt-BR', 'en', 'es']
@@ -88,6 +90,8 @@ async function route(request: Request, env: Env, path: string): Promise<Response
   if (path === '/api/health' && method === 'GET') return json({ ok: true })
   const slack = await slackRoute(request, env, path)
   if (slack) return slack
+  const push = await pushRoute(request, env, path)
+  if (push) return push
   if (path === '/api/rooms' && method === 'POST') return createRoom(request, env)
 
   const match = method === 'GET' ? ROOM_PATH.exec(path) : null

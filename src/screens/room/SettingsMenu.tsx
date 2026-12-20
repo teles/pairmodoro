@@ -4,6 +4,7 @@ import { Button, Segmented, Switch, THEME_CHOICES, usePopover, useThemeChoice, t
 import { useT } from '../../i18n'
 import type { AmbientKind, AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
+import { usePushAvailable } from '../../room/push'
 import { useInstall } from '../useInstall'
 
 export interface SettingsMenuProps {
@@ -28,6 +29,8 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
   const { open, setOpen, root, trigger } = usePopover()
   const [theme, setTheme] = useThemeChoice()
   const install = useInstall()
+  // Com push no servidor, os avisos também chegam com a aba fechada.
+  const closedToo = usePushAvailable()
   const panel = useRef<HTMLDivElement>(null)
   const id = useId()
 
@@ -99,7 +102,7 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
           {notify !== 'unsupported' && (
             <SwitchRow
               title={t.settings.notify}
-              note={notify === 'denied' ? t.settings.notifyDenied : t.settings.notifyNote}
+              note={notify === 'denied' ? t.settings.notifyDenied : closedToo ? t.settings.notifyNoteClosed : t.settings.notifyNote}
               checked={notify === 'on'}
               disabled={notify === 'denied'}
               onChange={onToggleNotify}

@@ -45,6 +45,9 @@ export function createHandlers(host: MockRoomHost) {
       return HttpResponse.json(created satisfies Schemas['CreatedRoom'], { status: 201 })
     }),
 
+    // Avisos com a página fechada precisam do Worker de verdade: na demonstração, ficam desligados.
+    http.get('*/api/push/key', () => error('not_found', 404)),
+
     http.get('*/api/rooms/:slug', ({ params }) => {
       const slug = String(params.slug)
       const preview = isValidSlug(slug) ? host.preview(slug) : null

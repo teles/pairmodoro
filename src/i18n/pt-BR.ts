@@ -326,6 +326,7 @@ export const ptBR = {
     cuesNote: 'Um toque curto quando o foco e a pausa começam.',
     notify: 'Avisos do navegador',
     notifyNote: 'Aparecem quando a aba não está à vista.',
+    notifyNoteClosed: 'Aparecem quando a aba não está à vista, e também com ela fechada.',
     notifyDenied: 'Bloqueados neste navegador. Dá para liberar nas configurações do site.',
     theme: 'Tema',
   },
@@ -365,6 +366,12 @@ export const ptBR = {
     joinBody: (name: string) =>
       `Esta sala é de um hábito diário: ${name}. Crie o seu e volte pelo mesmo link, com a sua própria sequência de dias.`,
     joinCta: 'Criar meu hábito',
+    reminder: 'Lembrete diário',
+    reminderNote: 'Um aviso no horário, se a meta do dia ainda não saiu. Chega mesmo com o site fechado.',
+    reminderTime: 'Horário',
+    reminderAt: (time: string) => `lembrete às ${time}`,
+    reminderBlocked: 'Os avisos estão bloqueados neste navegador. Libere nas configurações do site para ligar o lembrete.',
+    reminderError: 'Não deu para ligar o lembrete. Tente de novo.',
   },
   legal: {
     privacy: 'Privacidade',
