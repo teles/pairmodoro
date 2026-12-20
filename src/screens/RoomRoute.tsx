@@ -4,6 +4,7 @@ import type { RoomPreview } from '@shared/preview'
 import { getRoomPreview } from '../api/client'
 import { useT } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
+import { useRoomFavicon } from '../room/favicon'
 import { recordHabitProgress, takeHabitStart } from '../room/habits'
 import { forgetRoom, rememberRoom } from '../room/recent'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
@@ -248,6 +249,8 @@ function ConnectedRoom({
       ? (state?.name ?? 'Pairmodoro')
       : `${formatClock(remaining)} · ${phase === 'focus' ? t.room.phase.focus : t.room.phase.break} · ${state.name}`
   useDocumentTitle(state ? `${label} | Pairmodoro` : 'Pairmodoro')
+  // O tomate da aba enche conforme a fase passa: dá para ver o relógio de outra aba.
+  useRoomFavicon(state ?? null, now)
 
   if (!state || !snapshot.you) return <RoomLoading />
 

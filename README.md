@@ -21,6 +21,10 @@ ou ruído marrom, com volume), sinais sonoros nas viradas de fase, avisos do nav
 e volta sozinho no foco seguinte. É gerado no próprio navegador, sem arquivo de áudio nem serviço de fora (`src/room/ambient-render.ts`, calculado
 num worker para a tela não travar). Fora da sala, o tema fica num botão ao lado dos idiomas.
 
+O ícone da aba acompanha o relógio: o tomate vai enchendo de baixo para cima conforme a fase
+passa, vermelho no foco, laranja na pausa e cinza com o foco pausado. Dá para ver o tempo sem
+voltar para a aba (`src/room/favicon.ts`, desenhado no navegador).
+
 **Hábitos.** Na página inicial dá para criar até três hábitos, como "Leitura · 1 pomodoro por
 dia". Cada cartão mostra se o dia de hoje está feito, quantos dias seguidos e as duas últimas
 semanas em quadradinhos. O "Começar" abre a sala fixa do hábito, com o nome dele como meta; se
