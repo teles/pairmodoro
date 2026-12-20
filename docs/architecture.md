@@ -8,7 +8,7 @@ openapi/    HTTP contract (OpenAPI 3.1)
 worker/     Server: a Cloudflare Worker plus one Durable Object per room
   slack/    Slack app, plugged into the room through worker/integrations.ts
   push/     Web Push: room notifications and habit reminders
-  mcp.ts    MCP server for AI assistants
+  mcp*.ts   MCP server for AI assistants (docs/mcp.md)
 src/
   api/      HTTP client typed from the OpenAPI file
   demo/     The /demo page, with the room running in the browser

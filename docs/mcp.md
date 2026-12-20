@@ -25,11 +25,23 @@ changes, reconnect the connector to see it.
 
 ## How it's built
 
-Each request builds a new server, with no stored session, using the official library
-(`@modelcontextprotocol/server`). It serves clients of both the 2025 specification and the
-2026-07-28 one. The tool descriptions are in English: the reader is the assistant, which answers
-in the person's language. The code only loads when someone calls `/mcp`, so it weighs neither on
-the Worker's startup nor on the rooms'.
+There are two paths, and the client can't tell them apart.
+
+- **Fast path** (`worker/mcp.ts`): the requests every 2025 client makes (`initialize`,
+  notifications, `ping`, `tools/list` and the two tools with valid arguments) get a hand-written
+  answer, with no library. It costs under 1 ms of CPU.
+- **Official library** (`worker/mcp-sdk.ts`, `@modelcontextprotocol/server` with zod): everything
+  else, such as the 2026-07-28 revision, batches, invalid arguments, unknown methods and error
+  responses. It only loads when one of these arrives. Loading it costs tens of milliseconds of CPU
+  the first time in each isolate, above the free plan's 10 ms per request.
+
+Both paths use the same tools, in `worker/mcp-tools.ts`. When in doubt, the fast path hands the
+request to the library. `worker/mcp-parity.test.ts` sends the same requests to both and checks
+that status, headers and body come out identical, so a library update that changes the format
+shows up there.
+
+Each request builds a new server, with no stored session. The tool descriptions are in English:
+the reader is the assistant, which answers in the person's language.
 
 ## Limits
 

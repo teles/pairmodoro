@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RoomPreview } from '../shared/preview.ts'
-import { describeRoom, mcp, roomSlug, roomSummary } from './mcp.ts'
+import { mcp } from './mcp.ts'
+import { describeRoom, roomSlug, roomSummary } from './mcp-tools.ts'
 
 const LINK = 'https://pairmodoro.com/r/lontra-calma-k7m2xq'
 

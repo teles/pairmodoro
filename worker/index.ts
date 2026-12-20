@@ -7,6 +7,7 @@ import { isValidKey, MAX_GOAL_LENGTH, type RhythmId } from '../shared/protocol.t
 import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json, readText } from './http.ts'
+import { mcp } from './mcp.ts'
 import { page } from './pages.ts'
 import { pushRoute } from './push/routes.ts'
 import { slackRoute } from './slack/routes.ts'
@@ -130,8 +131,7 @@ export default {
     if (!api && path !== MCP_PATH) return page(request, env, path)
     try {
       if (api) return await route(request, env, path)
-      // A biblioteca do MCP só carrega quando alguém chama: a partida do Worker e das salas fica leve.
-      const { mcp } = await import('./mcp.ts')
+      // A entrada do MCP é leve: a biblioteca oficial só carrega quando o caminho rápido não serve.
       return await mcp(request, env)
     } catch (error) {
       // Inclui a cota diária do plano gratuito estourada: a resposta segue no formato do contrato.
