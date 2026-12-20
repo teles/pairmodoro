@@ -5,7 +5,7 @@ import { Avatar, Button, cx, Dialog, Notice } from '../../design'
 import { useT } from '../../i18n'
 import { DEFAULT_AMBIENT, type AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
-import { useTomatoFocus } from '../../room/hooks'
+import { useScrollTopOnPhaseChange, useTomatoFocus } from '../../room/hooks'
 import { buildView, type RoomView } from '../../room/view'
 import { BreakPhase } from './BreakPhase'
 import type { ActiveReaction, PhaseProps } from './context'
@@ -66,6 +66,7 @@ export function RoomScreen({
   const [successor, setSuccessor] = useState<string | null>(null)
 
   const onTomato = useTomatoFocus(state.phase)
+  useScrollTopOnPhaseChange(state.phase)
   const mini = useMiniWindow(state.name)
   const view = buildView(state, you, now)
   if (!view) return null

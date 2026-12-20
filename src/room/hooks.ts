@@ -140,3 +140,17 @@ export function useTomatoFocus(phase: Phase): boolean {
   const dark = usePrefersDark()
   return phase === 'focus' && !dark
 }
+
+/**
+ * Na virada de fase a página volta ao topo, onde fica o relógio. No celular, quem rolava a
+ * antessala até "Começar foco" caía no foco com o relógio fora da tela. Na primeira
+ * renderização não mexe: quem recarrega a página continua onde estava.
+ */
+export function useScrollTopOnPhaseChange(phase: Phase): void {
+  const last = useRef(phase)
+  useEffect(() => {
+    if (last.current === phase) return
+    last.current = phase
+    window.scrollTo(0, 0)
+  }, [phase])
+}
