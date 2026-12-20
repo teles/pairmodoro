@@ -360,6 +360,13 @@ export const ptBR = {
     removeConfirm: (name: string) => `Apagar "${name}" e o histórico dele deste aparelho?`,
     removeYes: 'Apagar',
   },
+  legal: {
+    privacy: 'Privacidade',
+    terms: 'Termos de uso',
+    updated: (date: string) => `Última atualização: ${date}`,
+    contact: 'Repositório no GitHub',
+    more: 'Mais',
+  },
   install: {
     titleMobile: 'Pairmodoro no seu celular',
     titleDesktop: 'Pairmodoro como app',

@@ -343,6 +343,13 @@ export const es: Dictionary = {
     removeConfirm: (name) => `¿Borrar "${name}" y su historial de este dispositivo?`,
     removeYes: 'Borrar',
   },
+  legal: {
+    privacy: 'Privacidad',
+    terms: 'Términos de uso',
+    updated: (date: string) => `Última actualización: ${date}`,
+    contact: 'Repositorio en GitHub',
+    more: 'Más',
+  },
   install: {
     titleMobile: 'Pairmodoro en tu celular',
     titleDesktop: 'Pairmodoro como app',

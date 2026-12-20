@@ -7,6 +7,8 @@ import { RoomRoute } from './screens/RoomRoute'
 
 // A barra de demonstração só existe com os mocks ligados: fica fora do pacote de produção.
 const DemoBar = lazy(() => import('./mocks/DemoBar'))
+// Privacidade e termos: texto longo que quase ninguém abre, então fica num arquivo à parte.
+const LegalPage = lazy(() => import('./screens/Legal'))
 
 export function App({ mocks = false }: { mocks?: boolean }) {
   return (
@@ -22,6 +24,16 @@ export function App({ mocks = false }: { mocks?: boolean }) {
         </Route>
         <Route path="/new">
           <NewRoom />
+        </Route>
+        <Route path="/privacy">
+          <Suspense fallback={null}>
+            <LegalPage kind="privacy" />
+          </Suspense>
+        </Route>
+        <Route path="/terms">
+          <Suspense fallback={null}>
+            <LegalPage kind="terms" />
+          </Suspense>
         </Route>
         <Route path="/r/:slug">{(params) => <RoomRoute key={params.slug} slug={params.slug} />}</Route>
         <Route>

@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Link2, ListTodo, LogIn, MessagesSquare, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useLocation } from 'wouter'
+import { Link, useLocation } from 'wouter'
 import { slugFromInput } from '@shared/names'
 import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, sessionMs, type RhythmId } from '@shared/protocol'
 import { createRoom } from '../api/client'
@@ -204,7 +204,17 @@ export function Home({ demoRhythm = false }: HomeProps) {
       <footer className="border-t border-line">
         <div className="mx-auto max-w-[30rem] px-4 py-6 text-sm text-ink-soft lg:max-w-6xl lg:px-8">
           <p>{t.home.footer}</p>
-          <p className="mt-4 border-t border-line pt-4 text-xs">© 2026 Pairmodoro. {t.home.tagline}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4 text-xs">
+            <p>© 2026 Pairmodoro. {t.home.tagline}</p>
+            <nav aria-label={t.legal.more} className="flex gap-4 font-bold">
+              <Link href="/privacy" className="hover:text-ink hover:underline">
+                {t.legal.privacy}
+              </Link>
+              <Link href="/terms" className="hover:text-ink hover:underline">
+                {t.legal.terms}
+              </Link>
+            </nav>
+          </div>
         </div>
       </footer>
     </div>

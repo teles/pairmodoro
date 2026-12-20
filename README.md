@@ -39,6 +39,10 @@ meio não conta. A sala conta isso por pessoa (`focusCount` em `shared/room.ts`)
 soma no hábito daquela sala (`src/room/habits.ts`). Os hábitos ficam só no navegador, sem conta:
 somem se ele for limpo e não passam do celular para o computador.
 
+**Privacidade e termos** ficam em `/privacy` e `/terms`, nos três idiomas
+(`src/legal/content.ts`), com links no rodapé da página inicial. Mudou o que o app guarda ou
+mede? Atualize o texto e a data de lá.
+
 Dá para instalar como app (PWA): abre pelo ícone, em tela cheia. No Android e no Chrome ou Edge
 do computador, o botão "Instalar" da página inicial (e de Ajustes) abre a janela do navegador.
 O Chrome só libera essa janela depois de um toque e de 30 segundos no site; até lá, no Android,
@@ -333,7 +337,6 @@ por conta.
 - Trancar a sala e pedir para entrar.
 - Mini-janela flutuante do timer. Por enquanto a contagem aparece no título da aba e há sons
   nas viradas de fase.
-- Páginas de privacidade, termos e contato.
 
 ## Licença
 
