@@ -9,9 +9,9 @@ export interface LogoProps {
 }
 
 /** O contorno de um tomate, desenhado numa caixa de 120. */
-const TOMATO = 'M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z'
+export const TOMATO = 'M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z'
 /** Uma folha: um losango de pontas finas, deitado, que começa no ponto 0,0. */
-const LEAF = 'M0 0C8 -8.5 21 -8.5 29 0C21 8.5 8 8.5 0 0Z'
+export const LEAF = 'M0 0C8 -8.5 21 -8.5 29 0C21 8.5 8 8.5 0 0Z'
 /** As quatro folhas saem do mesmo ponto, entre os dois tomates. */
 const LEAVES = [
   { rotate: -150, scale: 0.9 },

@@ -87,6 +87,8 @@ export function roomUrl(slug: string): string {
 export function summaryText(view: RoomView, t: Dictionary): string {
   const { state } = view
   const lines = [`Pairmodoro · ${state.name}`, t.ended.title(state.cycle, longDuration(state.focusedMs, t))]
+  const round = state.roundHarvest ?? 0
+  if (round > 0) lines.push(t.harvest.round(round))
   if (state.goal) {
     const result =
       state.goalResult === 'reached'

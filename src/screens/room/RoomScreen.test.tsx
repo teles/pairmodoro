@@ -358,6 +358,49 @@ describe('Fim da sessão', () => {
   })
 })
 
+describe('Colheita da sala', () => {
+  it('no foco, a cesta fica embaixo de quem está na sala', () => {
+    open('Ana', new Scenario().focus())
+    const basket = screen.getByRole('region', { name: 'Cesta da sala' })
+    expect(basket).toHaveTextContent('vazia')
+    expect(basket).toHaveTextContent('0 tomates na cesta da sala')
+    expect(basket).toHaveTextContent('Os tomates deste foco amadurecem até o fim do tempo.')
+  })
+
+  it('quem entrou depois da metade do foco sabe que colhe a partir do próximo', () => {
+    open('Elisa', new Scenario().focus(15 * 60_000).enter('Elisa'))
+    expect(screen.getByRole('region', { name: 'Cesta da sala' })).toHaveTextContent(
+      'Você entrou depois da metade do foco: colhe a partir do próximo.',
+    )
+  })
+
+  it('na pausa, mostra quem colheu o tomate do foco', () => {
+    open('Bruno', new Scenario().break())
+    const heading = screen.getByRole('heading', { name: 'Ciclo 1 colhido: +4 tomates' })
+    expect(screen.getByRole('list', { name: 'Colheram: Ana, Bruno, Carla, Diego' })).toBeInTheDocument()
+    expect(heading.nextElementSibling).toHaveTextContent('Todo mundo colheu · Cesta da sala: 4 tomates')
+  })
+
+  it('no foco seguinte, a cesta guarda os tomates', () => {
+    const rhythm = 'long'
+    const scenario = new Scenario({ rhythm }).break(0).wait(5 * 60_000 + 60_000)
+    open('Ana', scenario)
+    expect(screen.getByRole('region', { name: 'Cesta da sala' })).toHaveTextContent('4 colhidos')
+  })
+
+  it('pular o foco não mostra colheita na pausa', () => {
+    open('Ana', new Scenario().focus().act('Ana', { type: 'skip' }))
+    expect(screen.queryByRole('heading', { name: /colhido/ })).not.toBeInTheDocument()
+  })
+
+  it('no fim da sessão, mostra quantos tomates a rodada colheu', async () => {
+    const { user } = open('Ana', new Scenario().ended())
+    expect(screen.getByRole('heading', { name: 'A sala colheu 16 tomates' })).toBeInTheDocument()
+    await user.click(button('Copiar resumo'))
+    expect(await navigator.clipboard.readText()).toContain('A sala colheu 16 tomates')
+  })
+})
+
 describe('Pessoas e saída', () => {
   it('o admin remove uma pessoa depois de confirmar', async () => {
     const scenario = new Scenario().focus()

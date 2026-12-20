@@ -9,6 +9,7 @@ import { formatClock, progress } from '../../room/time'
 import { shortDuration } from '../../room/view'
 import { AmbientPill } from './AmbientPill'
 import type { PhaseProps } from './context'
+import { Basket } from './Harvest'
 import { PersonRow } from './People'
 
 /** Foco: relógio grande e a conversa da sessão só para leitura. Escrever, só na pausa. */
@@ -161,6 +162,8 @@ export function FocusPhase({ view, send, offline, reactions, onMember, onEnd, am
             />
           ))}
         </ul>
+
+        <Basket view={view} />
 
         <SessionChat view={view} />
 

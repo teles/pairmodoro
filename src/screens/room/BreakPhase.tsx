@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { useDraft } from '../../room/hooks'
 import { formatClock } from '../../room/time'
 import type { PhaseProps } from './context'
+import { CycleHarvest } from './Harvest'
 import { PersonRow } from './People'
 
 /** Pausa: o chat abre, cada pessoa conta como foi e escreve a próxima tarefa. */
@@ -63,6 +64,8 @@ export function BreakPhase({ view, send, offline, reactions, onMember, onEnd }: 
             )}
           </div>
         </Card>
+
+        <CycleHarvest state={state} />
 
         <Card padding="lg">
           <h2 className="title text-xl">{t.break.checkinTitle}</h2>

@@ -237,18 +237,27 @@ describe('focos completos de cada pessoa', () => {
   it('conta o foco que chega ao fim do tempo para quem está na sala', () => {
     const { record, ids } = fourPeople()
     let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
-    // Diego cai perto do fim, ainda dentro do tempo em que guarda o lugar.
+    // Diego cai perto do fim, ainda dentro do tempo em que guarda o lugar: a conexão falhou, o foco ele fez.
     room = disconnect(room, ids.Diego, T0 + FOCUS - 1000)
     room = must(apply(room, ids.Carla, { type: 'away', on: true }, T0 + 2000))
     room = tick(room, T0 + FOCUS).record
     expect(countOf(room, ids.Ana)).toBe(1)
     expect(countOf(room, ids.Bruno)).toBe(1)
-    // Quem caiu ou saiu da mesa não fez o foco junto.
+    expect(countOf(room, ids.Diego)).toBe(1)
+    // Quem saiu da mesa não fez o foco junto.
     expect(countOf(room, ids.Carla)).toBe(0)
-    expect(countOf(room, ids.Diego)).toBe(0)
 
     room = tick(room, T0 + FOCUS + BREAK + FOCUS).record
     expect(countOf(room, ids.Ana)).toBe(2)
+  })
+
+  it('quem caiu bem antes do fim e não voltou não conta', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = disconnect(room, ids.Diego, T0 + FOCUS - DISCONNECT_GRACE_MS - 1000)
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.members.some((member) => member.id === ids.Diego)).toBe(false)
+    expect(room.state.harvest).toBe(3)
   })
 
   it('pular o foco ou encerrar no meio não conta', () => {
@@ -273,6 +282,130 @@ describe('focos completos de cada pessoa', () => {
     room = must(apply(room, ids.Ana, { type: 'start' }, again))
     room = tick(room, again + FOCUS).record
     expect(countOf(room, ids.Ana)).toBe(2)
+  })
+})
+
+describe('colheita da sala', () => {
+  const countOf = (room: RoomRecord, id: string) => room.state.members.find((member) => member.id === id)?.focusCount
+
+  it('cada pessoa que fez o foco junto põe um tomate na cesta', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    expect(room.state.harvest).toBe(0)
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.harvest).toBe(4)
+    expect(room.state.roundHarvest).toBe(4)
+    expect(room.state.lastHarvest).toEqual({
+      cycle: 1,
+      pickers: ['Ana', 'Bruno', 'Carla', 'Diego'].map((who) => ({ id: ids[who], name: who, color: 'tomato' })),
+      everyone: true,
+    })
+    // A colheita é mostrada na pausa e some quando o próximo foco começa.
+    room = tick(room, T0 + FOCUS + BREAK).record
+    expect(room.state.phase).toBe('focus')
+    expect(room.state.lastHarvest).toBeNull()
+  })
+
+  it('o exemplo da sala de quatro focos: quem ficou um foco colhe um, quem ficou todos colhe quatro', () => {
+    let room = newRoom()
+    const x = enter(room, 'Xavier')
+    room = must(apply(x.record, x.id, { type: 'start' }, T0))
+    const cycle = FOCUS + BREAK
+    room = tick(room, T0 + FOCUS).record
+
+    // Zuleica chega no começo do foco 2 e sai durante o foco 3.
+    room = tick(room, T0 + cycle).record
+    expect(room.state).toMatchObject({ phase: 'focus', cycle: 2 })
+    const z = enter(room, 'Zuleica', T0 + cycle + 60_000)
+    room = must(apply(z.record, z.id, { type: 'set_task', text: 'Revisar o contrato' }, T0 + cycle + 61_000))
+    room = tick(room, T0 + cycle + FOCUS).record
+    expect(room.state.lastHarvest?.everyone).toBe(true)
+    expect(countOf(room, z.id)).toBe(1)
+    room = tick(room, T0 + 2 * cycle + 60_000).record
+    expect(room.state).toMatchObject({ phase: 'focus', cycle: 3 })
+    room = must(apply(room, z.id, { type: 'leave' }, T0 + 2 * cycle + 60_000))
+
+    room = tick(room, T0 + 3 * cycle + FOCUS).record
+    expect(room.state.phase).toBe('break')
+    expect(countOf(room, x.id)).toBe(4)
+    // O tomate de quem saiu continua na cesta.
+    expect(room.state.harvest).toBe(5)
+    expect(room.state.roundHarvest).toBe(5)
+  })
+
+  it('quem entra depois da metade do foco colhe só a partir do próximo', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    const early = enter(room, 'Elisa', T0 + FOCUS / 2 - 1000)
+    room = early.record
+    const late = enter(room, 'Lucas', T0 + FOCUS / 2 + 1000)
+    room = late.record
+    expect(room.state.members.find((member) => member.id === late.id)?.lateForFocus).toBe(true)
+
+    room = tick(room, T0 + FOCUS).record
+    expect(countOf(room, early.id)).toBe(1)
+    expect(countOf(room, late.id)).toBe(0)
+    expect(room.state.harvest).toBe(5)
+    expect(room.state.lastHarvest?.everyone).toBe(false)
+    expect(room.state.members.find((member) => member.id === late.id)?.lateForFocus).toBe(false)
+
+    room = tick(room, T0 + FOCUS + BREAK + FOCUS).record
+    expect(countOf(room, late.id)).toBe(1)
+  })
+
+  it('a metade conta o tempo de foco, não o relógio: o foco pausado não anda', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'pause' }, T0 + FOCUS / 4))
+    // Uma hora depois, o foco segue com três quartos pela frente.
+    const late = enter(room, 'Lucas', T0 + 60 * 60_000)
+    expect(late.record.state.members.find((member) => member.id === late.id)?.lateForFocus).toBeUndefined()
+  })
+
+  it('quem volta depois de uma queda curta não vira atrasado', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = disconnect(room, ids.Diego, T0 + FOCUS - 120_000 + 1)
+    room = enter(room, 'Diego', T0 + FOCUS - 60_000).record
+    room = tick(room, T0 + FOCUS).record
+    expect(countOf(room, ids.Diego)).toBe(1)
+  })
+
+  it('pular o foco não colhe', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 1000))
+    expect(room.state.harvest).toBe(0)
+    expect(room.state.lastHarvest).toBeNull()
+  })
+
+  it('a cesta acumula de rodada em rodada; a contagem da rodada recomeça', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_rhythm', rhythm: 'short' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS + RHYTHMS.short.finalBreakMs).record
+    expect(room.state.phase).toBe('ended')
+    expect(room.state.roundHarvest).toBe(4)
+    const again = T0 + FOCUS + RHYTHMS.short.finalBreakMs + 1000
+    room = must(apply(room, ids.Ana, { type: 'again' }, again))
+    expect(room.state.roundHarvest).toBe(0)
+    room = must(apply(room, ids.Bruno, { type: 'away', on: true }, again))
+    room = must(apply(room, ids.Ana, { type: 'start' }, again))
+    room = tick(room, again + FOCUS).record
+    expect(room.state.harvest).toBe(7)
+    expect(room.state.roundHarvest).toBe(3)
+  })
+
+  it('sala guardada antes da colheita começa a cesta do zero', () => {
+    const { record, ids } = fourPeople()
+    const old = structuredClone(record)
+    delete old.state.harvest
+    delete old.state.roundHarvest
+    delete old.state.lastHarvest
+    let room = must(apply(old, ids.Ana, { type: 'start' }, T0))
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.harvest).toBe(4)
+    expect(room.state.roundHarvest).toBe(4)
   })
 })
 

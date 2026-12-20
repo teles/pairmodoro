@@ -8,6 +8,7 @@ import { useCopied } from '../../room/hooks'
 import { longDuration, shortDuration, summaryText, unique } from '../../room/view'
 import { HabitCard, JoinHabitCard } from '../Habits'
 import type { PhaseProps } from './context'
+import { RoundHarvest } from './Harvest'
 import { RatingCard } from './RatingCard'
 
 /** Fim da sessão: quanto o grupo focou, o que cada pessoa fez, se a meta saiu e, na sala de um hábito, como ele ficou. */
@@ -32,6 +33,8 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
           {t.ended.chip}
         </Chip>
         <h1 className="title mt-4 text-4xl sm:text-5xl">{t.ended.title(state.cycle, longDuration(state.focusedMs, t))}</h1>
+
+        <RoundHarvest state={state} className="mt-6" />
 
         {/* Sala fixa de um hábito deste navegador: como ficou o hábito com esta sessão. */}
         {habit && <HabitCard habit={habit} now={now} highlight className="mt-6" />}

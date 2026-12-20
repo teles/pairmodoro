@@ -43,10 +43,19 @@ vai para o cabeçalho.
 duas últimas semanas em quadradinhos. O botão do cartão abre a sala fixa do hábito, com o nome dele como meta; se
 ela expirou ou ainda não existe, cria outra (sessão curta, ou a longa quando a meta é de 4). A
 sala é uma sala comum: dá para mandar o link para alguém fazer junto. Conta como pomodoro do
-hábito o foco que termina pelo relógio com a pessoa na sala; pular para a pausa ou encerrar no
+hábito o foco colhido pela pessoa (veja a colheita abaixo); pular para a pausa ou encerrar no
 meio não conta. A sala conta isso por pessoa (`focusCount` em `shared/room.ts`) e o navegador
 soma no hábito daquela sala (`src/room/habits.ts`). Os hábitos ficam só no navegador, sem conta:
 somem se ele for limpo e não passam do celular para o computador.
+
+**Colheita da sala.** Cada foco que termina pelo relógio põe na cesta da sala um tomate por
+pessoa que fez o foco junto: estava na sala no fim, sem "Volto já", e entrou até a metade do
+foco. Quem caiu há menos de 2 minutos ainda guarda o lugar e colhe também. Quem chega na segunda
+metade colhe a partir do próximo foco. No foco, a cesta fica discreta embaixo de quem está na
+sala, com o tomate do foco amadurecendo conforme o relógio. Na pausa aparece quem colheu, e no
+fim da sessão, quantos tomates a rodada colheu. A cesta acumula enquanto a sala existir e não
+mostra o total de cada pessoa, para não virar ranking (`harvest`, `roundHarvest` e
+`lastHarvest` no estado).
 
 Quem entra na sala fixa do hábito de outra pessoa vê, no fim da sessão, o cartão "Fazer junto
 todo dia": um toque cria o mesmo hábito neste navegador, ligado à mesma sala, e o que a pessoa

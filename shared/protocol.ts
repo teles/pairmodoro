@@ -126,12 +126,30 @@ export interface Member {
   /** Avaliação da sessão na tela final. Salas guardadas antes dela não têm o campo. */
   feedback?: Feedback | null
   /**
-   * Focos que terminaram pelo relógio com a pessoa na sala (conectada e sem "Volto já"),
-   * desde que ela entrou. É o que os hábitos contam. Salas guardadas antes não têm o campo.
+   * Focos que a pessoa colheu desde que entrou: os que terminaram pelo relógio com ela na
+   * sala, sem "Volto já" e tendo entrado até a metade deles. É o que os hábitos contam.
+   * Salas guardadas antes não têm o campo.
    */
   focusCount?: number
+  /** Entrou no foco atual depois da metade: este foco não conta para ela. Some quando o foco acaba. */
+  lateForFocus?: boolean
   joinedAt: number
   log: CycleLog[]
+}
+
+/** Quem colheu um tomate no fim de um foco. Guarda nome e cor porque a pessoa pode sair na pausa. */
+export interface HarvestPicker {
+  id: string
+  name: string
+  color: AvatarColor
+}
+
+/** A colheita do último foco, mostrada na pausa. */
+export interface Harvest {
+  cycle: number
+  pickers: HarvestPicker[]
+  /** Todo mundo que estava na sala no fim colheu, e eram pelo menos duas pessoas. */
+  everyone: boolean
 }
 
 export interface ChatMessage {
@@ -177,6 +195,15 @@ export interface RoomState {
   restedMs: number
   /** Sala fixa de um hábito: quem entra pode fazer dela um hábito seu. Salas antigas não têm o campo. */
   habit?: boolean
+  /**
+   * Cesta da sala: um tomate por pessoa em cada foco colhido. Acumula enquanto a sala
+   * existir, de rodada em rodada. Salas guardadas antes não têm os campos da colheita.
+   */
+  harvest?: number
+  /** Tomates colhidos na rodada atual. Zera no "Começar". */
+  roundHarvest?: number
+  /** Colheita do último foco. Só existe na pausa que vem logo depois dele. */
+  lastHarvest?: Harvest | null
 }
 
 export type ClientEvent =

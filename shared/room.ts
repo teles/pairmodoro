@@ -103,6 +103,9 @@ export function createRoom(input: {
       requests: [],
       focusedMs: 0,
       restedMs: 0,
+      harvest: 0,
+      roundHarvest: 0,
+      lastHarvest: null,
       ...(input.habit ? { habit: true } : {}),
     },
   }
@@ -223,6 +226,9 @@ export function join(
       joinedAt: now,
       log: [],
     }
+    if (state.phase === 'focus' && remainingMs(state, now) < RHYTHMS[state.rhythm].focusMs / 2) {
+      member.lateForFocus = true
+    }
     state.members.push(member)
     record.keys[hello.key] = member.id
   }
@@ -283,10 +289,12 @@ function startFocus(state: RoomState, cycle: number, at: number): void {
   state.phaseEndsAt = at + rhythm.focusMs
   state.paused = null
   state.requests = []
+  state.lastHarvest = null
   for (const member of state.members) {
     // Quem marcou "continuo no próximo" mantém a tarefa; o resto recomeça em aberto.
     member.taskDone = false
     member.checkin = null
+    member.lateForFocus = false
   }
 }
 
@@ -297,19 +305,41 @@ function endSession(state: RoomState, at: number): void {
   state.paused = null
   state.requests = []
   state.chat = []
+  state.lastHarvest = null
+  for (const member of state.members) member.lateForFocus = false
+}
+
+/**
+ * Colhe quem fez o foco junto: estava na sala no fim, sem "Volto já", e entrou até a metade
+ * do foco. Quem caiu há pouco ainda guarda o lugar na sala e colhe também: a conexão pode ter
+ * falhado justo no fim.
+ */
+function picksTomato(member: Member, at: number): boolean {
+  if (member.away || member.lateForFocus) return false
+  if (member.connected) return true
+  return member.disconnectedAt !== null && member.disconnectedAt + DISCONNECT_GRACE_MS > at
 }
 
 /**
  * Todo foco termina numa pausa; depois do último, ela é a pausa final (a longa, na sessão longa).
- * `byClock`: o foco chegou ao fim do tempo. Só esse conta como foco completo de quem está na sala;
- * pular para a pausa não conta.
+ * `byClock`: o foco chegou ao fim do tempo. Só esse é colhido: cada pessoa que fez o foco junto
+ * põe um tomate na cesta e soma um foco completo. Pular para a pausa não colhe nada.
  */
 function endFocus(state: RoomState, at: number, byClock: boolean): void {
   if (byClock) {
-    for (const member of state.members) {
-      if (member.connected && !member.away) member.focusCount = (member.focusCount ?? 0) + 1
+    const pickers = state.members.filter((member) => picksTomato(member, at))
+    for (const member of pickers) member.focusCount = (member.focusCount ?? 0) + 1
+    state.harvest = (state.harvest ?? 0) + pickers.length
+    state.roundHarvest = (state.roundHarvest ?? 0) + pickers.length
+    state.lastHarvest = {
+      cycle: state.cycle,
+      pickers: pickers.map(({ id, name, color }) => ({ id, name, color })),
+      everyone: pickers.length >= 2 && pickers.length === state.members.length,
     }
+  } else {
+    state.lastHarvest = null
   }
+  for (const member of state.members) member.lateForFocus = false
   writeLogs(state)
   closeFocusClock(state, at)
   state.phase = 'break'
@@ -337,10 +367,13 @@ function resetToLobby(state: RoomState): void {
   state.goalResult = null
   state.focusedMs = 0
   state.restedMs = 0
+  state.roundHarvest = 0
+  state.lastHarvest = null
   for (const member of state.members) {
     member.taskDone = false
     member.checkin = null
     member.feedback = null
+    member.lateForFocus = false
     member.log = []
   }
 }
@@ -415,6 +448,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
       state.focusedMs = 0
       state.restedMs = 0
       state.goalResult = null
+      state.roundHarvest = 0
       for (const member of state.members) member.log = []
       startFocus(state, 1, now)
       return done()
