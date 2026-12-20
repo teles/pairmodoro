@@ -435,6 +435,34 @@ describe('Ajustes', () => {
     expect(onAmbient).toHaveBeenCalledWith({ on: true, kind: 'cafe', volume: 0.5 })
   })
 
+  it('no computador é um menu sob o botão: a página segue rolando', async () => {
+    const { user } = open('Bruno', new Scenario())
+    await user.click(button('Ajustes'))
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('no celular trava o fundo, embaça a página e fecha ao tocar fora do painel', async () => {
+    // Só a consulta de tela estreita responde que sim; a do tema escuro, não.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: query.includes('max-width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      const { user, container } = open('Bruno', new Scenario())
+      await user.click(button('Ajustes'))
+      expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+      expect(document.documentElement.style.overflow).toBe('hidden')
+      await user.click(container.querySelector('.scrim')!)
+      expect(screen.queryByRole('dialog', { name: 'Ajustes' })).not.toBeInTheDocument()
+      expect(document.documentElement.style.overflow).toBe('')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('desliga o som ambiente e muda o volume', async () => {
     const onAmbient = vi.fn()
     const ambient = { on: true, kind: 'rain' as const, volume: 0.5 }

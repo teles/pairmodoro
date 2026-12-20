@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { cx } from './cx'
+import { useScrollLock } from './scrollLock'
 
 export interface DialogProps {
   open: boolean
@@ -12,10 +13,15 @@ export interface DialogProps {
   sheet?: boolean
 }
 
-/** Diálogo modal sobre o `<dialog>` nativo: foco preso e Esc para fechar já vêm do navegador. */
+/**
+ * Diálogo modal sobre o `<dialog>` nativo: foco preso e Esc para fechar já vêm do navegador.
+ * A página atrás fica travada e embaçada (`dialog::backdrop` em index.css).
+ */
 export function Dialog({ open, onClose, title, children, actions, sheet = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // O <dialog> nativo prende o foco, mas não a rolagem: no celular o fundo rolava junto.
+  useScrollLock(open)
 
   useEffect(() => {
     const dialog = ref.current
@@ -34,7 +40,7 @@ export function Dialog({ open, onClose, title, children, actions, sheet = false 
         if (event.target === ref.current) onClose()
       }}
       className={cx(
-        'bg-surface p-0 text-ink shadow-float open:animate-pop',
+        'overscroll-contain bg-surface p-0 text-ink shadow-float open:animate-pop',
         sheet
           ? 'mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-none rounded-t-3xl sm:m-auto sm:w-[min(92vw,27rem)] sm:rounded-xl'
           : 'm-auto w-[min(92vw,27rem)] rounded-xl',

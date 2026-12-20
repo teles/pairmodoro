@@ -133,6 +133,14 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('trava a rolagem da página enquanto está aberto', () => {
+    const root = document.documentElement
+    const { rerender } = render(<Dialog open title="Novo hábito" onClose={() => {}} />)
+    expect(root.style.overflow).toBe('hidden')
+    rerender(<Dialog open={false} title="Novo hábito" onClose={() => {}} />)
+    expect(root.style.overflow).toBe('')
+  })
+
   it('avisa quando o navegador fecha o diálogo (tecla Esc)', () => {
     const onClose = vi.fn()
     render(<Dialog open title="Remover Bruno da sala?" onClose={onClose} />)

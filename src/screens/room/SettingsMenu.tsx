@@ -1,6 +1,6 @@
 import { SlidersHorizontal, Smartphone, Volume2 } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
-import { Button, Segmented, Switch, THEME_CHOICES, usePopover, useThemeChoice, type ThemeChoice } from '../../design'
+import { Button, isNarrow, Segmented, Switch, THEME_CHOICES, usePopover, useScrollLock, useThemeChoice, type ThemeChoice } from '../../design'
 import { useT } from '../../i18n'
 import type { AmbientKind, AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
@@ -33,6 +33,9 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
   const closedToo = usePushAvailable()
   const panel = useRef<HTMLDivElement>(null)
   const id = useId()
+  // No celular o painel cobre a largura da tela, como uma folha: o fundo trava, como num diálogo.
+  // No computador ele é um menu sob o botão, e a página segue rolando.
+  useScrollLock(open && isNarrow())
 
   // Ao abrir, o foco vai para o painel, para o leitor de tela anunciar "Ajustes".
   useEffect(() => {
@@ -55,6 +58,10 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
         <span className="max-md:sr-only">{t.common.settings}</span>
       </Button>
 
+      {open && (
+        // Só no celular. Tocar fora do painel cai aqui e fecha, como o clique fora no computador.
+        <div aria-hidden="true" className="scrim fixed inset-0 z-30 sm:hidden" onClick={() => setOpen(false)} />
+      )}
       {open && (
         <div
           ref={panel}
