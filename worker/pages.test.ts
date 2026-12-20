@@ -32,6 +32,13 @@ describe('páginas fora da API', () => {
     expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'")
   })
 
+  it('/new recebe a página, fora da busca: abrir esse endereço cria uma sala', async () => {
+    const { get } = setup()
+    const response = await get('/new')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  })
+
   it('endereço desconhecido também recebe a página, que mostra o "não encontrado"', async () => {
     const { get, assets } = setup()
     const response = await get('/qualquer-coisa', { method: 'HEAD' })

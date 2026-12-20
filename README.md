@@ -25,6 +25,10 @@ O ícone da aba acompanha o relógio: o tomate vai enchendo de baixo para cima c
 passa, vermelho no foco, laranja na pausa e cinza com o foco pausado. Dá para ver o tempo sem
 voltar para a aba (`src/room/favicon.ts`, desenhado no navegador).
 
+Abrir `pairmodoro.com/new` já cria uma sala com o padrão da página inicial (sessão longa) e
+entra nela: quem já tem apelido cai direto na sala; quem não tem passa pela antessala. Serve
+para favorito ou atalho. Buscadores ficam de fora desse endereço (`robots.txt` e `noindex`).
+
 **Hábitos.** Na página inicial dá para criar até três hábitos, como "Leitura · 1 pomodoro por
 dia". Cada cartão mostra se o dia de hoje está feito, quantos dias seguidos e as duas últimas
 semanas em quadradinhos. O "Começar" abre a sala fixa do hábito, com o nome dele como meta; se
@@ -280,7 +284,7 @@ O código está em `worker/metrics.ts`.
   aparelho. A política de conteúdo continua fechada.
 - **O que vai:** o tipo do acontecimento e números (ciclo, pessoas presentes, ritmo, minutos
   de foco, nota da sessão). A sala criada diz de onde veio: do site, do "Começar" de um hábito
-  (`source: habit`) ou do Slack.
+  (`source: habit`), do endereço /new (`source: new`) ou do Slack.
 - **A nota é só de quem deu:** ela fica no servidor, fora do estado que vai para a sala, então
   ninguém vê a nota dos outros, nem pelo navegador.
 - **O que nunca vai:** endereço e nome da sala, apelidos, metas, tarefas, texto do chat e IP.

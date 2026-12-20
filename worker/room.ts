@@ -51,8 +51,8 @@ export interface NewRoom {
   rhythm: RhythmId
   ownerKey: string
   goal?: string
-  /** De onde veio o pedido, para a medição. `habit`: o "Começar" de um hábito, no site. */
-  source?: 'site' | 'habit' | IntegrationKind
+  /** De onde veio o pedido, para a medição. `habit`: o "Começar" de um hábito; `new`: o endereço /new. */
+  source?: 'site' | 'habit' | 'new' | IntegrationKind
   /** Quem pediu, para a medição. Sem ela, vale a `ownerKey`. */
   metricKey?: string
 }

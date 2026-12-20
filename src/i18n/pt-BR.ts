@@ -327,6 +327,10 @@ export const ptBR = {
     notifyDenied: 'Bloqueados neste navegador. Dá para liberar nas configurações do site.',
     theme: 'Tema',
   },
+  newRoom: {
+    creating: 'Criando sua sala…',
+    errorTitle: 'Não deu para criar a sala',
+  },
   habits: {
     title: 'Seus hábitos',
     perDay: (n: number) => (n === 1 ? '1 pomodoro por dia' : `${n} pomodoros por dia`),

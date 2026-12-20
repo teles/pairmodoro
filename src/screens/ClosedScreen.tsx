@@ -106,14 +106,29 @@ export function PageNotFound() {
   )
 }
 
-export function RoomLoading() {
+export function RoomLoading({ label }: { label?: string }) {
   const t = useT()
   return (
     <CenteredPage>
       <p role="status" className="flex items-center justify-center gap-3 py-16 font-bold text-ink-soft">
         <LoaderCircle className="size-5 animate-spin text-tomato" aria-hidden="true" />
-        {t.join.loading}
+        {label ?? t.join.loading}
       </p>
+    </CenteredPage>
+  )
+}
+
+/** O /new não conseguiu criar a sala (rede, limite de pedidos). */
+export function RoomCreateError({ onRetry }: { onRetry: () => void }) {
+  const t = useT()
+  return (
+    <CenteredPage>
+      <Message title={t.newRoom.errorTitle} body={t.closed.errorBody}>
+        <Button variant="primary" size="lg" onClick={onRetry}>
+          {t.closed.retry}
+        </Button>
+        <HomeButton label={t.common.home} />
+      </Message>
     </CenteredPage>
   )
 }

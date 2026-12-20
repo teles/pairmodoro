@@ -208,8 +208,8 @@ components:
           maxLength: 80
         source:
           type: string
-          description: De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito.
-          enum: [habit]
+          description: De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito; `new`, o endereço /new.
+          enum: [habit, new]
     CreatedRoom:
       type: object
       required: [slug, name]

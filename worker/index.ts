@@ -23,8 +23,8 @@ interface CreateRoomInput {
   locale: NameLocale
   ownerKey: string
   goal?: string
-  /** `habit`: a sala nasceu do botão "Começar" de um hábito, na página inicial. */
-  source?: 'habit'
+  /** `habit`: o "Começar" de um hábito, na página inicial. `new`: o endereço /new. */
+  source?: 'habit' | 'new'
 }
 
 async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRoomInput | null> {
@@ -44,7 +44,7 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
   if (typeof locale !== 'string' || !LOCALES.includes(locale as NameLocale)) return null
   if (!isValidKey(ownerKey)) return null
   if (goal !== undefined && (typeof goal !== 'string' || goal.length > MAX_GOAL_LENGTH)) return null
-  if (source !== undefined && source !== 'habit') return null
+  if (source !== undefined && source !== 'habit' && source !== 'new') return null
   return { rhythm, locale: locale as NameLocale, ownerKey, goal, source }
 }
 

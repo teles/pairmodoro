@@ -31,7 +31,7 @@ export function createHandlers(host: MockRoomHost) {
         LOCALES.includes(body.locale) &&
         isValidKey(body.ownerKey) &&
         (body.goal === undefined || (typeof body.goal === 'string' && body.goal.length <= MAX_GOAL_LENGTH)) &&
-        (body.source === undefined || body.source === 'habit')
+        (body.source === undefined || body.source === 'habit' || body.source === 'new')
       if (!valid) return error('invalid', 400)
 
       const created = host.create({

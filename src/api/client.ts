@@ -31,7 +31,7 @@ export async function createRoom(input: {
   locale: Locale
   ownerKey: string
   goal?: string
-  source?: 'habit'
+  source?: 'habit' | 'new'
 }): Promise<components['schemas']['CreatedRoom']> {
   try {
     const { data, error } = await client.POST('/api/rooms', { body: input })

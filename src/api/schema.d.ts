@@ -128,10 +128,10 @@ export interface components {
             /** @description Meta da sessão já definida na criação. O hábito manda o próprio nome. */
             goal?: string;
             /**
-             * @description De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito.
+             * @description De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito; `new`, o endereço /new.
              * @enum {string}
              */
-            source?: "habit";
+            source?: "habit" | "new";
         };
         CreatedRoom: {
             /** @example lontra-calma-k7m2xq */

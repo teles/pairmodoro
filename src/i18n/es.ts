@@ -310,6 +310,10 @@ export const es: Dictionary = {
     notifyDenied: 'Bloqueados en este navegador. Puedes permitirlos en la configuración del sitio.',
     theme: 'Tema',
   },
+  newRoom: {
+    creating: 'Creando tu sala…',
+    errorTitle: 'No se pudo crear la sala',
+  },
   habits: {
     title: 'Tus hábitos',
     perDay: (n) => (n === 1 ? '1 pomodoro al día' : `${n} pomodoros al día`),
