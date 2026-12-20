@@ -113,7 +113,7 @@ export class Room extends DurableObject<Env> {
       if (!isExpired(existing, now)) return false
       await this.destroy()
     }
-    const record = createRoom({ ...input, now })
+    const record = createRoom({ ...input, habit: input.source === 'habit', now })
     this.store(record, now)
     await this.schedule(record)
     this.report(

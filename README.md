@@ -39,6 +39,10 @@ meio não conta. A sala conta isso por pessoa (`focusCount` em `shared/room.ts`)
 soma no hábito daquela sala (`src/room/habits.ts`). Os hábitos ficam só no navegador, sem conta:
 somem se ele for limpo e não passam do celular para o computador.
 
+Quem entra na sala fixa do hábito de outra pessoa vê, no fim da sessão, o cartão "Fazer junto
+todo dia": um toque cria o mesmo hábito neste navegador, ligado à mesma sala, e o que a pessoa
+acabou de focar já conta. A sala sabe que é de um hábito pelo campo `habit` do estado.
+
 **Mini janela.** No Chrome e no Edge do computador, um botão no cabeçalho da sala abre uma
 janelinha que fica por cima das outras, com a fase, o relógio, o ciclo e, para quem mexe no
 timer, pausar e retomar (`src/room/pip.ts`). Nos outros navegadores o botão não aparece.

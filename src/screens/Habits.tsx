@@ -1,9 +1,9 @@
-import { Check, ChevronRight, Pencil, Play, Plus } from 'lucide-react'
+import { Check, ChevronRight, Pencil, Play, Plus, Users } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
 import { RHYTHMS, type RhythmId } from '@shared/protocol'
 import { createRoom, getRoomPreview } from '../api/client'
-import { Button, Chip, cx, Dialog, Segmented, TextField } from '../design'
+import { Button, Card, Chip, cx, Dialog, Segmented, TextField } from '../design'
 import { useI18n, useT } from '../i18n'
 import {
   addHabit,
@@ -15,6 +15,7 @@ import {
   MAX_HABIT_NAME,
   MAX_HABITS,
   MAX_PER_DAY,
+  recordHabitProgress,
   removeHabit,
   streak,
   today,
@@ -102,10 +103,18 @@ export function HabitCard({ habit, now, action, onEdit, highlight = false, class
   )
 }
 
+interface HabitDialogProps {
+  habit: Habit | null
+  onClose: () => void
+  /** Nome sugerido para um hábito novo, como a meta da sala de outra pessoa. */
+  initialName?: string
+  onCreated?: (habit: Habit) => void
+}
+
 /** Criar ou editar um hábito. Montado a cada abertura, para começar do que está guardado. */
-function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
+function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialogProps) {
   const t = useT()
-  const [name, setName] = useState(habit?.name ?? '')
+  const [name, setName] = useState(habit?.name ?? initialName.slice(0, MAX_HABIT_NAME))
   const [perDay, setPerDay] = useState(String(habit?.perDay ?? 1))
   const [missing, setMissing] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -115,7 +124,10 @@ function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose: () => v
     if (!name.trim()) return setMissing(true)
     const input = { name, perDay: Number(perDay) }
     if (habit) editHabit(habit.id, input)
-    else addHabit(input)
+    else {
+      const saved = addHabit(input)
+      if (saved) onCreated?.(saved)
+    }
     onClose()
   }
 
@@ -180,6 +192,55 @@ function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose: () => v
         </form>
       )}
     </Dialog>
+  )
+}
+
+export interface JoinHabitCardProps {
+  room: { slug: string; name: string; goal: string }
+  /** Quem está vendo, na sala: o foco que a pessoa já fez nela conta no hábito novo. */
+  memberId: string
+  focusCount: number
+  className?: string
+}
+
+/**
+ * Na sala fixa do hábito de outra pessoa: faz dela um hábito deste navegador também. O
+ * hábito novo fica ligado à mesma sala, e o que a pessoa já focou nela hoje já conta.
+ */
+export function JoinHabitCard({ room, memberId, focusCount, className }: JoinHabitCardProps) {
+  const t = useT()
+  const habits = useHabits()
+  const [open, setOpen] = useState(false)
+  const dialog = open && (
+    <HabitDialog
+      habit={null}
+      initialName={room.goal}
+      onClose={() => setOpen(false)}
+      onCreated={(habit) => {
+        linkHabitRoom(habit.id, room)
+        recordHabitProgress(room.slug, memberId, focusCount)
+      }}
+    />
+  )
+  // Com o hábito criado, o cartão some, mas o diálogo fica aberto até a pessoa fechar.
+  if (habits.length >= MAX_HABITS || habits.some((habit) => habit.room?.slug === room.slug)) return dialog || null
+
+  return (
+    <Card className={className}>
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tomato-tint text-tomato">
+          <Users className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-extrabold">{t.habits.joinTitle}</h2>
+          <p className="mt-1 text-sm text-ink-soft text-pretty">{t.habits.joinBody(room.goal)}</p>
+          <Button variant="primary" className="mt-4 !rounded-xl" onClick={() => setOpen(true)}>
+            {t.habits.joinCta}
+          </Button>
+        </div>
+      </div>
+      {dialog}
+    </Card>
   )
 }
 

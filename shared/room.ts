@@ -74,6 +74,8 @@ export function createRoom(input: {
   now: number
   /** Meta já definida na criação (pelo Slack, por exemplo). */
   goal?: string
+  /** A sala nasceu do "Começar" de um hábito. */
+  habit?: boolean
 }): RoomRecord {
   return {
     ownerKey: input.ownerKey,
@@ -101,6 +103,7 @@ export function createRoom(input: {
       requests: [],
       focusedMs: 0,
       restedMs: 0,
+      ...(input.habit ? { habit: true } : {}),
     },
   }
 }

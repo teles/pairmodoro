@@ -6,7 +6,7 @@ import { useT } from '../../i18n'
 import { useHabitForRoom } from '../../room/habits'
 import { useCopied } from '../../room/hooks'
 import { longDuration, shortDuration, summaryText, unique } from '../../room/view'
-import { HabitCard } from '../Habits'
+import { HabitCard, JoinHabitCard } from '../Habits'
 import type { PhaseProps } from './context'
 import { RatingCard } from './RatingCard'
 
@@ -35,6 +35,15 @@ export function EndedPhase({ view, send, offline }: PhaseProps) {
 
         {/* Sala fixa de um hábito deste navegador: como ficou o hábito com esta sessão. */}
         {habit && <HabitCard habit={habit} now={now} highlight className="mt-6" />}
+        {/* Sala fixa do hábito de outra pessoa: dá para fazer dela um hábito seu. */}
+        {!habit && state.habit && state.goal && (
+          <JoinHabitCard
+            room={{ slug: state.slug, name: state.name, goal: state.goal }}
+            memberId={view.me.id}
+            focusCount={view.me.focusCount ?? 0}
+            className="mt-6"
+          />
+        )}
 
         <RatingCard me={view.me} send={send} offline={offline} />
 

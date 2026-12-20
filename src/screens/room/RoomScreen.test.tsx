@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
-import { addHabit, linkHabitRoom, recordHabitProgress } from '../../room/habits'
+import { addHabit, linkHabitRoom, loadHabits, recordHabitProgress } from '../../room/habits'
 import { renderApp } from '../../test/render'
 import { Scenario } from '../../test/scenario'
 import { RoomScreen, type RoomScreenProps } from './RoomScreen'
@@ -285,9 +285,29 @@ describe('Fim da sessão', () => {
     expect(card).toHaveTextContent('1 dia seguido')
   })
 
+  it('na sala do hábito de outra pessoa, dá para criar o seu, ligado à mesma sala', async () => {
+    const scenario = new Scenario().ended()
+    scenario.record.state.habit = true
+    const { user } = open('Bruno', scenario)
+    expect(screen.getByRole('heading', { name: 'Fazer junto todo dia' })).toBeInTheDocument()
+    await user.click(button('Criar meu hábito'))
+    const dialog = screen.getByRole('dialog', { name: 'Novo hábito' })
+    expect(within(dialog).getByRole('textbox', { name: 'Nome' })).toHaveValue('Fechar o fluxo de checkout')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar hábito' }))
+
+    const habits = loadHabits()
+    expect(habits).toHaveLength(1)
+    expect(habits[0].room).toEqual({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma' })
+    // Os 4 focos que Bruno fez nesta sessão já contam hoje.
+    expect(Object.values(habits[0].days)).toEqual([4])
+    expect(screen.queryByRole('heading', { name: 'Fazer junto todo dia' })).not.toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('Feito hoje')
+  })
+
   it('fora da sala de um hábito, nada de hábito', () => {
     open('Ana', new Scenario().ended())
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Fazer junto todo dia' })).not.toBeInTheDocument()
   })
 
   it('só o admin responde se a meta foi atingida e começa outra rodada', async () => {

@@ -108,7 +108,7 @@ export class MockRoomHost {
     this.schedule()
   }
 
-  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string; goal?: string }): {
+  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string; goal?: string; habit?: boolean }): {
     slug: string
     name: string
   } | null {
@@ -119,6 +119,7 @@ export class MockRoomHost {
         rhythm: input.rhythm,
         ownerKey: input.ownerKey,
         goal: input.goal,
+        habit: input.habit,
         now: this.now(),
       })
       this.write(record)

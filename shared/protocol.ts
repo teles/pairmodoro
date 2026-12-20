@@ -175,6 +175,8 @@ export interface RoomState {
   requests: RoomRequest[]
   focusedMs: number
   restedMs: number
+  /** Sala fixa de um hábito: quem entra pode fazer dela um hábito seu. Salas antigas não têm o campo. */
+  habit?: boolean
 }
 
 export type ClientEvent =

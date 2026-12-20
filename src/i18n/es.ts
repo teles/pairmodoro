@@ -344,6 +344,10 @@ export const es: Dictionary = {
     remove: 'Borrar hábito',
     removeConfirm: (name) => `¿Borrar "${name}" y su historial de este dispositivo?`,
     removeYes: 'Borrar',
+    joinTitle: 'Hacerlo juntos cada día',
+    joinBody: (name: string) =>
+      `Esta sala es de un hábito diario: ${name}. Crea el tuyo y vuelve por el mismo enlace, con tu propia racha.`,
+    joinCta: 'Crear mi hábito',
   },
   legal: {
     privacy: 'Privacidad',

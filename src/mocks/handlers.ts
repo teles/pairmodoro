@@ -39,6 +39,7 @@ export function createHandlers(host: MockRoomHost) {
         locale: body.locale as Schemas['Locale'],
         ownerKey: body.ownerKey as string,
         goal: body.goal,
+        habit: body.source === 'habit',
       })
       if (!created) return error('unavailable', 503)
       return HttpResponse.json(created satisfies Schemas['CreatedRoom'], { status: 201 })

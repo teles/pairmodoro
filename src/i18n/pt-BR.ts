@@ -361,6 +361,10 @@ export const ptBR = {
     remove: 'Apagar hábito',
     removeConfirm: (name: string) => `Apagar "${name}" e o histórico dele deste aparelho?`,
     removeYes: 'Apagar',
+    joinTitle: 'Fazer junto todo dia',
+    joinBody: (name: string) =>
+      `Esta sala é de um hábito diário: ${name}. Crie o seu e volte pelo mesmo link, com a sua própria sequência de dias.`,
+    joinCta: 'Criar meu hábito',
   },
   legal: {
     privacy: 'Privacidade',
