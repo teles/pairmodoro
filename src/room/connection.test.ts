@@ -342,16 +342,43 @@ describe('acerto do relógio', () => {
     expect(latest().syncs).toHaveLength(1)
   })
 
-  it('a aba que volta acerta de novo, no máximo a cada 30 s', () => {
+  it('a aba que volta depois de 2 minutos escondida mede de novo', () => {
     const t = timed()
     t.connection.connect()
     latest().open()
     for (let i = 0; i < 4; i += 1) t.answer(50, 50)
 
-    t.connection.resync()
+    t.connection.visibility(false, 1_000_000)
+    t.connection.visibility(true, 1_000_000 + 2 * 60_000)
+    expect(latest().syncs).toHaveLength(5)
+  })
+
+  it('quem só alterna de janela não gasta mensagens', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+
+    // Sessenta trocas de 20 s escondida: nenhuma medição a mais.
+    let wall = 1_000_000
+    for (let i = 0; i < 60; i += 1) {
+      t.connection.visibility(false, wall)
+      wall += 20_000
+      t.connection.visibility(true, wall)
+      wall += 10_000
+    }
     expect(latest().syncs).toHaveLength(4)
-    t.walk(31_000)
-    t.connection.resync()
+  })
+
+  it('conta o tempo escondida pelo relógio do sistema, que anda com o computador dormindo', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+
+    // O relógio local não andou nada (`t.walk` não foi chamado), mas o do sistema andou 1 hora.
+    t.connection.visibility(false, 1_000_000)
+    t.connection.visibility(true, 1_000_000 + 60 * 60_000)
     expect(latest().syncs).toHaveLength(5)
   })
 
@@ -372,12 +399,14 @@ describe('acerto do relógio', () => {
     expect(t.error()).toBe(0)
   })
 
-  it('mede de novo a cada 10 minutos', async () => {
-    const t = timed({ pingMs: 60 * 60_000 })
+  it('mede de novo a cada 30 minutos', async () => {
+    const t = timed({ pingMs: 2 * 60 * 60_000 })
     t.connection.connect()
     latest().open()
     for (let i = 0; i < 4; i += 1) t.answer(50, 50)
-    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1)
+    expect(latest().syncs).toHaveLength(4)
+    await vi.advanceTimersByTimeAsync(1)
     expect(latest().syncs).toHaveLength(5)
   })
 

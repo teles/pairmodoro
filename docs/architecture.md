@@ -68,14 +68,15 @@ sequenceDiagram
 
 - The count runs on `performance.now()`, which doesn't jump when the system clock is adjusted.
   It can stop while a laptop sleeps, so the browser measures again on every reconnect, when the
-  tab comes back (at most every 30 s), every 10 minutes, and right away when a state shows the
-  estimate fell behind (`src/room/clock.ts`).
+  tab comes back after 2 minutes or more hidden, every 30 minutes, and right away when a state
+  shows the estimate fell behind (`src/room/clock.ts`).
 - The screen updates on the second boundaries of the countdown, not at a moment of each
   browser's own, so everyone sees the number change together.
 - The turn sound plays at `phaseEndsAt` on the corrected clock. The room's state then confirms
   the phase and changes the screen and the notification; the sound doesn't repeat.
 - `ping` is still answered by the runtime without waking the room. `sync` wakes it, but only a
-  few times per connection, and the answer skips storage.
+  few times per connection (about 20 messages per person in a 2-hour session), and the answer
+  skips storage, so it costs a millisecond or so of Durable Object time.
 
 Everyone sees the same number, a reload lands on the right second, and phases change on the
 Durable Object alarm even with every tab closed.
