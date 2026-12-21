@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  Fonte do cartão de convite do link de uma sala (public/og-room-{idioma}.png, 1200 x 630), que
+  o Worker põe na prévia dos endereços /r/ (worker/room-card.ts). Desenho no Stitch: telas
+  "Pairmodoro - Prévia do link da sala (1200x630, ...)". Para gerar de novo, com o Chrome
+  instalado e a partir da raiz do projeto:
+
+    for lang in pt-BR en es; do
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+        --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 \
+        --screenshot="$PWD/public/og-room-$lang.png" "file://$PWD/scripts/og-room.html?lang=$lang"
+    done
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Manrope'; src: url('../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-style: normal; }
+  @font-face { font-family: 'Bricolage Grotesque'; src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2'); font-weight: 200 800; font-style: normal; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #F4442E; color: #fff; font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
+  .logo { position: absolute; left: 80px; top: 74px; display: flex; align-items: center; gap: 16px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .logo svg { width: 74px; height: 48px; overflow: visible; }
+  h1 { position: absolute; left: 80px; top: 0; bottom: 0; margin: auto 0; height: fit-content; width: 600px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 92px; line-height: 1.02; font-weight: 800; letter-spacing: -0.025em; }
+  .sub { position: absolute; left: 80px; bottom: 72px; font-size: 32px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+  .dial { position: absolute; right: 84px; top: 105px; width: 420px; height: 420px; }
+  .dial svg { width: 100%; height: 100%; display: block; }
+  .time { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Bricolage Grotesque', sans-serif; font-size: 118px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; padding-bottom: 34px; }
+  .people { position: absolute; left: 0; right: 0; bottom: 92px; display: flex; justify-content: center; }
+  .people span { width: 50px; height: 50px; border-radius: 50%; border: 4px solid #fff; margin-left: -12px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; }
+  .people span:first-child { margin-left: 0; }
+  /* A vaga de quem recebeu o convite: borda tracejada e um "+", sem cor de pessoa. */
+  .people .seat { border-style: dashed; background: #F4442E; margin-left: 4px; font-size: 30px; font-weight: 700; line-height: 1; }
+</style>
+</head>
+<body>
+  <div class="logo">
+    <!-- O par do logo sobre o tomate: tomates brancos e folhas com contorno branco (src/design/Logo.tsx). -->
+    <svg viewBox="6 24 108 70" aria-hidden="true">
+      <g fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round">
+        <rect x="57.4" y="26" width="5.2" height="20" rx="2.6"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-150) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-30) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(165) scale(1.05)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(15) scale(1.05)"/>
+      </g>
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#fff" transform="translate(33.5 73) scale(0.565) translate(-60 -75)"/>
+      <path d="M60 41C83 35 106 46 106 72C106 97 87 110 60 110C33 110 14 97 14 72C14 46 37 35 60 41Z" fill="#fff" transform="translate(86.5 73) scale(0.565) translate(-60 -75)"/>
+      <g fill="#2E7D32">
+        <rect x="57.4" y="26" width="5.2" height="20" rx="2.6"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-150) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(-30) scale(0.9)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(165) scale(1.05)"/>
+        <path d="M0 0C8-8.5 21-8.5 29 0C21 8.5 8 8.5 0 0Z" transform="translate(60 45) rotate(15) scale(1.05)"/>
+      </g>
+    </svg>
+    Pairmodoro
+  </div>
+  <h1 id="title">Bora focar junto?</h1>
+  <p class="sub" id="sub">Chamaram você para uma sala. Entre pelo link.</p>
+  <div class="dial">
+    <!-- O relógio na antessala: anel cheio, a sala ainda não começou. -->
+    <svg viewBox="0 0 420 420" aria-hidden="true">
+      <circle cx="210" cy="210" r="192" fill="none" stroke="#fff" stroke-width="20"/>
+    </svg>
+    <div class="time">25:00</div>
+    <div class="people">
+      <span style="background:#006190">A</span><span style="background:#7c3aed">L</span><span style="background:#16a34a">M</span><span class="seat">+</span>
+    </div>
+  </div>
+  <script>
+    const TEXTS = {
+      'pt-BR': ['Bora focar junto?', 'Chamaram você para uma sala. Entre pelo link.'],
+      en: ['Want to focus together?', 'You’re invited to a room. Join through the link.'],
+      es: ['¿Nos concentramos juntos?', 'Te invitaron a una sala. Entra con el enlace.'],
+    }
+    const lang = new URLSearchParams(location.search).get('lang') || 'pt-BR'
+    const [title, sub] = TEXTS[lang] || TEXTS['pt-BR']
+    document.documentElement.lang = lang
+    document.getElementById('title').textContent = title
+    document.getElementById('sub').textContent = sub
+    // Título em no máximo duas linhas: o espanhol, mais comprido, diminui até caber.
+    const h1 = document.getElementById('title')
+    let size = 92
+    while (h1.getBoundingClientRect().height > size * 1.02 * 2 + 4 && size > 60) h1.style.fontSize = `${(size -= 2)}px`
+  </script>
+</body>
+</html>

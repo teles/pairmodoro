@@ -381,21 +381,34 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
       (page.headers.get('content-security-policy') ?? '') === csp,
     show(Object.fromEntries(page.headers)),
   )
-  const card = /<meta\s+property="og:image"\s+content="([^"]+)"/.exec(page.text)?.[1] ?? ''
+  const tag = (text, key) => new RegExp(`<meta\\s+property="${key}"\\s+content="([^"]*)"`).exec(text)?.[1] ?? ''
+  const card = tag(page.text, 'og:image')
   check(
-    'o link da sala leva a prévia genérica do site, sem nada da sala',
-    page.text.includes('property="og:title"') && card.endsWith('/og.png') && !page.text.includes(slug) && !page.text.includes('property="og:url"'),
-    card || 'sem og:image',
+    'o link da sala leva a prévia da sala: o nome no título e o convite em português, sem endereço trocado',
+    tag(page.text, 'og:title') === `Sala ${created.data?.name} · Pairmodoro` &&
+      card === 'https://pairmodoro.com/og-room-pt-BR.png' &&
+      tag(page.text, 'og:locale') === 'pt_BR' &&
+      !page.text.includes('property="og:url"') &&
+      !page.headers.get('etag'),
+    `${tag(page.text, 'og:title')} / ${card || 'sem og:image'}`,
   )
-  const image = await api('GET', '/og.png')
+  const gone = await api('GET', `/r/${slug.replace(/-[^-]+$/, '-bbbbbb')}`)
   check(
-    'a imagem da prévia é servida como PNG e é a única liberada para outros sites',
-    image.status === 200 &&
-      image.type.includes('image/png') &&
-      !image.headers.get('cross-origin-resource-policy') &&
-      home.headers.get('cross-origin-resource-policy') === 'same-origin',
-    `${image.status} ${image.type} corp=${image.headers.get('cross-origin-resource-policy')} / site corp=${home.headers.get('cross-origin-resource-policy')}`,
+    'o link de uma sala que não existe fica com a prévia genérica do site',
+    gone.status === 200 && tag(gone.text, 'og:image').endsWith('/og.png'),
+    tag(gone.text, 'og:image') || 'sem og:image',
   )
+  for (const file of ['/og.png', '/og-room-pt-BR.png', '/og-room-en.png', '/og-room-es.png']) {
+    const image = await api('GET', file)
+    check(
+      `a imagem da prévia ${file} é servida como PNG e liberada para outros sites, ao contrário do resto`,
+      image.status === 200 &&
+        image.type.includes('image/png') &&
+        !image.headers.get('cross-origin-resource-policy') &&
+        home.headers.get('cross-origin-resource-policy') === 'same-origin',
+      `${image.status} ${image.type} corp=${image.headers.get('cross-origin-resource-policy')} / site corp=${home.headers.get('cross-origin-resource-policy')}`,
+    )
+  }
   const hidden = await api('GET', '/_headers')
   check('o arquivo de cabeçalhos não é publicado como página', !hidden.text.includes('Content-Security-Policy'), hidden.text.slice(0, 80))
 

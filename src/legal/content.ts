@@ -39,7 +39,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'Na sala',
           paragraphs: [
-            'A sala guarda o que as pessoas escrevem nela: apelidos, meta, tarefas, respostas de "como foi o foco" e o chat. Quem está na sala vê tudo isso. O chat só existe durante a pausa e some quando o foco começa.',
+            'A sala guarda o que as pessoas escrevem nela: apelidos, meta, tarefas, respostas de "como foi o foco" e o chat. Quem está na sala vê tudo isso. O chat só existe durante a pausa e some quando o foco começa. O link da sala colado no WhatsApp, no Slack e afins mostra na prévia o nome da sala e a meta, e nada de quem está nela.',
             'A nota da sessão fica no servidor e só quem deu a nota vê. A sala inteira é apagada 7 dias depois da última atividade.',
           ],
         },
@@ -148,7 +148,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'In the room',
           paragraphs: [
-            'A room keeps what people write in it: nicknames, goal, tasks, "how did your focus go" answers and the chat. Everyone in the room sees all of it. The chat only exists during the break and disappears when the focus starts.',
+            'A room keeps what people write in it: nicknames, goal, tasks, "how did your focus go" answers and the chat. Everyone in the room sees all of it. The chat only exists during the break and disappears when the focus starts. A room link pasted in WhatsApp, Slack and the like shows the room name and goal in its preview, and nothing about who is in it.',
             'Your session rating stays on the server and only you see it. The whole room is deleted 7 days after its last activity.',
           ],
         },
@@ -257,7 +257,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'En la sala',
           paragraphs: [
-            'La sala guarda lo que las personas escriben en ella: apodos, meta, tareas, respuestas de "cómo fue el foco" y el chat. Quien está en la sala ve todo eso. El chat solo existe durante la pausa y desaparece cuando empieza el foco.',
+            'La sala guarda lo que las personas escriben en ella: apodos, meta, tareas, respuestas de "cómo fue el foco" y el chat. Quien está en la sala ve todo eso. El chat solo existe durante la pausa y desaparece cuando empieza el foco. El enlace de la sala pegado en WhatsApp, Slack y similares muestra en la vista previa el nombre de la sala y la meta, y nada de quién está en ella.',
             'La nota de la sesión queda en el servidor y solo la ve quien la dio. La sala entera se borra 7 días después de la última actividad.',
           ],
         },

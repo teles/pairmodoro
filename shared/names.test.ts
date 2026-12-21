@@ -3,6 +3,7 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   isValidSlug,
+  nameLocale,
   randomCode,
   roomCandidates,
   roomName,
@@ -59,6 +60,21 @@ describe('nomes de sala', () => {
     expect(isValidSlug('k7m2xq')).toBe(false)
     expect(isValidSlug('Lontra-Calma-k7m2xq')).toBe(false)
     expect(isValidSlug(`${'a'.repeat(48)}-k7m2xq`)).toBe(false)
+  })
+})
+
+describe('idioma do nome da sala', () => {
+  it('reconhece o idioma pelo nome sorteado', () => {
+    expect(nameLocale('Lontra Calma')).toBe('pt-BR')
+    expect(nameLocale('Calm Otter')).toBe('en')
+    expect(nameLocale('Nutria Calma')).toBe('es')
+    expect(nameLocale('Sala do Teles')).toBeNull()
+  })
+
+  it('todo nome sorteado volta para o idioma em que saiu', () => {
+    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+      for (let i = 0; i < 200; i++) expect(nameLocale(roomName(locale))).toBe(locale)
+    }
   })
 })
 

@@ -78,6 +78,17 @@ const WORDS: Record<NameLocale, WordList> = {
   },
 }
 
+/**
+ * Idioma em que o nome da sala foi sorteado ("Lontra Calma" é português, "Calm Otter" é inglês).
+ * A sala não guarda o idioma: o nome basta, e vale também para as salas que já existem.
+ */
+export function nameLocale(name: string): NameLocale | null {
+  for (const [locale, words] of Object.entries(WORDS) as [NameLocale, WordList][]) {
+    if (words.animals.some((animal) => words.moods.some((mood) => words.compose(animal, mood) === name))) return locale
+  }
+  return null
+}
+
 export function slugify(name: string): string {
   return name
     .normalize('NFD')

@@ -137,7 +137,17 @@ once (`src/recover.ts`) instead of seeing it broken.
 
 ## Link preview
 
-Pasting the site or a room link in WhatsApp, Slack or Discord shows a card with a title, a
-description and `public/og.png`. The tags are in `index.html` and are the same on every route, so
-a room's card shows neither its name, its goal nor who is in it. The image is drawn in
-`scripts/og-image.html`, which has the command to regenerate it at the top.
+Pasting the site link in WhatsApp, Slack or Discord shows a card with a title, a description and
+`public/og.png`. The tags are in `index.html`, and the services that build the card read only
+them, without running the page's JavaScript.
+
+A room link gets its own card: the Worker serves `/r/{slug}` with the tags swapped
+(`worker/room-card.ts`). The title carries the room name, the description its goal and an
+invitation, and the image is an invite card (`public/og-room-{locale}.png`). All of it is in the
+language the room was created in, found from its name ("Lontra Calma" is Portuguese), so rooms
+need no new field. Nothing that changes by the minute goes in, like the phase or who is in the
+room, because WhatsApp keeps a card for days. A room that doesn't exist, a lookup over the limit
+or any error leaves the site's card, and the page itself never fails because of it.
+
+The images are drawn in `scripts/og-image.html` and `scripts/og-room.html`, which have the
+commands to regenerate them at the top.

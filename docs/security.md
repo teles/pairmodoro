@@ -12,6 +12,11 @@ takes them out of the room but doesn't stop them from coming back through it.
 **Each browser keeps its own key**, drawn on the first visit and never shown to other people. It
 tells the server who the admin is and gives a person their seat back when the page reloads.
 
+**A room link's preview shows its name and goal.** WhatsApp, Slack and the like build the card
+from the page the Worker serves for `/r/{slug}`. It carries the room name and goal, which anyone
+with the link already sees in the room preview, and nothing about the people in it. The lookup
+counts against the same per-IP limit as the API preview, and the goal goes in escaped, as text.
+
 **The Android app only hears the room address.** The planned Android app
 ([#7](https://github.com/teles/pairmodoro/issues/7)) opens this site in Chrome as a Trusted Web
 Activity, and its home screen widget follows a room.
