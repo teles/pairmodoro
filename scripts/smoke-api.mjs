@@ -191,9 +191,9 @@ class Client {
 }
 
 /** Cria a sala; se o limite por IP estiver ativo (rodada anterior com --burst), espera a janela passar. */
-async function createRoom(rhythm, ownerKey) {
+async function createRoom(rhythm, ownerKey, extra = {}) {
   for (let attempt = 0; ; attempt += 1) {
-    const created = await api('POST', '/api/rooms', { rhythm, locale: 'pt-BR', ownerKey })
+    const created = await api('POST', '/api/rooms', { rhythm, locale: 'pt-BR', ownerKey, ...extra })
     if (created.status !== 429 || attempt >= 7) return created
     console.log('          (limite de criação ativo: esperando 10 s)')
     await sleep(10_000)
@@ -217,6 +217,7 @@ async function main() {
     'corpo grande demais': { rhythm: 'long', locale: 'pt-BR', ownerKey, extra: 'x'.repeat(2000) },
     'meta longa demais': { rhythm: 'long', locale: 'pt-BR', ownerKey, goal: 'x'.repeat(81) },
     'origem desconhecida': { rhythm: 'long', locale: 'pt-BR', ownerKey, source: 'slack' },
+    'site de origem fora da lista': { rhythm: 'long', locale: 'pt-BR', ownerKey, origin: 'https://exemplo.com' },
   }
   for (const [name, body] of Object.entries(invalidBodies)) {
     const refused = await api('POST', '/api/rooms', body)
@@ -263,6 +264,10 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     `${created.status} ${created.text}`,
   )
   if (created.status !== 201) throw new Error('sem sala não dá para continuar')
+
+  // Quem chega pelo Product Hunt (ou outro site da lista) cria a sala com a origem junto.
+  const withOrigin = await createRoom('long', `smoke-origin-${randomUUID()}`, { origin: 'producthunt' })
+  check('POST /api/rooms aceita a origem da visita (origin: producthunt)', withOrigin.status === 201, `${withOrigin.status} ${withOrigin.text}`)
   console.log(`          sala: ${created.data.name} (/r/${slug})`)
   check('a resposta da criação não devolve a ownerKey', !created.text.includes(ownerKey))
   check(

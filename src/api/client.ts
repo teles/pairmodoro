@@ -1,12 +1,14 @@
 import createClient from 'openapi-fetch'
-import type { RhythmId } from '@shared/protocol'
+import type { Origin, RhythmId } from '@shared/protocol'
 import type { RoomPreview } from '@shared/preview'
+import { loadOrigin } from '../room/origin'
 import type { components, paths } from './schema'
 
 // O tipo gerado do OpenAPI e o tipo usado pelas regras da sala precisam bater.
 // Se um dos dois mudar sozinho, a linha abaixo deixa de compilar.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
 export const previewMatchesContract: Same<components['schemas']['RoomPreview'], RoomPreview> = true
+export const originsMatchContract: Same<NonNullable<components['schemas']['CreateRoomRequest']['origin']>, Origin> = true
 
 export type Locale = components['schemas']['Locale']
 export type ApiErrorCode = components['schemas']['Error']['error']
@@ -33,8 +35,10 @@ export async function createRoom(input: {
   goal?: string
   source?: 'habit' | 'new'
 }): Promise<components['schemas']['CreatedRoom']> {
+  // De onde veio a visita (Product Hunt, LinkedIn…), guardado na aba ao abrir o site.
+  const origin = loadOrigin()
   try {
-    const { data, error } = await client.POST('/api/rooms', { body: input })
+    const { data, error } = await client.POST('/api/rooms', { body: origin ? { ...input, origin } : input })
     return data ?? fail(error)
   } catch (cause) {
     if (cause instanceof ApiError) throw cause

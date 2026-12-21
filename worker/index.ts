@@ -3,7 +3,7 @@
  * assets estáticos: o Worker só é chamado para `/api/*`.
  */
 import { isValidSlug, roomCandidates, type NameLocale } from '../shared/names.ts'
-import { isValidKey, MAX_GOAL_LENGTH, type RhythmId } from '../shared/protocol.ts'
+import { isValidKey, MAX_GOAL_LENGTH, ORIGINS, type Origin, type RhythmId } from '../shared/protocol.ts'
 import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json, readText } from './http.ts'
@@ -30,6 +30,8 @@ interface CreateRoomInput {
   goal?: string
   /** `habit`: o "Começar" de um hábito, na página inicial. `new`: o endereço /new. */
   source?: 'habit' | 'new'
+  /** De onde veio a visita, de uma lista fixa (ver `ORIGINS`). */
+  origin?: Origin
 }
 
 async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRoomInput | null> {
@@ -42,7 +44,7 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
     return null
   }
   if (typeof body !== 'object' || body === null) return null
-  const { locale, ownerKey, goal, source } = body as Record<string, unknown>
+  const { locale, ownerKey, goal, source, origin } = body as Record<string, unknown>
   const rhythm = parseRhythm((body as Record<string, unknown>).rhythm)
 
   if (!rhythm || !isRhythmAllowed(rhythm, env)) return null
@@ -50,7 +52,8 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
   if (!isValidKey(ownerKey)) return null
   if (goal !== undefined && (typeof goal !== 'string' || goal.length > MAX_GOAL_LENGTH)) return null
   if (source !== undefined && source !== 'habit' && source !== 'new') return null
-  return { rhythm, locale: locale as NameLocale, ownerKey, goal, source }
+  if (origin !== undefined && !(ORIGINS as readonly unknown[]).includes(origin)) return null
+  return { rhythm, locale: locale as NameLocale, ownerKey, goal, source, origin: origin as Origin | undefined }
 }
 
 function tooMany(route: string): Response {
@@ -81,6 +84,7 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
       ownerKey: input.ownerKey,
       goal: input.goal,
       source: input.source ?? 'site',
+      origin: input.origin,
     })
     if (created) return json({ slug, name }, 201)
   }

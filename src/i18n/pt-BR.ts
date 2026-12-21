@@ -514,6 +514,14 @@ export const ptBR = {
     reasonsSkip: 'Pular',
     rateThanks: 'Valeu! Isso ajuda a melhorar o Pairmodoro.',
   },
+  welcome: {
+    label: 'Boas-vindas',
+    productHunt: 'Olá, pessoal do Product Hunt!',
+    before: 'O Pairmodoro é gratuito, ',
+    openSource: 'de código aberto',
+    after: ' e não pede cadastro.',
+    dismiss: 'Fechar boas-vindas',
+  },
   demo: {
     label: 'Modo demonstração: dados simulados neste navegador.',
     bots: 'Colegas simulados',

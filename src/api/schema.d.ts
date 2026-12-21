@@ -281,6 +281,13 @@ export interface components {
              * @enum {string}
              */
             source?: "habit" | "new";
+            /**
+             * @description De onde veio a visita que criou a sala, só para a medição: a marca `ref` ou
+             *     `utm_source` do link, ou o site de onde a pessoa veio, sempre de uma lista fixa.
+             *     O endereço de origem nunca é enviado.
+             * @enum {string}
+             */
+            origin?: "producthunt" | "linkedin" | "tabnews" | "github" | "hackernews" | "x" | "search";
         };
         CreatedRoom: {
             /** @example lontra-calma-k7m2xq */

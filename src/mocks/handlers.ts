@@ -1,6 +1,6 @@
 import { http, HttpResponse, ws } from 'msw'
 import { isValidSlug } from '@shared/names'
-import { isValidKey, MAX_GOAL_LENGTH } from '@shared/protocol'
+import { isValidKey, MAX_GOAL_LENGTH, ORIGINS } from '@shared/protocol'
 import type { components } from '../api/schema'
 import { MockRoomHost, parseRhythm } from './host'
 
@@ -31,7 +31,8 @@ export function createHandlers(host: MockRoomHost) {
         LOCALES.includes(body.locale) &&
         isValidKey(body.ownerKey) &&
         (body.goal === undefined || (typeof body.goal === 'string' && body.goal.length <= MAX_GOAL_LENGTH)) &&
-        (body.source === undefined || body.source === 'habit' || body.source === 'new')
+        (body.source === undefined || body.source === 'habit' || body.source === 'new') &&
+        (body.origin === undefined || (ORIGINS as readonly unknown[]).includes(body.origin))
       if (!valid) return error('invalid', 400)
 
       const created = host.create({

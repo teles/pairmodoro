@@ -8,6 +8,7 @@ import {
   CLOSE_LEFT,
   CLOSE_REJECTED,
   MAX_MEMBERS,
+  type Origin,
   PING,
   PONG,
   type RejectReason,
@@ -53,6 +54,8 @@ export interface NewRoom {
   goal?: string
   /** De onde veio o pedido, para a medição. `habit`: o "Começar" de um hábito; `new`: o endereço /new. */
   source?: 'site' | 'habit' | 'new' | 'mcp' | IntegrationKind
+  /** De onde veio a visita que criou a sala, para a medição (só pelo site). */
+  origin?: Origin
   /** Quem pediu, para a medição. Sem ela, vale a `ownerKey`. */
   metricKey?: string
   /** O primeiro foco começa quando a primeira pessoa entra (pedido pelo MCP). */
@@ -125,7 +128,12 @@ export class Room extends DurableObject<Env> {
         {
           event: 'room_created',
           key: input.metricKey ?? input.ownerKey,
-          properties: { rhythm: input.rhythm, source: input.source ?? 'site', has_goal: record.state.goal !== '' },
+          properties: {
+            rhythm: input.rhythm,
+            source: input.source ?? 'site',
+            has_goal: record.state.goal !== '',
+            ...(input.origin ? { origin: input.origin } : {}),
+          },
         },
       ],
       now,

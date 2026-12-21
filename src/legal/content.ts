@@ -53,7 +53,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'Medição de uso',
           paragraphs: [
-            'O servidor avisa o PostHog, na União Europeia, quando algo relevante acontece: sala criada, pessoa entrou, foco começou, ciclo concluído, sessão encerrada, nota da sessão. Vão o tipo do acontecimento e números, como ciclo, pessoas presentes e minutos de foco. Ao fim de cada foco vai também o tempo de resposta da conexão de cada um e quanto o relógio de cada um se atrasaria sem o acerto, para conferir que todos ouvem a virada juntos.',
+            'O servidor avisa o PostHog, na União Europeia, quando algo relevante acontece: sala criada, pessoa entrou, foco começou, ciclo concluído, sessão encerrada, nota da sessão. Vão o tipo do acontecimento e números, como ciclo, pessoas presentes e minutos de foco. Ao fim de cada foco vai também o tempo de resposta da conexão de cada um e quanto o relógio de cada um se atrasaria sem o acerto, para conferir que todos ouvem a virada juntos. Quando a visita chega de um site conhecido (Product Hunt, LinkedIn, TabNews, GitHub, Hacker News, X ou um buscador), a sala criada diz qual; o endereço de onde você veio não é enviado.',
             'Nunca vão endereço ou nome da sala, apelidos, metas, tarefas, chat nem IP. Cada pessoa aparece como um código derivado da chave do navegador, sem volta para a chave. Nenhum script de medição roda no seu navegador.',
           ],
         },
@@ -162,7 +162,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'Usage measurement',
           paragraphs: [
-            'The server tells PostHog, in the European Union, when something relevant happens: room created, person joined, focus started, cycle completed, session ended, session rating. What goes is the kind of event and numbers, such as cycle, people present and focus minutes. At the end of each focus it also sends each person’s connection response time and how far behind their clock would be without the correction, to check that everyone hears the turn together.',
+            'The server tells PostHog, in the European Union, when something relevant happens: room created, person joined, focus started, cycle completed, session ended, session rating. What goes is the kind of event and numbers, such as cycle, people present and focus minutes. At the end of each focus it also sends each person’s connection response time and how far behind their clock would be without the correction, to check that everyone hears the turn together. When the visit comes from a known site (Product Hunt, LinkedIn, TabNews, GitHub, Hacker News, X or a search engine), the room you create says which one; the address you came from is not sent.',
             'Room address or name, nicknames, goals, tasks, chat and IP never go. Each person shows up as a code derived from the browser key, with no way back to the key. No measurement script runs in your browser.',
           ],
         },
@@ -271,7 +271,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'Medición de uso',
           paragraphs: [
-            'El servidor avisa a PostHog, en la Unión Europea, cuando pasa algo relevante: sala creada, persona entró, foco empezó, ciclo completado, sesión terminada, nota de la sesión. Van el tipo de evento y números, como ciclo, personas presentes y minutos de foco. Al final de cada foco van también el tiempo de respuesta de la conexión de cada uno y cuánto se atrasaría el reloj de cada uno sin el ajuste, para comprobar que todos oyen el cambio a la vez.',
+            'El servidor avisa a PostHog, en la Unión Europea, cuando pasa algo relevante: sala creada, persona entró, foco empezó, ciclo completado, sesión terminada, nota de la sesión. Van el tipo de evento y números, como ciclo, personas presentes y minutos de foco. Al final de cada foco van también el tiempo de respuesta de la conexión de cada uno y cuánto se atrasaría el reloj de cada uno sin el ajuste, para comprobar que todos oyen el cambio a la vez. Cuando la visita llega de un sitio conocido (Product Hunt, LinkedIn, TabNews, GitHub, Hacker News, X o un buscador), la sala creada dice cuál; la dirección de la que vienes no se envía.',
             'Nunca van la dirección ni el nombre de la sala, apodos, metas, tareas, chat ni IP. Cada persona aparece como un código derivado de la clave del navegador, sin vuelta a la clave. Ningún script de medición corre en tu navegador.',
           ],
         },
