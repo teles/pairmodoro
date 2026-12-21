@@ -40,9 +40,14 @@ class FakeSocket extends EventTarget {
     this.dispatchEvent(Object.assign(new Event('message'), { data: text }))
   }
 
-  /** Mensagens enviadas, sem os pings e os acertos de relógio. */
+  /** Mensagens enviadas, sem os pings e os acertos e relatos de relógio. */
   get events() {
-    return this.parsed.filter((message) => message.type !== 'sync')
+    return this.parsed.filter((message) => message.type !== 'sync' && message.type !== 'clock')
+  }
+
+  /** Relatos do relógio enviados para a medição de uso. */
+  get reports() {
+    return this.parsed.filter((message) => message.type === 'clock')
   }
 
   /** Pedidos de acerto de relógio enviados. */
@@ -408,6 +413,47 @@ describe('acerto do relógio', () => {
     expect(latest().syncs).toHaveLength(4)
     await vi.advanceTimersByTimeAsync(1)
     expect(latest().syncs).toHaveLength(5)
+  })
+
+  it('ao fim de cada rodada, conta à sala a ida e volta e o atraso da conta antiga', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    t.state(250)
+    t.answer(400, 100)
+    t.answer(30, 30)
+    expect(latest().reports).toEqual([])
+    t.answer(200, 20)
+    t.answer(90, 90)
+    // A ida e volta mais rápida foi de 60 ms; o estado chegou 250 ms depois de sair.
+    expect(latest().reports).toEqual([{ type: 'clock', rtt: 60, lag: 250 }])
+  })
+
+  it('o atraso relatado é a mediana dos estados desde o último relato', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+    for (const latency of [100, 900, 200]) t.state(latency)
+    t.connection.visibility(false, 0)
+    t.connection.visibility(true, 3 * 60_000)
+    for (let i = 0; i < 4; i += 1) t.answer(40, 40)
+    expect(latest().reports).toEqual([{ type: 'clock', rtt: 100 }, { type: 'clock', rtt: 80, lag: 200 }])
+  })
+
+  it('sem estado novo, repete o último atraso', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    t.state(120)
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+    t.connection.visibility(false, 0)
+    t.connection.visibility(true, 3 * 60_000)
+    for (let i = 0; i < 4; i += 1) t.answer(30, 30)
+    expect(latest().reports).toEqual([
+      { type: 'clock', rtt: 100, lag: 120 },
+      { type: 'clock', rtt: 60, lag: 120 },
+    ])
   })
 
   it('para de medir quando a conexão fecha', async () => {

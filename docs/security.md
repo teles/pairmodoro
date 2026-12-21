@@ -40,7 +40,10 @@ options). The code is in `worker/metrics.ts`.
 - **Nothing runs in the browser:** no third-party script, no cookie and no new identifier on the
   device. The content policy stays closed.
 - **What is sent:** the event type and numbers (cycle, people present, rhythm, focus minutes,
-  session score). A created room says where it came from: the site, a habit (`source: habit`),
+  session score). At the end of each focus, each `cycle_completed` also carries the person's
+  fastest round trip to the room and how far behind the old clock math would have left them
+  (`clock_rtt_ms`, `clock_lag_ms`), and the room sends one `clock_checked` with the spread
+  between people. The browser reports those two numbers to the room after each clock round. A created room says where it came from: the site, a habit (`source: habit`),
   `/new` (`source: new`), Slack, or an AI assistant through MCP (`source: mcp`).
 - **A score belongs to whoever gave it:** it stays on the server, outside the state sent to the
   room, so nobody sees other people's scores, not even through the browser.

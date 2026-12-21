@@ -49,6 +49,16 @@ export class ServerClock {
     return this.best ? (this.best.high - this.best.low) / 2 : null
   }
 
+  /** A ida e volta mais rápida desta rodada, em ms, ou `null` se ainda não houve nenhuma. */
+  get fastest(): number | null {
+    return this.best ? this.best.high - this.best.low : null
+  }
+
+  /** Hora do servidor num instante do relógio local. `null` sem nenhuma informação ainda. */
+  serverAt(local: number): number | null {
+    return this.base === null ? null : local + this.base
+  }
+
   /** Uma ida e volta: enviada em `sentAt`, respondida com `serverNow`, recebida em `receivedAt`. */
   roundTrip(sentAt: number, receivedAt: number, serverNow: number): void {
     if (!(receivedAt >= sentAt) || !Number.isFinite(serverNow)) return

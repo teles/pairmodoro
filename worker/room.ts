@@ -29,7 +29,7 @@ import {
 } from '../shared/room.ts'
 import { fitsInFrame, isRhythmAllowed, parseEvent } from './events.ts'
 import { audit, fail } from './http.ts'
-import { measure, sendMetrics, type Metric } from './metrics.ts'
+import { measure, sendMetrics, withClock, type ClockStats, type Metric } from './metrics.ts'
 import { Integrations, type IntegrationKind } from './integrations.ts'
 
 const RECORD_KEY = 'record'
@@ -64,6 +64,8 @@ interface Session {
   /** `null` até o `hello` ser aceito. */
   memberId: string | null
   since: number
+  /** Último relato do relógio deste navegador, para a medição de uso. */
+  clock?: ClockStats & { at: number }
 }
 
 function sessionOf(ws: WebSocket): Session {
@@ -184,6 +186,13 @@ export class Room extends DurableObject<Env> {
     // Acerto de relógio: responde já, sem ler nem gravar a sala, para a resposta não esperar
     // a gravação. `now` é a hora em que o pedido chegou.
     if (event.type === 'sync') return send(ws, { type: 'time', t: event.t, now })
+    // Relato do relógio: fica com a conexão, sem gravar a sala, até o fim do próximo foco.
+    if (event.type === 'clock') {
+      const session = sessionOf(ws)
+      if (session.memberId === null) return
+      const clock = { rtt: event.rtt, ...(event.lag === undefined ? {} : { lag: event.lag }), at: now }
+      return ws.serializeAttachment({ ...session, clock } satisfies Session)
+    }
 
     const stored = this.load()
     if (!stored || isExpired(stored, now)) return reject(ws, 'not_found')
@@ -344,7 +353,19 @@ export class Room extends DurableObject<Env> {
   /** Manda a medição em segundo plano: a sala não espera nem depende dela. */
   private report(metrics: Metric[], now: number): void {
     if (metrics.length === 0) return
-    this.ctx.waitUntil(sendMetrics(this.env, this.ctx.id.toString(), metrics, now))
+    const record = this.record
+    const all = record ? withClock(metrics, record, this.clocks(record)) : metrics
+    this.ctx.waitUntil(sendMetrics(this.env, this.ctx.id.toString(), all, now))
+  }
+
+  /** O último relato de relógio de cada pessoa conectada. Com várias abas, vale o mais recente. */
+  private clocks(record: RoomRecord): Map<string, ClockStats> {
+    const latest = new Map<string, ClockStats & { at: number }>()
+    for (const [ws, memberId] of this.audience(record)) {
+      const { clock } = sessionOf(ws)
+      if (clock && clock.at >= (latest.get(memberId)?.at ?? -Infinity)) latest.set(memberId, clock)
+    }
+    return latest
   }
 
   /** Quem a sala dá como conectado, mas não tem nenhuma conexão aberta. */

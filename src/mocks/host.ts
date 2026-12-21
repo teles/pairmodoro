@@ -153,6 +153,8 @@ export class MockRoomHost {
       return this.send(session, { type: 'error', code: 'invalid' })
     }
     if (event.type === 'sync') return this.send(session, { type: 'time', t: event.t, now: this.now() })
+    // O relato do relógio só serve à medição de uso, que não existe aqui.
+    if (event.type === 'clock') return
 
     const record = this.read(session.slug)
     if (!record) {

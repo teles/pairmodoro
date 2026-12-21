@@ -63,6 +63,21 @@ describe('o que chega pelo WebSocket', () => {
     }
   })
 
+  it('relato do relógio: números dentro de um minuto, atraso opcional', () => {
+    expect(parseEvent('{"type":"clock","rtt":140,"lag":-3.5,"x":1}')).toEqual({ type: 'clock', rtt: 140, lag: -3.5 })
+    expect(parseEvent('{"type":"clock","rtt":0}')).toEqual({ type: 'clock', rtt: 0 })
+    for (const raw of [
+      '{"type":"clock"}',
+      '{"type":"clock","rtt":-1}',
+      '{"type":"clock","rtt":60001}',
+      '{"type":"clock","rtt":"140"}',
+      '{"type":"clock","rtt":140,"lag":null}',
+      '{"type":"clock","rtt":140,"lag":-60001}',
+    ]) {
+      expect(parseEvent(raw)).toBeNull()
+    }
+  })
+
   it('mede o quadro em bytes, não em caracteres', () => {
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES))).toBe(true)
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES + 1))).toBe(false)

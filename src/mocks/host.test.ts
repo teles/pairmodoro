@@ -92,6 +92,14 @@ describe('servidor simulado', () => {
     expect(ana.messages.filter((message) => message.type === 'state')).toHaveLength(states)
   })
 
+  it('aceita o relato do relógio sem responder nada', () => {
+    const { enter, say } = setup()
+    const ana = enter('Ana')
+    const before = ana.raw.length
+    say(ana, { type: 'clock', rtt: 120, lag: 60 })
+    expect(ana.raw).toHaveLength(before)
+  })
+
   it('recusa o que as regras recusam, só para quem tentou', () => {
     const { enter, say } = setup()
     const ana = enter('Ana')

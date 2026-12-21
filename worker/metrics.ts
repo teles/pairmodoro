@@ -105,6 +105,49 @@ export function measure(before: RoomRecord, after: RoomRecord, cause: Cause): Me
   return out
 }
 
+/** O que o navegador de uma pessoa contou do relógio dele (ver `ClockReport` no protocolo). */
+export interface ClockStats {
+  rtt: number
+  lag?: number
+}
+
+/**
+ * Junta o relógio de quem está na sala ao fim de cada foco. Cada `cycle_completed` ganha a ida e
+ * volta da pessoa e o atraso que a conta antiga deixaria nela. A sala ganha um `clock_checked`,
+ * com a distância entre quem ficaria mais atrasado e quem ficaria menos: é quanto as pessoas
+ * ouviriam a virada fora de compasso sem o acerto. `clocks` vai do id de cada pessoa ao relato dela.
+ */
+export function withClock(metrics: Metric[], record: RoomRecord, clocks: Map<string, ClockStats>): Metric[] {
+  const memberOf = new Map(Object.entries(record.keys))
+  const clockOf = (metric: Metric) => clocks.get(memberOf.get(metric.key) ?? '')
+  const out = metrics.map((metric) => {
+    const clock = metric.event === 'cycle_completed' ? clockOf(metric) : undefined
+    if (!clock) return metric
+    const properties = { ...metric.properties, clock_rtt_ms: Math.round(clock.rtt) }
+    return { ...metric, properties: clock.lag === undefined ? properties : { ...properties, clock_lag_ms: Math.round(clock.lag) } }
+  })
+
+  const completed = metrics.filter((metric) => metric.event === 'cycle_completed')
+  const reports = completed.map(clockOf).filter((clock): clock is ClockStats => clock !== undefined)
+  if (reports.length === 0) return out
+  const rtts = reports.map((clock) => clock.rtt)
+  const lags = reports.flatMap((clock) => (clock.lag === undefined ? [] : [clock.lag]))
+  const first = completed[0]
+  const properties: Metric['properties'] = {
+    rhythm: first.properties.rhythm,
+    members: first.properties.members,
+    cycle: first.properties.cycle,
+    skipped: first.properties.skipped,
+    reporting: reports.length,
+    rtt_max_ms: Math.round(Math.max(...rtts)),
+    // O erro do acerto de agora fica dentro de metade da ida e volta de cada um.
+    margin_max_ms: Math.round(Math.max(...rtts) / 2),
+  }
+  if (lags.length > 0) properties.lag_max_ms = Math.round(Math.max(...lags))
+  if (lags.length >= 2) properties.lag_spread_ms = Math.round(Math.max(...lags) - Math.min(...lags))
+  return [...out, { event: 'clock_checked', key: first.key, properties }]
+}
+
 async function digest(text: string, bytes: number): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash).slice(0, bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
