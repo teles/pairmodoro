@@ -69,9 +69,12 @@ const PING_MS = 30_000
 /** Idas e voltas por rodada de acerto do relógio: fica a mais rápida. */
 const SYNC_SAMPLES = 4
 /** O relógio local anda num ritmo um pouco diferente do servidor: acerta de novo de tempos em tempos. */
-const RESYNC_MS = 10 * 60_000
-/** Intervalo mínimo entre rodadas pedidas pela aba que volta, para não gastar a cota de eventos. */
-const RESYNC_GAP_MS = 30_000
+const RESYNC_MS = 30 * 60_000
+/**
+ * Tempo mínimo com a aba escondida para medir de novo quando ela volta. O caso que importa é o
+ * computador que dormiu; quem só alterna de janela não precisa, e cada medição acorda a sala.
+ */
+const HIDDEN_RESYNC_MS = 2 * 60_000
 
 /**
  * Mantém o WebSocket da sala vivo e guarda o último estado recebido.
@@ -92,6 +95,8 @@ export class RoomConnection {
   private syncLeft = 0
   /** Quando a rodada atual começou, no relógio local. Respostas de antes disso são ignoradas. */
   private syncSince = -Infinity
+  /** Desde quando a aba está escondida, no relógio do sistema. `null` com ela à vista. */
+  private hiddenSince: number | null = null
   private snapshot: RoomSnapshot = {
     status: 'connecting',
     state: null,
@@ -156,12 +161,18 @@ export class RoomConnection {
   }
 
   /**
-   * Acerta o relógio de novo, se a última rodada não for recente. Para quando a aba volta a
-   * aparecer: o computador pode ter dormido com ela aberta.
+   * A aba sumiu ou voltou. Se ficou escondida por um bom tempo, o computador pode ter dormido
+   * com ela aberta: acerta o relógio de novo. O tempo escondida é medido pelo relógio do sistema
+   * (`now`), porque o relógio local da contagem pode ter parado justamente nesse intervalo.
    */
-  resync(): void {
-    if (this.clock.read() - this.syncSince < RESYNC_GAP_MS) return
-    this.sync()
+  visibility(visible: boolean, now = Date.now()): void {
+    if (!visible) {
+      this.hiddenSince ??= now
+      return
+    }
+    const since = this.hiddenSince
+    this.hiddenSince = null
+    if (since !== null && now - since >= HIDDEN_RESYNC_MS) this.sync()
   }
 
   /** Sai da sala de vez. Quem só fecha a aba pode voltar dentro de 2 minutos. */

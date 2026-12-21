@@ -23,11 +23,9 @@ export function useRoom(options: ConnectionOptions): {
 
   // A aba que volta pode ter passado um tempo com o computador dormindo: acerta o relógio.
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') connection.resync()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    const onChange = () => connection.visibility(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
   }, [connection])
 
   const snapshot = useSyncExternalStore(connection.subscribe, connection.getSnapshot)
