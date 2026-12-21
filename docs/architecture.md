@@ -107,6 +107,18 @@ room expires. An error in an integration is logged and never takes the room down
 A new integration (Discord, Teams...) is another folder with the same hooks and one line in
 `INTEGRATIONS`.
 
+## The Android app
+
+Planned in [#7](https://github.com/teles/pairmodoro/issues/7): a Trusted Web Activity that opens
+this site in Chrome, plus a native home screen widget. The widget reads the public room preview
+(`GET /api/rooms/{slug}`), which already carries what it draws, including who paused
+(`pausedBy`) and the tomatoes of the focus that just ended (`lastHarvest`).
+
+The app can't see the site's storage or navigation, so the page tells it which room to follow
+through the TWA message channel (`src/room/twa.ts`). The app opens the channel; the page answers
+with `{"type":"room","slug":…}` while the person is in a room, and `{"type":"left","slug":…}` when
+they leave for good, are removed, or the room is gone. A new channel gets the last note again.
+
 ## The demo
 
 `/demo` runs the room in the browser: `MockRoomHost` (`src/mocks/host.ts`) applies the same rules

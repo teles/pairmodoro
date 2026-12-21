@@ -19,6 +19,7 @@ const PREVIEW = {
   cycles: 4,
   phaseEndsAt: 1_750_000,
   paused: false,
+  pausedBy: null,
   remainingMs: 750_000,
   now: 1_000_000,
   goal: 'Fechar o fluxo',
@@ -29,8 +30,9 @@ const PREVIEW = {
   capacity: 8,
   full: false,
   harvest: 6,
+  lastHarvest: null,
   startsOnJoin: false,
-} as RoomPreview
+} satisfies RoomPreview
 
 interface Options {
   room?: RoomPreview | null

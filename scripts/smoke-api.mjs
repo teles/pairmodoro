@@ -301,6 +301,7 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
       p.cycles === cycles &&
       p.phaseEndsAt === null &&
       p.paused === false &&
+      p.pausedBy === null &&
       typeof p.now === 'number' &&
       p.goal === '' &&
       Array.isArray(p.members) &&
@@ -310,10 +311,11 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
       typeof p.remainingMs === 'number' &&
       p.remainingMs > 0 &&
       p.harvest === 0 &&
+      p.lastHarvest === null &&
       p.startsOnJoin === false,
     `${empty.status} ${empty.text}`,
   )
-  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 16 && !empty.text.includes(ownerKey))
+  check('a prévia não tem campos fora do contrato', Object.keys(p).length === 18 && !empty.text.includes(ownerKey))
 
   const ghost = `fumaca-de-teste-${fakeCode()}`
   const miss = await api('GET', `/api/rooms/${ghost}`)
@@ -548,6 +550,20 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     during.text,
   )
 
+  // Fora do ritmo demo, a pausa não atrasa a virada que vem a seguir: quem vira é o skip.
+  if (!demo) {
+    owner.send({ type: 'pause' })
+    await owner.state('o foco pausado', (state) => state.paused !== null)
+    const paused = await api('GET', `/api/rooms/${slug}`)
+    check(
+      'prévia com o foco pausado diz quem pausou, pelo nome e sem o id',
+      paused.data?.paused === true && paused.data?.pausedBy === 'Ana' && !paused.text.includes(owner.id),
+      paused.text,
+    )
+    owner.send({ type: 'resume' })
+    await owner.state('o foco retomado', (state) => state.paused === null)
+  }
+
   section('Pausa')
   if (demo) {
     const waitMs = Math.max(0, focusEndsAt - Date.now())
@@ -579,6 +595,14 @@ created.status === 201 && SLUG.test(slug ?? '') && typeof created.data?.name ===
     'depois de dormir, a sala ainda sabe que as duas pessoas estão conectadas',
     ownerBreak.state.members.length === 2 && ownerBreak.state.members.every((member) => member.connected),
     show(ownerBreak.state.members),
+  )
+  const inBreak = await api('GET', `/api/rooms/${slug}`)
+  check(
+    demo
+      ? 'prévia da pausa conta os 2 tomates do foco que acabou'
+      : 'prévia da pausa depois de pular o foco não conta colheita',
+    inBreak.data?.phase === 'break' && inBreak.data?.lastHarvest === (demo ? 2 : null) && inBreak.data?.pausedBy === null,
+    inBreak.text,
   )
 
   guest.send({ type: 'chat', text: 'café?' })

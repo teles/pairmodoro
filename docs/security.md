@@ -12,6 +12,14 @@ takes them out of the room but doesn't stop them from coming back through it.
 **Each browser keeps its own key**, drawn on the first visit and never shown to other people. It
 tells the server who the admin is and gives a person their seat back when the page reloads.
 
+**The Android app only hears the room address.** The planned Android app
+([#7](https://github.com/teles/pairmodoro/issues/7)) opens this site in Chrome as a Trusted Web
+Activity, and its home screen widget follows a room.
+Once the app opens a message channel, the page tells it which room the person is in and when they
+leave it (`src/room/twa.ts`): only the address, the same one the link carries. Chrome only opens
+that channel for the app that `/.well-known/assetlinks.json` names with `use_as_origin`, and the
+page ignores messages from any other origin. Outside the app, nothing is sent.
+
 ## OWASP Top 10 (2025)
 
 | Item | In Pairmodoro |

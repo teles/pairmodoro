@@ -314,6 +314,8 @@ export interface components {
              */
             phaseEndsAt: number | null;
             paused: boolean;
+            /** @description Nome de quem pausou o foco. Nulo sem pausa, ou se a pessoa já saiu da sala. */
+            pausedBy: string | null;
             /** @description Tempo que falta na fase, em milissegundos, já descontada a pausa. Na antessala, a duração do primeiro foco. */
             remainingMs: number;
             /**
@@ -328,6 +330,8 @@ export interface components {
             full: boolean;
             /** @description Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa. */
             harvest: number;
+            /** @description Tomates colhidos no foco que acabou de terminar, um por pessoa que fez o foco junto. Só na pausa logo depois desse foco; nulo no resto. */
+            lastHarvest: number | null;
             /** @description A sala ainda está vazia e o primeiro foco começa sozinho quando a primeira pessoa entrar, sem passar pela antessala. Só salas criadas pelo MCP com `startOnJoin`. */
             startsOnJoin: boolean;
         };

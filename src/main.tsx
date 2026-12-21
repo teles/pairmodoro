@@ -4,6 +4,7 @@ import { App } from './App'
 import { I18nProvider } from './i18n'
 import { listenForInstall } from './install'
 import { captureOrigin } from './room/origin'
+import { listenForApp } from './room/twa'
 import { watchStaleAssets } from './recover'
 import './index.css'
 
@@ -11,6 +12,8 @@ async function start() {
   watchStaleAssets()
   listenForInstall()
   captureOrigin()
+  // No app Android, a primeira mensagem dele chega logo que a página carrega.
+  listenForApp()
   // Com VITE_MOCKS=on (padrão do `pnpm dev`), a API e o WebSocket são simulados pelo MSW.
   const mocks = import.meta.env.VITE_MOCKS === 'on'
   if (mocks) {
