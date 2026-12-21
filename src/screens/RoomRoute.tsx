@@ -7,6 +7,7 @@ import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profi
 import { useRoomFavicon } from '../room/favicon'
 import { recordHabitProgress, takeHabitStart } from '../room/habits'
 import { forgetRoom, rememberRoom } from '../room/recent'
+import { tellApp } from '../room/twa'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
 import { disableNotify, enableNotify, notifyStatus, showNotice, warmUpNotify } from '../room/notify'
 import { followRoom, unfollowRoom } from '../room/push'
@@ -105,8 +106,12 @@ export function RoomRoute({ slug }: { slug: string }) {
   const closed = useCallback(
     (reason: 'full' | 'not_found' | 'kicked' | 'invalid' | 'left') => {
       markJoined(slug, false)
-      // Quem saiu de vez, foi removido ou achou a sala vazia não vê mais o "Voltar" na página inicial.
-      if (reason === 'left' || reason === 'kicked' || reason === 'not_found') forgetRoom(slug)
+      // Quem saiu de vez, foi removido ou achou a sala vazia não vê mais o "Voltar" na página inicial,
+      // e o widget do app Android para de acompanhar a sala.
+      if (reason === 'left' || reason === 'kicked' || reason === 'not_found') {
+        forgetRoom(slug)
+        tellApp({ type: 'left', slug })
+      }
       if (reason === 'left') navigate('/')
       else if (reason === 'kicked') setStage({ kind: 'kicked' })
       else if (reason === 'not_found') setStage({ kind: 'missing' })
@@ -191,11 +196,14 @@ export function ConnectedRoom({
   const [ambient, setAmbient] = useState(loadAmbient)
   const [reactions, setReactions] = useState<ActiveReaction[]>([])
 
-  // A sala entra no topo do "Voltar para a sala" da página inicial.
+  // A sala entra no topo do "Voltar para a sala" da página inicial, e o widget do app Android
+  // passa a acompanhá-la.
   const roomName = state?.name
   const real = !demo
   useEffect(() => {
-    if (roomName && real) rememberRoom({ slug, name: roomName })
+    if (!roomName || !real) return
+    rememberRoom({ slug, name: roomName })
+    tellApp({ type: 'room', slug })
   }, [slug, roomName, real])
 
   useEffect(() => {

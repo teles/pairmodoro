@@ -15,6 +15,7 @@ function preview(overrides: Partial<RoomPreview> = {}): RoomPreview {
     cycles: 4,
     phaseEndsAt: 1_000_000 + 750_000,
     paused: false,
+    pausedBy: null,
     remainingMs: 750_000,
     now: 1_000_000,
     goal: 'Fechar o fluxo',
@@ -25,9 +26,10 @@ function preview(overrides: Partial<RoomPreview> = {}): RoomPreview {
     capacity: 8,
     full: false,
     harvest: 6,
+    lastHarvest: null,
     startsOnJoin: false,
     ...overrides,
-  } as RoomPreview
+  }
 }
 
 function setup(options: { room?: RoomPreview | null; allowCreate?: boolean; allowMcp?: boolean } = {}) {

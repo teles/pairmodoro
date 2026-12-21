@@ -494,6 +494,7 @@ components:
         - cycles
         - phaseEndsAt
         - paused
+        - pausedBy
         - remainingMs
         - now
         - goal
@@ -501,6 +502,7 @@ components:
         - capacity
         - full
         - harvest
+        - lastHarvest
         - startsOnJoin
       properties:
         slug:
@@ -523,6 +525,9 @@ components:
           format: int64
         paused:
           type: boolean
+        pausedBy:
+          description: Nome de quem pausou o foco. Nulo sem pausa, ou se a pessoa já saiu da sala.
+          type: [string, 'null']
         remainingMs:
           description: Tempo que falta na fase, em milissegundos, já descontada a pausa. Na antessala, a duração do primeiro foco.
           type: integer
@@ -545,6 +550,12 @@ components:
         harvest:
           description: Tomates na cesta da sala, um por pessoa em cada foco feito junto. Nunca por pessoa.
           type: integer
+          minimum: 0
+        lastHarvest:
+          description: >-
+            Tomates colhidos no foco que acabou de terminar, um por pessoa que fez o foco junto. Só na
+            pausa logo depois desse foco; nulo no resto.
+          type: [integer, 'null']
           minimum: 0
         startsOnJoin:
           description: >-
