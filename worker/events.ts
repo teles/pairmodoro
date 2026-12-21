@@ -16,11 +16,17 @@ import {
 } from '../shared/protocol.ts'
 
 export const MAX_FRAME_BYTES = 2048
+/** Ida e volta ou atraso de relógio acima disto não é rede, é erro: fica de fora. */
+const MAX_CLOCK_MS = 60_000
 /** Ids que a sala distribui são curtos ("m12", "r40"): nada maior do que isto é um id de verdade. */
 const MAX_ID_LENGTH = 16
 
 function isId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH
+}
+
+function within(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
 function oneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
@@ -117,6 +123,10 @@ export function parseEvent(raw: string): ClientMessage | null {
     case 'sync':
       // Só volta para quem mandou, então basta ser um número que o JSON aceite de volta.
       return typeof input.t === 'number' && Number.isFinite(input.t) ? { type: 'sync', t: input.t } : null
+    case 'clock':
+      if (!within(input.rtt, 0, MAX_CLOCK_MS)) return null
+      if (input.lag === undefined) return { type: 'clock', rtt: input.rtt }
+      return within(input.lag, -MAX_CLOCK_MS, MAX_CLOCK_MS) ? { type: 'clock', rtt: input.rtt, lag: input.lag } : null
     case 'leave':
       if (input.successorId === undefined) return { type: 'leave' }
       return isId(input.successorId)

@@ -9,7 +9,7 @@ describe('Privacidade e termos', () => {
   it('mostra a privacidade, com a data e os links para os termos e o contato', () => {
     renderApp(<LegalPage kind="privacy" />, { path: '/privacy' })
     expect(screen.getByRole('heading', { level: 1, name: 'Privacidade' })).toBeInTheDocument()
-    expect(screen.getByText('Última atualização: 20 de dezembro de 2026')).toBeInTheDocument()
+    expect(screen.getByText('Última atualização: 21 de dezembro de 2026')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Medição de uso' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Termos de uso' })).toHaveAttribute('href', '/terms')
     expect(screen.getByRole('link', { name: 'Repositório no GitHub' })).toHaveAttribute(

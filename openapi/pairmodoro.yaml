@@ -98,7 +98,10 @@ paths:
         com `{"type":"state",...}` a cada mudança. O texto `ping` é respondido com
         `pong` sem acordar a sala. Para acertar o relógio, `{"type":"sync","t":123.4}`
         é respondido na hora com `{"type":"time","t":123.4,"now":...}`, a hora do
-        servidor em epoch ms, mesmo antes do `hello`. O navegador só consegue conectar
+        servidor em epoch ms, mesmo antes do `hello`. Depois do `hello`,
+        `{"type":"clock","rtt":140,"lag":80}` conta à sala a ida e volta mais rápida e
+        o atraso da conta antiga, em ms, para a medição de uso; não tem resposta.
+        O navegador só consegue conectar
         a partir do próprio site: um `Origin` de outro endereço é recusado.
       responses:
         '101':

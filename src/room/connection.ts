@@ -10,6 +10,7 @@ import {
   type RejectReason,
   type RoomEvent,
   type RoomState,
+  type ClockReport,
   type ServerMessage,
   type SyncRequest,
 } from '@shared/protocol'
@@ -75,6 +76,8 @@ const RESYNC_MS = 30 * 60_000
  * computador que dormiu; quem só alterna de janela não precisa, e cada medição acorda a sala.
  */
 const HIDDEN_RESYNC_MS = 2 * 60_000
+/** Chegadas de estado guardadas para o relato do relógio. */
+const ARRIVALS_KEPT = 50
 
 /**
  * Mantém o WebSocket da sala vivo e guarda o último estado recebido.
@@ -97,6 +100,10 @@ export class RoomConnection {
   private syncSince = -Infinity
   /** Desde quando a aba está escondida, no relógio do sistema. `null` com ela à vista. */
   private hiddenSince: number | null = null
+  /** Hora do servidor e hora local de chegada dos estados desde o último relato do relógio. */
+  private arrivals: { now: number; at: number }[] = []
+  /** O atraso da conta antiga no último relato, para repetir quando não chegou estado novo. */
+  private lastLag: number | null = null
   private snapshot: RoomSnapshot = {
     status: 'connecting',
     state: null,
@@ -208,7 +215,13 @@ export class RoomConnection {
         // A hora que vem com o estado já chegou atrasada: só serve de piso para o relógio. Se o
         // piso desmente a estimativa, o relógio local parou: mede de novo já, sem esperar o
         // intervalo mínimo, que é contado justamente nesse relógio.
-        if (this.clock.arrival(message.now, receivedAt)) this.sync()
+        if (this.clock.arrival(message.now, receivedAt)) {
+          // As chegadas de antes do relógio parar não combinam com a estimativa nova.
+          this.arrivals = []
+          this.sync()
+        }
+        this.arrivals.push({ now: message.now, at: receivedAt })
+        if (this.arrivals.length > ARRIVALS_KEPT) this.arrivals.shift()
         this.update({ status: 'open', state: message.state, you: message.you })
         break
       case 'time':
@@ -287,6 +300,25 @@ export class RoomConnection {
     this.clock.roundTrip(sentAt, receivedAt, serverNow)
     this.syncLeft -= 1
     if (this.syncLeft > 0) this.sendSync()
+    else if (this.syncLeft === 0) this.report()
+  }
+
+  /**
+   * Conta à sala, para a medição de uso, a ida e volta mais rápida da rodada e quanto a conta
+   * antiga deixaria o relógio atrasado: a mediana do atraso com que cada estado chegou, medido
+   * pelo relógio já acertado.
+   */
+  private report(): void {
+    const rtt = this.clock.fastest
+    const socket = this.socket
+    if (rtt === null || !socket || socket.readyState !== OPEN) return
+    const lags = this.arrivals
+      .map(({ now, at }) => (this.clock.serverAt(at) ?? now) - now)
+      .sort((a, b) => a - b)
+    this.arrivals = []
+    if (lags.length > 0) this.lastLag = lags[Math.floor(lags.length / 2)]
+    const lag = this.lastLag === null ? {} : { lag: Math.round(this.lastLag) }
+    socket.send(JSON.stringify({ type: 'clock', rtt: Math.round(rtt), ...lag } satisfies ClockReport))
   }
 
   private startPing(): void {

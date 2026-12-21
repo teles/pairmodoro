@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { RHYTHMS } from '../shared/protocol.ts'
 import { apply, createRoom, join, tick, type RoomRecord } from '../shared/room.ts'
-import { measure, sendMetrics, toBatch } from './metrics.ts'
+import { measure, sendMetrics, toBatch, withClock } from './metrics.ts'
 
 const ANA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
 const BRUNO = 'b1b2c3d4e5f60718293a4b5c6d7e8f91'
@@ -206,5 +206,73 @@ describe('o envio', () => {
     const refused = vi.fn(async () => new Response('no', { status: 400 }))
     await expect(sendMetrics(env('phc_teste'), 'sala', one, T0, refused as unknown as typeof fetch)).resolves.toBeUndefined()
     vi.restoreAllMocks()
+  })
+})
+
+describe('relógio de quem está na sala', () => {
+  function completed() {
+    const { started, ana, bruno } = focusing()
+    const after = tick(started, T0 + RHYTHMS.long.focusMs).record
+    return { metrics: measure(started, after, 'clock'), record: after, ana, bruno }
+  }
+
+  it('cada ciclo feito leva a ida e volta e o atraso da pessoa, e a sala ganha a diferença entre elas', () => {
+    const { metrics, record, ana, bruno } = completed()
+    const clocks = new Map([
+      [ana, { rtt: 40.4, lag: 22.6 }],
+      [bruno, { rtt: 310, lag: 190 }],
+    ])
+    const out = withClock(metrics, record, clocks)
+    expect(out.map((metric) => [metric.event, metric.properties.clock_rtt_ms, metric.properties.clock_lag_ms])).toEqual([
+      ['cycle_completed', 40, 23],
+      ['cycle_completed', 310, 190],
+      ['clock_checked', undefined, undefined],
+    ])
+    expect(out[2]).toEqual({
+      event: 'clock_checked',
+      key: ANA,
+      properties: {
+        rhythm: 'long',
+        members: 2,
+        cycle: 1,
+        skipped: false,
+        reporting: 2,
+        rtt_max_ms: 310,
+        margin_max_ms: 155,
+        lag_max_ms: 190,
+        lag_spread_ms: 167,
+      },
+    })
+  })
+
+  it('com uma pessoa só, ou sem atraso medido, não há diferença a dar', () => {
+    const { metrics, record, ana } = completed()
+    const one = withClock(metrics, record, new Map([[ana, { rtt: 80, lag: 30 }]]))
+    expect(one.at(-1)?.properties).toMatchObject({ reporting: 1, lag_max_ms: 30 })
+    expect(one.at(-1)?.properties).not.toHaveProperty('lag_spread_ms')
+
+    const noLag = withClock(metrics, record, new Map([[ana, { rtt: 80 }]]))
+    expect(noLag[0].properties).not.toHaveProperty('clock_lag_ms')
+    expect(noLag.at(-1)?.properties).not.toHaveProperty('lag_max_ms')
+  })
+
+  it('sem relato de ninguém, nada muda', () => {
+    const { metrics, record } = completed()
+    expect(withClock(metrics, record, new Map())).toEqual(metrics)
+  })
+
+  it('só o fim do foco leva o relógio', () => {
+    const { lobby, started, ana } = focusing()
+    const metrics = measure(lobby, started, 'event')
+    expect(withClock(metrics, started, new Map([[ana, { rtt: 80, lag: 30 }]]))).toEqual(metrics)
+  })
+
+  it('o relógio vai ao PostHog junto com o resto, sem nada que identifique a rede', async () => {
+    const { metrics, record, ana, bruno } = completed()
+    const out = withClock(metrics, record, new Map([[ana, { rtt: 40, lag: 20 }], [bruno, { rtt: 300, lag: 180 }]]))
+    const body = await toBatch('phc_test', 'room-id', out, T0)
+    const checked = body.batch.find((item) => item.event === 'clock_checked')
+    expect(checked?.properties).toMatchObject({ lag_spread_ms: 160, $geoip_disable: true })
+    expect(JSON.stringify(body)).not.toMatch(/lontra|Ana|Bruno/)
   })
 })

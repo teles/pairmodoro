@@ -74,6 +74,11 @@ sequenceDiagram
   browser's own, so everyone sees the number change together.
 - The turn sound plays at `phaseEndsAt` on the corrected clock. The room's state then confirms
   the phase and changes the screen and the notification; the sound doesn't repeat.
+- After each round the browser tells the room its fastest round trip and the median delay of
+  the states it got since the last round, read on the corrected clock: that is how far behind
+  the old math (`message.now − Date.now()`) would have left it. The room keeps it on the
+  connection and adds it to the end-of-focus metrics, so PostHog shows how far apart real
+  people would hear the turn without the correction (`clock_checked.lag_spread_ms`).
 - `ping` is still answered by the runtime without waking the room. `sync` wakes it, but only a
   few times per connection (about 20 messages per person in a 2-hour session), and the answer
   skips storage, so it costs a millisecond or so of Durable Object time.

@@ -250,8 +250,19 @@ export interface SyncRequest {
   t: number
 }
 
+/**
+ * O que o navegador mediu do próprio relógio, para a medição de uso: a ida e volta mais rápida
+ * da última rodada e quanto a conta antiga (hora da mensagem menos a hora local) deixaria o
+ * relógio atrasado, em ms. Não muda a sala nem tem resposta.
+ */
+export interface ClockReport {
+  type: 'clock'
+  rtt: number
+  lag?: number
+}
+
 /** Tudo o que o navegador manda pelo WebSocket, fora o `ping`. */
-export type ClientMessage = ClientEvent | SyncRequest
+export type ClientMessage = ClientEvent | SyncRequest | ClockReport
 
 export type RejectReason = 'full' | 'not_found' | 'kicked' | 'invalid'
 
