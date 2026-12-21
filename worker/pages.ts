@@ -15,8 +15,9 @@ export async function page(request: Request, env: Env, path: string): Promise<Re
   }
   const index = new Request(new URL('/', request.url), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers })
   const response = await env.ASSETS.fetch(index)
-  // /new cria uma sala ao abrir: buscador nenhum deve seguir nem guardar esse endereço.
-  if (!path.startsWith('/r/') && path !== '/new') return response
+  // /new e /h/ (o clique no lembrete de um hábito) criam uma sala ao abrir: buscador nenhum deve
+  // seguir nem guardar esses endereços.
+  if (!path.startsWith('/r/') && !path.startsWith('/h/') && path !== '/new') return response
   // As regras de public/_headers seguem o endereço pedido aos arquivos ("/"): a de /r/* vem daqui.
   const room = new Response(response.body, response)
   room.headers.set('X-Robots-Tag', 'noindex, nofollow')

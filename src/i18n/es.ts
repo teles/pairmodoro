@@ -408,6 +408,11 @@ export const es: Dictionary = {
     reminderAt: (time: string) => `recordatorio a las ${time}`,
     reminderBlocked: 'Los avisos están bloqueados en este navegador. Permítelos en la configuración del sitio para activar el recordatorio.',
     reminderError: 'No se pudo activar el recordatorio. Inténtalo de nuevo.',
+    reminderDays: 'Días del recordatorio',
+    reminderSchedule: (time: string, days: string) => `recordatorio a las ${time} · ${days}`,
+    weekdays: 'días laborables',
+    weekends: 'fines de semana',
+    weekStart: 1,
   },
   legal: {
     privacy: 'Privacidad',

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { apply, createRoom, disconnect, join, type RoomRecord } from '../../shared/room.ts'
 import type { IntegrationHost } from '../integrations.ts'
 import { phaseNotice, pushIntegration } from './room.ts'
+import { parseReminderInput, reminderUrl } from './reminder-input.ts'
 import { pushRoute } from './routes.ts'
 import { localDay, nextOccurrence } from './schedule.ts'
 import { generateVapidKeys } from './webpush.ts'
@@ -135,6 +136,60 @@ describe('horário dos lembretes', () => {
     expect(new Date(nextOccurrence(Date.UTC(2026, 2, 6, 15, 0), '09:00', 'America/New_York')).toISOString()).toBe(
       '2026-03-07T14:00:00.000Z',
     )
+  })
+})
+
+describe('dias da semana dos lembretes', () => {
+  // T0 é sábado, 19/12/2026, 12h em São Paulo.
+  const at = (time: string, days?: number[]) => new Date(nextOccurrence(T0, time, 'America/Sao_Paulo', days)).toISOString()
+
+  it('pula para o próximo dia marcado, no fuso da pessoa', () => {
+    // Só dias úteis: sábado às 21h vira segunda às 21h (meia-noite de terça em UTC).
+    expect(at('21:00', [1, 2, 3, 4, 5])).toBe('2026-12-22T00:00:00.000Z')
+    // Sábado marcado e a hora ainda não passou: hoje mesmo.
+    expect(at('21:00', [6])).toBe('2026-12-20T00:00:00.000Z')
+    // Sábado marcado, mas 9h já passou: o próximo sábado.
+    expect(at('09:00', [6])).toBe('2026-12-26T12:00:00.000Z')
+    // Domingo às 9h.
+    expect(at('09:00', [0])).toBe('2026-12-20T12:00:00.000Z')
+  })
+
+  it('sem dias, segue lembrando todo dia', () => {
+    expect(at('09:00')).toBe(at('09:00', [0, 1, 2, 3, 4, 5, 6]))
+  })
+
+  it('o dia da semana é o do fuso da pessoa, não o de UTC', () => {
+    // Sexta, 18/12, 22h em São Paulo já é sábado em UTC. Lembrete às 23h só às sextas: ainda hoje.
+    const friday = Date.UTC(2026, 11, 19, 1, 0)
+    expect(new Date(nextOccurrence(friday, '23:00', 'America/Sao_Paulo', [5])).toISOString()).toBe('2026-12-19T02:00:00.000Z')
+  })
+})
+
+describe('entrada do lembrete', () => {
+  const base = async () => ({ target: await browserTarget(), time: '21:00', timeZone: 'America/Sao_Paulo', name: 'Leitura', locale: 'pt-BR' })
+
+  it('guarda o hábito e os dias, em ordem', async () => {
+    const input = parseReminderInput({ ...(await base()), habit: '1b4e28ba-2fa1-11d2-883f-0016d3cca427', days: [5, 1, 3] })
+    expect(input?.habit).toBe('1b4e28ba-2fa1-11d2-883f-0016d3cca427')
+    expect(input?.days).toEqual([1, 3, 5])
+  })
+
+  it('aceita o lembrete antigo, sem hábito nem dias', async () => {
+    const input = parseReminderInput(await base())
+    expect(input).not.toBeNull()
+    expect(input && 'habit' in input).toBe(false)
+    expect(input && 'days' in input).toBe(false)
+  })
+
+  it('recusa dias vazios, repetidos ou fora da semana, e hábito com caractere estranho', async () => {
+    for (const wrong of [{ days: [] }, { days: [1, 1] }, { days: [7] }, { days: [1.5] }, { days: 'seg' }, { habit: '../admin' }, { habit: '' }, { habit: 12 }]) {
+      expect(parseReminderInput({ ...(await base()), ...wrong })).toBeNull()
+    }
+  })
+
+  it('o clique no aviso abre a sala do hábito, ou a página inicial nos lembretes antigos', () => {
+    expect(reminderUrl('1b4e28ba-2fa1-11d2-883f-0016d3cca427')).toBe('/h/1b4e28ba-2fa1-11d2-883f-0016d3cca427')
+    expect(reminderUrl(undefined)).toBe('/')
   })
 })
 

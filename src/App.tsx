@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
 import { PageNotFound, RoomLoading } from './screens/ClosedScreen'
+import { HabitRoute } from './screens/HabitRoute'
 import { Home } from './screens/Home'
 import { NewRoom } from './screens/NewRoom'
 import { RoomRoute } from './screens/RoomRoute'
@@ -43,6 +44,8 @@ export function App({ mocks = false }: { mocks?: boolean }) {
           </Suspense>
         </Route>
         <Route path="/r/:slug">{(params) => <RoomRoute key={params.slug} slug={params.slug} />}</Route>
+        {/* O clique no lembrete de um hábito: abre a sala dele. */}
+        <Route path="/h/:id">{(params) => <HabitRoute key={params.id} id={params.id} demoRhythm={mocks || import.meta.env.DEV} />}</Route>
         <Route>
           <PageNotFound />
         </Route>

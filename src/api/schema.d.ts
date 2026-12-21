@@ -261,6 +261,10 @@ export interface components {
             /** @description Nome do hábito, que vira o título do aviso */
             name: string;
             locale: components["schemas"]["Locale"];
+            /** @description Código do hábito no navegador. O clique no aviso abre `/h/{habit}`, que leva à sala do hábito. Sem ele, o clique abre a página inicial. */
+            habit?: string;
+            /** @description Dias da semana do lembrete, de 0 (domingo) a 6 (sábado). Sem o campo, todo dia. */
+            days?: number[];
         };
         CreatedReminder: {
             id: string;

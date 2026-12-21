@@ -11,7 +11,7 @@ type FakeRequest = { url: string; mode: string }
 type Listener = (event: unknown) => void
 
 /** Roda o service worker de verdade num contexto à parte, com cache e rede de mentira. */
-function loadWorker(network: (request: FakeRequest) => Promise<Response>) {
+function loadWorker(network: (request: FakeRequest) => Promise<Response>, clients: object = {}) {
   const listeners: Record<string, Listener> = {}
   const store = new Map<string, Response>()
   const cache = {
@@ -26,7 +26,7 @@ function loadWorker(network: (request: FakeRequest) => Promise<Response>) {
       addEventListener: (type: string, listener: Listener) => (listeners[type] = listener),
       location: new URL(ORIGIN),
       registration: {},
-      clients: {},
+      clients,
     },
     caches: { open: async () => cache, keys: async () => [], delete: async () => true },
     fetch,
@@ -45,7 +45,7 @@ function loadWorker(network: (request: FakeRequest) => Promise<Response>) {
     })
     return answer
   }
-  return { request, fetch, store }
+  return { request, fetch, store, listeners }
 }
 
 const offline = () => Promise.reject(new TypeError('Failed to fetch'))
@@ -97,6 +97,79 @@ describe('service worker', () => {
     expect(request(`${ORIGIN}/assets/manrope-greek-wght-normal-DYTlBpHj.woff2`)).toBeUndefined()
     expect(request(`${ORIGIN}/api/rooms`)).toBeUndefined()
     expect(request(`https://outro.site/assets/manrope-latin-wght-normal-x.woff2`)).toBeUndefined()
+  })
+})
+
+/** Uma janela do site aberta, que pode ganhar o foco ou trocar de página. */
+function fakeWindow(path: string, options: { controlled?: boolean } = {}) {
+  const client = {
+    url: `${ORIGIN}${path}`,
+    focus: vi.fn(async () => client),
+    navigate: vi.fn(async (url: string) => {
+      if (options.controlled === false) throw new TypeError('not controlled')
+      client.url = url
+      return client
+    }),
+  }
+  return client
+}
+
+/** Clica num aviso com o endereço dado, com estas janelas abertas. Devolve as janelas novas. */
+async function clickNotice(url: string | undefined, windows: ReturnType<typeof fakeWindow>[]) {
+  const opened: string[] = []
+  const clients = {
+    matchAll: async () => windows,
+    openWindow: vi.fn(async (wanted: string) => void opened.push(wanted)),
+  }
+  const { listeners } = loadWorker(offline, clients)
+  let work: Promise<unknown> = Promise.resolve()
+  listeners.notificationclick({
+    notification: { close: vi.fn(), data: url ? { url } : undefined },
+    waitUntil: (promise: Promise<unknown>) => (work = promise),
+  })
+  await work
+  return opened
+}
+
+describe('clique no aviso', () => {
+  const HABIT = `${ORIGIN}/h/1b4e28ba-2fa1-11d2-883f-0016d3cca427`
+
+  it('sem nenhuma janela aberta, abre o endereço do aviso', async () => {
+    expect(await clickNotice(HABIT, [])).toEqual([HABIT])
+  })
+
+  it('leva a janela parada na página inicial até a sala do hábito, em vez de só dar o foco', async () => {
+    const home = fakeWindow('/')
+    expect(await clickNotice(HABIT, [home])).toEqual([])
+    expect(home.navigate).toHaveBeenCalledWith(HABIT)
+    expect(home.focus).toHaveBeenCalled()
+    expect(home.url).toBe(HABIT)
+  })
+
+  it('não tira ninguém de outra sala: abre o endereço numa janela nova', async () => {
+    const room = fakeWindow('/r/garca-tranquila-p3n8wd')
+    expect(await clickNotice(HABIT, [room])).toEqual([HABIT])
+    expect(room.navigate).not.toHaveBeenCalled()
+  })
+
+  it('a janela que já está no endereço só ganha o foco', async () => {
+    const home = fakeWindow('/')
+    const same = fakeWindow('/r/lontra-calma-k7m2xq')
+    expect(await clickNotice(`${ORIGIN}/r/lontra-calma-k7m2xq`, [home, same])).toEqual([])
+    expect(same.focus).toHaveBeenCalled()
+    expect(home.navigate).not.toHaveBeenCalled()
+  })
+
+  it('janela que o service worker não controla não troca de página: abre outra', async () => {
+    const home = fakeWindow('/', { controlled: false })
+    expect(await clickNotice(HABIT, [home])).toEqual([HABIT])
+  })
+
+  it('aviso sem endereço do site só dá o foco à janela aberta', async () => {
+    const room = fakeWindow('/r/garca-tranquila-p3n8wd')
+    expect(await clickNotice('https://outro-site.example/x', [room])).toEqual([])
+    expect(room.focus).toHaveBeenCalled()
+    expect(room.navigate).not.toHaveBeenCalled()
   })
 })
 

@@ -47,7 +47,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Avisos',
           paragraphs: [
             'Se você liga os avisos com a página fechada ou o lembrete de um hábito, o servidor guarda o endereço de avisos que o seu navegador cria e o idioma. Esse endereço é do serviço de avisos do próprio navegador (Google, Mozilla, Apple ou Microsoft), e o texto do aviso vai cifrado até o seu aparelho.',
-            'No lembrete, o servidor também guarda o nome do hábito, o horário, o fuso e o dia em que a meta foi cumprida, para não lembrar à toa. Os avisos da sala somem quando a sessão acaba; o lembrete, quando você o desliga ou apaga o hábito.',
+            'No lembrete, o servidor também guarda o nome do hábito, o horário, os dias da semana, o fuso e o dia em que a meta foi cumprida, para não lembrar à toa, e o código do hábito neste aparelho, para o aviso abrir a sala dele. Os avisos da sala somem quando a sessão acaba; o lembrete, quando você o desliga ou apaga o hábito.',
           ],
         },
         {
@@ -156,7 +156,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Notifications',
           paragraphs: [
             "If you turn on notifications with the page closed or a habit reminder, the server keeps the notification address your browser creates and your language. That address belongs to your browser's own notification service (Google, Mozilla, Apple or Microsoft), and the notification text travels encrypted to your device.",
-            'For a reminder, the server also keeps the habit name, the time, your time zone and the day the goal was met, so it does not remind you for nothing. Room notifications go away when the session ends; a reminder, when you turn it off or delete the habit.',
+            'For a reminder, the server also keeps the habit name, the time, the days of the week, your time zone and the day the goal was met, so it does not remind you for nothing, and the habit’s code on this device, so the notification opens its room. Room notifications go away when the session ends; a reminder, when you turn it off or delete the habit.',
           ],
         },
         {
@@ -265,7 +265,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
           title: 'Avisos',
           paragraphs: [
             'Si activas los avisos con la página cerrada o el recordatorio de un hábito, el servidor guarda la dirección de avisos que crea tu navegador y el idioma. Esa dirección es del servicio de avisos del propio navegador (Google, Mozilla, Apple o Microsoft), y el texto del aviso viaja cifrado hasta tu dispositivo.',
-            'En el recordatorio, el servidor también guarda el nombre del hábito, la hora, la zona horaria y el día en que cumpliste la meta, para no recordarte en vano. Los avisos de la sala desaparecen cuando termina la sesión; el recordatorio, cuando lo desactivas o borras el hábito.',
+            'En el recordatorio, el servidor también guarda el nombre del hábito, la hora, los días de la semana, la zona horaria y el día en que cumpliste la meta, para no recordarte en vano, y el código del hábito en este dispositivo, para que el aviso abra su sala. Los avisos de la sala desaparecen cuando termina la sesión; el recordatorio, cuando lo desactivas o borras el hábito.',
           ],
         },
         {

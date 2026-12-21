@@ -1,23 +1,22 @@
 import { Bell, Check, Pencil, Plus, Users } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
-import { RHYTHMS, type RhythmId } from '@shared/protocol'
-import { createRoom, getRoomPreview } from '../api/client'
 import { Button, Card, Chip, cx, Dialog, Segmented, Switch, TextField } from '../design'
-import { useI18n, useT } from '../i18n'
+import { useI18n, useT, type Locale } from '../i18n'
+import { openHabitRoom } from '../room/habitRoom'
 import {
   addHabit,
   editHabit,
-  habitGoal,
+  EVERY_DAY,
   joinHabitName,
   lastDays,
   linkHabitRoom,
   loadHabits,
-  markHabitStart,
   MAX_HABIT_NAME,
   MAX_HABITS,
   MAX_PER_DAY,
   recordHabitProgress,
+  reminderDays,
   removeHabit,
   setHabitReminder,
   splitHabitName,
@@ -25,10 +24,103 @@ import {
   today,
   useHabits,
   type Habit,
+  type HabitReminder,
 } from '../room/habits'
-import { browserKey, loadProfile, markJoined } from '../room/identity'
 import { askPermission, removeReminder, saveReminder, usePushAvailable } from '../room/push'
 import { HabitNameField } from './HabitNameField'
+
+/** Nome do dia da semana (0 é domingo) no idioma do site, sem o ponto da abreviação. */
+function weekdayName(locale: Locale, day: number, style: 'short' | 'long'): string {
+  // 4/1/2026 foi um domingo.
+  const name = new Intl.DateTimeFormat(locale, { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + day)))
+  return name.replace(/\.$/, '')
+}
+
+/** Os dias da semana na ordem do idioma: domingo primeiro, ou segunda no espanhol. */
+function weekOrder(start: number): number[] {
+  return EVERY_DAY.map((_, index) => (start + index) % 7)
+}
+
+/** "lembrete às 20:00", com os dias quando não são todos: "dias úteis", "fins de semana" ou a lista. */
+function useReminderLabel(): (reminder: HabitReminder) => string {
+  const { t, locale } = useI18n()
+  return (reminder) => {
+    const days = reminderDays(reminder)
+    if (days.length === 7) return t.habits.reminderAt(reminder.time)
+    const key = days.join()
+    const summary =
+      key === '1,2,3,4,5'
+        ? t.habits.weekdays
+        : key === '0,6'
+          ? t.habits.weekends
+          : weekOrder(t.habits.weekStart)
+              .filter((day) => days.includes(day))
+              .map((day) => weekdayName(locale, day, 'short'))
+              .join(', ')
+    return t.habits.reminderSchedule(reminder.time, summary)
+  }
+}
+
+/** Os dias do lembrete: um botão por dia, de ligar e desligar. Pelo menos um fica marcado. */
+function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+  const { t, locale } = useI18n()
+  const toggle = (day: number) => {
+    if (value.includes(day)) {
+      if (value.length > 1) onChange(value.filter((item) => item !== day))
+    } else {
+      onChange([...value, day].sort((a, b) => a - b))
+    }
+  }
+  return (
+    <div className="mt-3">
+      <p id="habit-reminder-days" className="mb-2 text-sm font-bold">
+        {t.habits.reminderDays}
+      </p>
+      <div role="group" aria-labelledby="habit-reminder-days" className="grid grid-cols-7 gap-1.5">
+        {weekOrder(t.habits.weekStart).map((day) => {
+          const on = value.includes(day)
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={on}
+              aria-label={weekdayName(locale, day, 'long')}
+              onClick={() => toggle(day)}
+              className={cx(
+                'min-h-10 rounded-md px-0.5 text-center text-sm font-bold capitalize transition',
+                on ? 'bg-tomato-strong text-white shadow-cta' : 'bg-fog text-ink hover:bg-ash',
+              )}
+            >
+              {weekdayName(locale, day, 'short')}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lembretes guardados antes da escolha dos dias não sabem abrir a sala do hábito. Na primeira
+ * visita depois da mudança, cada um é trocado no servidor pelo mesmo, agora com o hábito e todos
+ * os dias. Sem os avisos liberados, fica para a próxima visita.
+ */
+let upgrading = false
+async function upgradeReminders(locale: Locale): Promise<void> {
+  if (upgrading) return
+  upgrading = true
+  try {
+    for (const habit of loadHabits()) {
+      const reminder = habit.reminder
+      if (!reminder || reminder.days) continue
+      const days = [...EVERY_DAY]
+      const id = await saveReminder({ id: reminder.id, habitId: habit.id, time: reminder.time, days, name: habit.name, locale })
+      if (id) setHabitReminder(habit.id, { id, time: reminder.time, days })
+    }
+  } finally {
+    upgrading = false
+  }
+}
 
 /** Os quadradinhos dos últimos dias: cheio com a meta cumprida, claro com parte dela. */
 export function HabitDays({ habit, now }: { habit: Habit; now: number }) {
@@ -65,6 +157,7 @@ export interface HabitCardProps {
 /** Um hábito: nome, meta, como está hoje, a sequência de dias e as duas últimas semanas. */
 export function HabitCard({ habit, now, action, onEdit, highlight = false, className }: HabitCardProps) {
   const t = useT()
+  const reminderLabel = useReminderLabel()
   const count = today(habit, now)
   const done = count >= habit.perDay
   const days = streak(habit, now)
@@ -82,8 +175,8 @@ export function HabitCard({ habit, now, action, onEdit, highlight = false, class
           <p className="mt-0.5 text-sm text-ink-soft">{t.habits.perDay(habit.perDay)}</p>
           {habit.reminder && (
             <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-ink-soft">
-              <Bell className="size-3.5" aria-hidden="true" />
-              {t.habits.reminderAt(habit.reminder.time)}
+              <Bell className="size-3.5 shrink-0" aria-hidden="true" />
+              {reminderLabel(habit.reminder)}
             </p>
           )}
         </div>
@@ -137,6 +230,7 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
   const pushAvailable = usePushAvailable()
   const [remind, setRemind] = useState(Boolean(habit?.reminder))
   const [time, setTime] = useState(habit?.reminder?.time ?? DEFAULT_REMINDER_TIME)
+  const [days, setDays] = useState(() => (habit?.reminder ? reminderDays(habit.reminder) : [...EVERY_DAY]))
   const [saving, setSaving] = useState(false)
   const [reminderError, setReminderError] = useState<string | null>(null)
 
@@ -155,14 +249,16 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
       if (remind && current) {
         setSaving(true)
         const allowed = await askPermission()
-        const id = allowed ? await saveReminder({ id: current.reminder?.id ?? null, time, name: current.name, locale }) : null
+        const id = allowed
+          ? await saveReminder({ id: current.reminder?.id ?? null, habitId: current.id, time, days, name: current.name, locale })
+          : null
         setSaving(false)
         if (!id) {
           // O hábito já foi guardado; o que falhou foi só o lembrete. A pessoa tenta de novo pelo lápis.
           setRemind(false)
           return setReminderError(allowed ? t.habits.reminderError : t.habits.reminderBlocked)
         }
-        setHabitReminder(current.id, { id, time })
+        setHabitReminder(current.id, { id, time, days })
       } else if (!remind && current?.reminder) {
         void removeReminder(current.reminder.id)
         setHabitReminder(current.id, null)
@@ -241,6 +337,7 @@ function HabitDialog({ habit, onClose, initialName = '', onCreated }: HabitDialo
                   onChange={(event) => setTime(event.target.value || DEFAULT_REMINDER_TIME)}
                 />
               )}
+              {remind && <WeekdayPicker value={days} onChange={setDays} />}
               {reminderError && (
                 <p role="alert" className="mt-2 text-sm font-semibold text-tomato-ink">
                   {reminderError}
@@ -317,12 +414,6 @@ export function JoinHabitCard({ room, memberId, focusCount, className }: JoinHab
   )
 }
 
-/** Ritmo da sala que o hábito cria: a sessão longa quando a meta do dia cabe nela. */
-function habitRhythm(habit: Habit, demo: boolean): RhythmId {
-  if (demo) return 'demo'
-  return habit.perDay >= RHYTHMS.long.cycles ? 'long' : 'short'
-}
-
 export interface HabitsSectionProps {
   /** Sala de hábito com o ritmo de demonstração (só no desenvolvimento). */
   demoRhythm?: boolean
@@ -347,26 +438,16 @@ export function HabitsSection({ demoRhythm = false, className }: HabitsSectionPr
   const open = (habit: Habit | null) => setEditing((current) => ({ habit, key: (current?.key ?? 0) + 1 }))
   const dialog = editing && <HabitDialog key={editing.key} habit={editing.habit} onClose={() => setEditing(null)} />
 
+  // Lembretes de antes da escolha dos dias passam a abrir a sala do hábito.
+  useEffect(() => {
+    void upgradeReminders(locale)
+  }, [locale])
+
   const start = async (habit: Habit) => {
     setStarting(habit.id)
     setFailed(null)
     try {
-      let slug = habit.room && (await getRoomPreview(habit.room.slug)) ? habit.room.slug : null
-      if (!slug) {
-        const room = await createRoom({
-          rhythm: habitRhythm(habit, demoRhythm),
-          locale,
-          ownerKey: browserKey(),
-          goal: habitGoal(habit),
-          source: 'habit',
-        })
-        linkHabitRoom(habit.id, room)
-        slug = room.slug
-      }
-      markHabitStart(slug)
-      // Quem já tem apelido entra direto; quem não tem passa pela antessala para dizer um.
-      if (loadProfile()) markJoined(slug, true)
-      navigate(`/r/${slug}`)
+      navigate(`/r/${await openHabitRoom(habit, { locale, demo: demoRhythm })}`)
     } catch {
       setFailed(habit.id)
       setStarting(null)

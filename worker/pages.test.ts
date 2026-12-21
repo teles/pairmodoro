@@ -49,6 +49,13 @@ describe('páginas fora da API', () => {
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
   })
 
+  it('/h/ (o clique no lembrete de um hábito) recebe a página, fora da busca', async () => {
+    const { get } = setup()
+    const response = await get('/h/1b4e28ba-2fa1-11d2-883f-0016d3cca427')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  })
+
   it('endereço desconhecido também recebe a página, que mostra o "não encontrado"', async () => {
     const { get, assets } = setup()
     const response = await get('/qualquer-coisa', { method: 'HEAD' })

@@ -1,15 +1,16 @@
 /**
  * Lembrete diário de um hábito. Cada lembrete é um Durable Object pequeno, com um alarme
- * que acorda no horário da pessoa, manda o push e se reagenda para o dia seguinte.
+ * que acorda no horário da pessoa, manda o push e se reagenda para o próximo dia marcado.
  *
  * Os hábitos moram no navegador; aqui fica só o necessário para lembrar: o nome do
- * hábito, o horário, o fuso, o idioma, a inscrição de push e o último dia com a meta
+ * hábito, o código dele no navegador (o clique no aviso abre a sala do hábito), o horário,
+ * os dias da semana, o fuso, o idioma, a inscrição de push e o último dia com a meta
  * cumprida (o navegador avisa, e o lembrete daquele dia não sai). Inscrição morta
  * (a pessoa limpou o navegador ou desligou os avisos) apaga o lembrete.
  */
 import { DurableObject } from 'cloudflare:workers'
 import { vapidKeys } from './keys.ts'
-import type { ReminderInput } from './reminder-input.ts'
+import { reminderUrl, type ReminderInput } from './reminder-input.ts'
 import { localDay, nextOccurrence } from './schedule.ts'
 import { reminderText } from './text.ts'
 import { sendPush } from './webpush.ts'
@@ -36,7 +37,7 @@ export class Reminder extends DurableObject<Env> {
     const now = Date.now()
     const record: ReminderRecord = { ...input, doneDay: current?.doneDay ?? null, updatedAt: now }
     this.ctx.storage.kv.put(RECORD_KEY, record)
-    await this.ctx.storage.setAlarm(nextOccurrence(now, record.time, record.timeZone))
+    await this.ctx.storage.setAlarm(nextOccurrence(now, record.time, record.timeZone, record.days))
     return true
   }
 
@@ -61,13 +62,13 @@ export class Reminder extends DurableObject<Env> {
     if (vapid && record.doneDay !== localDay(now, record.timeZone)) {
       const result = await sendPush(
         record.target,
-        { ...reminderText(record.locale, record.name), url: '/', tag: `pairmodoro-habit-${this.ctx.id.toString().slice(0, 12)}` },
+        { ...reminderText(record.locale, record.name), url: reminderUrl(record.habit), tag: `pairmodoro-habit-${this.ctx.id.toString().slice(0, 12)}` },
         vapid,
         { ttl: REMINDER_TTL_SECONDS, urgency: 'normal' },
       )
       if (result === 'gone') return this.remove()
     }
     // Um minuto de folga: o alarme pode acordar um pouco antes da hora marcada.
-    await this.ctx.storage.setAlarm(nextOccurrence(now + 60_000, record.time, record.timeZone))
+    await this.ctx.storage.setAlarm(nextOccurrence(now + 60_000, record.time, record.timeZone, record.days))
   }
 }

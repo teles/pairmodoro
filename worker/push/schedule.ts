@@ -73,12 +73,20 @@ function zonedInstant(year: number, month: number, day: number, hour: number, mi
   return at
 }
 
-/** A próxima vez, depois de `now`, em que o fuso mostra `time` ("21:00"). */
-export function nextOccurrence(now: number, time: string, timeZone: string): number {
+/**
+ * A próxima vez, depois de `now`, em que o fuso mostra `time` ("21:00") num dos `days` da
+ * semana (0 é domingo). Sem `days`, qualquer dia.
+ */
+export function nextOccurrence(now: number, time: string, timeZone: string, days?: readonly number[]): number {
   const [hour, minute] = time.split(':').map(Number)
   const today = localParts(now, timeZone)
-  const at = zonedInstant(today.year, today.month, today.day, hour, minute, timeZone)
-  if (at > now) return at
-  const tomorrow = new Date(Date.UTC(today.year, today.month - 1, today.day + 1))
-  return zonedInstant(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), hour, minute, timeZone)
+  // Uma semana e um dia: o dia escolhido de hoje pode já ter passado da hora.
+  for (let ahead = 0; ahead <= 7; ahead += 1) {
+    const date = new Date(Date.UTC(today.year, today.month - 1, today.day + ahead))
+    if (days && !days.includes(date.getUTCDay())) continue
+    const at = zonedInstant(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), hour, minute, timeZone)
+    if (at > now) return at
+  }
+  // Só sem nenhum dia válido, o que a entrada já recusa: amanhã, como antes.
+  return nextOccurrence(now, time, timeZone)
 }
