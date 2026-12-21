@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOSE_KICKED, PING, PONG } from '@shared/protocol'
 import { Scenario } from '../test/scenario'
+import { ServerClock } from './clock'
 import { RoomConnection } from './connection'
 
 /** WebSocket de mentira: o teste faz o papel do servidor. */
@@ -39,15 +40,24 @@ class FakeSocket extends EventTarget {
     this.dispatchEvent(Object.assign(new Event('message'), { data: text }))
   }
 
-  /** Mensagens enviadas, sem os pings. */
+  /** Mensagens enviadas, sem os pings e os acertos de relógio. */
   get events() {
-    return this.sent.filter((data) => data !== PING).map((data) => JSON.parse(data) as unknown)
+    return this.parsed.filter((message) => message.type !== 'sync')
+  }
+
+  /** Pedidos de acerto de relógio enviados. */
+  get syncs() {
+    return this.parsed.filter((message) => message.type === 'sync') as { type: 'sync'; t: number }[]
+  }
+
+  private get parsed() {
+    return this.sent.filter((data) => data !== PING).map((data) => JSON.parse(data) as { type: string })
   }
 }
 
 const latest = () => FakeSocket.all.at(-1)!
 
-function start(options: { roomExists?: boolean } = {}) {
+function start(options: { roomExists?: boolean; clock?: ServerClock; pingMs?: number } = {}) {
   const scenario = new Scenario().focus()
   const connection = new RoomConnection({
     slug: 'lontra-calma-k7m2xq',
@@ -56,8 +66,9 @@ function start(options: { roomExists?: boolean } = {}) {
     color: 'tomato',
     socketUrl: (slug) => `ws://teste/api/rooms/${slug}/ws`,
     roomExists: async () => options.roomExists ?? true,
-    pingMs: 1000,
+    pingMs: options.pingMs ?? 1000,
     retryMs: [100, 200],
+    clock: options.clock,
   })
   const greet = () =>
     latest().receive({ type: 'state', state: scenario.state, you: scenario.id('Ana'), now: Date.now() + 5000 })
@@ -89,9 +100,10 @@ describe('conexão com a sala', () => {
     expect(connection.getSnapshot()).toMatchObject({
       status: 'open',
       you: scenario.id('Ana'),
-      clockOffset: 5000,
       closedReason: null,
     })
+    // Sem resposta ao acerto de relógio, vale a hora que veio com o estado.
+    expect(Math.abs(connection.clock.now() - (Date.now() + 5000))).toBeLessThan(5)
     expect(connection.getSnapshot().state?.phase).toBe('focus')
   })
 
@@ -237,5 +249,145 @@ describe('conexão com a sala', () => {
 
     connection.connect()
     expect(FakeSocket.all).toHaveLength(2)
+  })
+})
+
+/** Diferença real entre o relógio do servidor e o local nos testes do acerto. */
+const BASE = 1_766_000_000_000
+
+describe('acerto do relógio', () => {
+  function timed(options: { pingMs?: number } = {}) {
+    let local = 10_000
+    /** Diferença real agora: cresce quando o relógio local para e o servidor segue. */
+    let base = BASE
+    const clock = new ServerClock(() => local)
+    const room = start({ clock, ...options })
+    return {
+      ...room,
+      clock,
+      walk(ms: number) {
+        local += ms
+      },
+      /** O computador dorme: o servidor anda `ms`, o relógio local fica parado. */
+      sleep(ms: number) {
+        base += ms
+      },
+      /** Responde ao último `sync` com `up` ms de ida e `down` ms de volta. */
+      answer(up: number, down: number, t = latest().syncs.at(-1)!.t) {
+        local += up
+        const now = local + base
+        local += down
+        latest().receive({ type: 'time', t, now })
+      },
+      /** Um estado que levou `latency` ms para chegar, com a hora do servidor de quando saiu. */
+      state(latency: number) {
+        const now = local + base
+        local += latency
+        latest().receive({ type: 'state', state: room.scenario.state, you: room.scenario.id('Ana'), now })
+      },
+      error() {
+        return clock.now() - (local + base)
+      },
+    }
+  }
+
+  it('mede a ida e volta ao abrir e fica com a amostra mais rápida', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    // O hello vai primeiro; o acerto não espera a entrada na sala.
+    expect(latest().events).toEqual([{ type: 'hello', key: 'key-ana', name: 'Ana', color: 'tomato' }])
+    expect(latest().syncs).toHaveLength(1)
+
+    // O estado chega antes das respostas, 250 ms atrasado: por ora o relógio fica atrás.
+    t.state(250)
+    expect(t.error()).toBe(-250)
+
+    // Cada resposta pede a próxima amostra, até quatro.
+    t.answer(400, 100)
+    t.answer(30, 30)
+    t.answer(200, 20)
+    t.answer(90, 90)
+    expect(latest().syncs).toHaveLength(4)
+    expect(t.error()).toBe(0)
+    expect(t.clock.uncertainty).toBe(30)
+  })
+
+  it('estados que chegam depois não mexem mais na diferença', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+    for (const latency of [40, 300, 900]) {
+      t.state(latency)
+      expect(t.error()).toBe(0)
+    }
+    expect(latest().syncs).toHaveLength(4)
+  })
+
+  it('ignora resposta de uma rodada anterior', async () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    const old = latest().syncs[0].t
+    latest().close(1006)
+    await vi.advanceTimersByTimeAsync(100)
+    t.walk(100)
+    latest().open()
+    expect(latest().syncs).toHaveLength(1)
+
+    // A resposta ao pedido do socket anterior chega agora: não vale.
+    t.answer(10, 10, old)
+    expect(t.clock.uncertainty).toBeNull()
+    expect(latest().syncs).toHaveLength(1)
+  })
+
+  it('a aba que volta acerta de novo, no máximo a cada 30 s', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+
+    t.connection.resync()
+    expect(latest().syncs).toHaveLength(4)
+    t.walk(31_000)
+    t.connection.resync()
+    expect(latest().syncs).toHaveLength(5)
+  })
+
+  it('percebe o relógio local parado (computador dormindo) e mede de novo na hora', () => {
+    const t = timed()
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+
+    // O notebook dormiu dez minutos: o servidor andou, o relógio local não.
+    t.sleep(10 * 60_000)
+    expect(t.error()).toBe(-600_000)
+    t.state(80)
+    expect(latest().syncs).toHaveLength(5)
+    expect(t.error()).toBe(-80)
+
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+    expect(t.error()).toBe(0)
+  })
+
+  it('mede de novo a cada 10 minutos', async () => {
+    const t = timed({ pingMs: 60 * 60_000 })
+    t.connection.connect()
+    latest().open()
+    for (let i = 0; i < 4; i += 1) t.answer(50, 50)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(latest().syncs).toHaveLength(5)
+  })
+
+  it('para de medir quando a conexão fecha', async () => {
+    const t = timed({ pingMs: 60 * 60_000 })
+    t.connection.connect()
+    latest().open()
+    t.connection.dispose()
+    const sent = latest().sent.length
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    expect(latest().sent).toHaveLength(sent)
   })
 })

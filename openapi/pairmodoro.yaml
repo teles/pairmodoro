@@ -96,8 +96,10 @@ paths:
         Depois de conectar, a primeira mensagem do navegador é
         `{"type":"hello","key":"...","name":"...","color":"..."}`. A sala responde
         com `{"type":"state",...}` a cada mudança. O texto `ping` é respondido com
-        `pong` sem acordar a sala. O navegador só consegue conectar a partir do
-        próprio site: um `Origin` de outro endereço é recusado.
+        `pong` sem acordar a sala. Para acertar o relógio, `{"type":"sync","t":123.4}`
+        é respondido na hora com `{"type":"time","t":123.4,"now":...}`, a hora do
+        servidor em epoch ms, mesmo antes do `hello`. O navegador só consegue conectar
+        a partir do próprio site: um `Origin` de outro endereço é recusado.
       responses:
         '101':
           description: Conexão aceita

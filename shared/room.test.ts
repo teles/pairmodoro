@@ -18,6 +18,7 @@ import {
   isExpired,
   join,
   nextDeadline,
+  phaseAfter,
   remainingMs,
   tick,
   type RoomRecord,
@@ -790,5 +791,25 @@ describe('nota da sessão', () => {
     for (const member of old.state.members) delete member.feedback
     const rated = must(apply(old, ids.Bruno, { type: 'rate', score: 4 }, T0 + 6000))
     expect(rated.ratings?.[ids.Bruno]).toEqual({ score: 4, reasons: null })
+  })
+})
+
+describe('próxima fase prevista pelo navegador', () => {
+  it('é a mesma que o relógio da sala vira, do primeiro foco ao fim da sessão', () => {
+    const { record: entered, ids } = fourPeople()
+    let record = must(apply(entered, ids.Ana, { type: 'start' }, T0 + 10))
+    const seen: string[] = []
+    for (let guard = 0; guard < 20 && record.state.phaseEndsAt !== null; guard += 1) {
+      const expected = phaseAfter(record.state)
+      record = tick(record, record.state.phaseEndsAt).record
+      expect({ phase: record.state.phase, cycle: record.state.cycle }).toEqual(expected)
+      seen.push(`${record.state.phase}:${record.state.cycle}`)
+    }
+    expect(seen).toEqual(['break:1', 'focus:2', 'break:2', 'focus:3', 'break:3', 'focus:4', 'break:4', 'ended:4'])
+  })
+
+  it('não prevê nada fora de foco e pausa', () => {
+    const { record } = fourPeople()
+    expect(phaseAfter(record.state)).toBeNull()
   })
 })

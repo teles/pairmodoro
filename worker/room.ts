@@ -181,6 +181,9 @@ export class Room extends DurableObject<Env> {
 
     const event = typeof message === 'string' && fitsInFrame(message) ? parseEvent(message) : null
     if (!event) return send(ws, { type: 'error', code: 'invalid' })
+    // Acerto de relógio: responde já, sem ler nem gravar a sala, para a resposta não esperar
+    // a gravação. `now` é a hora em que o pedido chegou.
+    if (event.type === 'sync') return send(ws, { type: 'time', t: event.t, now })
 
     const stored = this.load()
     if (!stored || isExpired(stored, now)) return reject(ws, 'not_found')
