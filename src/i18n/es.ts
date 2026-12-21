@@ -494,6 +494,14 @@ export const es: Dictionary = {
     reasonsSkip: 'Omitir',
     rateThanks: '¡Gracias! Esto ayuda a mejorar Pairmodoro.',
   },
+  welcome: {
+    label: 'Bienvenida',
+    productHunt: '¡Hola, gente de Product Hunt!',
+    before: 'Pairmodoro es gratis, ',
+    openSource: 'de código abierto',
+    after: ' y no pide registro.',
+    dismiss: 'Cerrar bienvenida',
+  },
   demo: {
     label: 'Modo demostración: datos simulados en este navegador.',
     bots: 'Compañeros simulados',

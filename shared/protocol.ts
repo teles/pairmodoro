@@ -84,6 +84,13 @@ export type RequestKind = 'pause' | 'extend'
 export type Score = 1 | 2 | 3 | 4 | 5
 export const SCORES: Score[] = [1, 2, 3, 4, 5]
 /** O que pesou na nota. Opções de toque, sem texto livre: nada pessoal sai daqui. */
+/**
+ * De onde veio a visita que criou a sala, só para a medição. Uma lista fixa: o endereço de
+ * onde a pessoa veio nunca sai do navegador, só um destes nomes.
+ */
+export const ORIGINS = ['producthunt', 'linkedin', 'tabnews', 'github', 'hackernews', 'x', 'search'] as const
+export type Origin = (typeof ORIGINS)[number]
+
 export const RATING_REASONS = ['clock_helped', 'chat_helped', 'chat_distracted', 'too_few', 'too_short', 'too_long'] as const
 export type RatingReason = (typeof RATING_REASONS)[number]
 /**

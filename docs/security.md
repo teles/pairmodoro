@@ -44,7 +44,12 @@ options). The code is in `worker/metrics.ts`.
   fastest round trip to the room and how far behind the old clock math would have left them
   (`clock_rtt_ms`, `clock_lag_ms`), and the room sends one `clock_checked` with the spread
   between people. The browser reports those two numbers to the room after each clock round. A created room says where it came from: the site, a habit (`source: habit`),
-  `/new` (`source: new`), Slack, or an AI assistant through MCP (`source: mcp`).
+  `/new` (`source: new`), Slack, or an AI assistant through MCP (`source: mcp`). A room created
+  on the site also says which known site the visit came from (`origin`): Product Hunt, LinkedIn,
+  TabNews, GitHub, Hacker News, X or a search engine. The browser reads it once, from the link's
+  `ref` or `utm_source` or from the referring site, keeps only that name in the tab
+  (`sessionStorage`) and removes the tracking marks from the address. The address the person
+  came from is never sent (`src/room/origin.ts`).
 - **A score belongs to whoever gave it:** it stays on the server, outside the state sent to the
   room, so nobody sees other people's scores, not even through the browser.
 - **What is never sent:** room address and name, nicknames, goals, tasks, chat text and IP.

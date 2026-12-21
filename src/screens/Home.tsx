@@ -15,6 +15,7 @@ import { HabitsSection } from './Habits'
 import { InstallBanner, InstallButton } from './InstallBanner'
 import { BackToRoom } from './RecentRooms'
 import { SiteHeader } from './shell'
+import { WelcomeBanner } from './WelcomeBanner'
 
 export interface HomeProps {
   /** Mostra também o ritmo de demonstração (ciclos de segundos). */
@@ -68,6 +69,7 @@ function FirstVisitHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-[30rem] flex-1 pb-12 lg:max-w-6xl lg:px-8 lg:pb-20">
+        <WelcomeBanner className="mx-4 mt-2 mb-1 lg:mx-0 lg:mt-4 lg:mb-2" />
         <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
           <section className="on-tomato mx-4 mt-2 rounded-3xl bg-tomato-strong px-5.5 pt-6 pb-6.5 text-white lg:mx-0 lg:mt-0 lg:flex lg:flex-col lg:justify-center lg:rounded-[2rem] lg:p-12">
             <h1 className="title text-[2.125rem] leading-[1.05] lg:text-[4rem] lg:leading-[1]">{t.home.title}</h1>
@@ -174,6 +176,7 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader actions={<InstallButton />} />
       <main className="mx-auto w-full max-w-[30rem] flex-1 px-4 pb-12 lg:max-w-6xl lg:px-8 lg:pb-20">
+        <WelcomeBanner className="mt-3 lg:mt-6" />
         <div className="mt-3 lg:mt-6">
           <h1 className="title text-[2rem] leading-[1.1] lg:text-5xl">{t.home.greeting(part, firstName)}</h1>
           <p className="mt-2 text-ink-soft text-pretty lg:text-lg">{t.home.greetingBody}</p>
