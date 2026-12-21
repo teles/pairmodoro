@@ -11,8 +11,10 @@ import {
   type RoomEvent,
   type RoomState,
   type ServerMessage,
+  type SyncRequest,
 } from '@shared/protocol'
 import { getRoomPreview, roomSocketUrl } from '../api/client'
+import { ServerClock } from './clock'
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed'
 export type ClosedReason = RejectReason | 'left'
@@ -22,8 +24,6 @@ export interface RoomSnapshot {
   state: RoomState | null
   /** Id público de quem está neste navegador. */
   you: string | null
-  /** Relógio do servidor menos o relógio local, em ms. */
-  clockOffset: number
   closedReason: ClosedReason | null
   lastError: ErrorCode | null
 }
@@ -60,10 +60,18 @@ export interface ConnectionOptions {
   roomExists?: (slug: string) => Promise<boolean>
   pingMs?: number
   retryMs?: number[]
+  /** Relógio local para o acerto da hora. Trocável nos testes. */
+  clock?: ServerClock
 }
 
 const RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const PING_MS = 30_000
+/** Idas e voltas por rodada de acerto do relógio: fica a mais rápida. */
+const SYNC_SAMPLES = 4
+/** O relógio local anda num ritmo um pouco diferente do servidor: acerta de novo de tempos em tempos. */
+const RESYNC_MS = 10 * 60_000
+/** Intervalo mínimo entre rodadas pedidas pela aba que volta, para não gastar a cota de eventos. */
+const RESYNC_GAP_MS = 30_000
 
 /**
  * Mantém o WebSocket da sala vivo e guarda o último estado recebido.
@@ -76,20 +84,28 @@ export class RoomConnection {
   private reactionListeners = new Set<(event: ReactionEvent) => void>()
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private pingTimer: ReturnType<typeof setInterval> | null = null
+  private resyncTimer: ReturnType<typeof setInterval> | null = null
   private attempt = 0
   private awaitingPong = false
   private disposed = false
+  /** Idas e voltas que faltam na rodada atual de acerto do relógio. */
+  private syncLeft = 0
+  /** Quando a rodada atual começou, no relógio local. Respostas de antes disso são ignoradas. */
+  private syncSince = -Infinity
   private snapshot: RoomSnapshot = {
     status: 'connecting',
     state: null,
     you: null,
-    clockOffset: 0,
     closedReason: null,
     lastError: null,
   }
 
+  /** A hora do servidor, acertada pela ida e volta. Uma só por conexão, mesmo com reconexões. */
+  readonly clock: ServerClock
+
   constructor(options: ConnectionOptions) {
     this.options = options
+    this.clock = options.clock ?? new ServerClock()
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -118,6 +134,8 @@ export class RoomConnection {
       const { key, name, color } = this.options
       socket.send(JSON.stringify({ type: 'hello', key, name, color }))
       this.startPing()
+      // Conexão nova: o relógio local pode ter parado enquanto ela estava caída.
+      this.sync()
     })
     socket.addEventListener('message', (event) => {
       if (this.socket !== socket || typeof event.data !== 'string') return
@@ -137,6 +155,15 @@ export class RoomConnection {
     this.socket.send(JSON.stringify(event))
   }
 
+  /**
+   * Acerta o relógio de novo, se a última rodada não for recente. Para quando a aba volta a
+   * aparecer: o computador pode ter dormido com ela aberta.
+   */
+  resync(): void {
+    if (this.clock.read() - this.syncSince < RESYNC_GAP_MS) return
+    this.sync()
+  }
+
   /** Sai da sala de vez. Quem só fecha a aba pode voltar dentro de 2 minutos. */
   leave(successorId?: string): void {
     this.send({ type: 'leave', successorId })
@@ -153,6 +180,7 @@ export class RoomConnection {
   }
 
   private receive(raw: string): void {
+    const receivedAt = this.clock.read()
     if (raw === PONG) {
       this.awaitingPong = false
       return
@@ -166,12 +194,14 @@ export class RoomConnection {
     switch (message.type) {
       case 'state':
         this.attempt = 0
-        this.update({
-          status: 'open',
-          state: message.state,
-          you: message.you,
-          clockOffset: message.now - Date.now(),
-        })
+        // A hora que vem com o estado já chegou atrasada: só serve de piso para o relógio. Se o
+        // piso desmente a estimativa, o relógio local parou: mede de novo já, sem esperar o
+        // intervalo mínimo, que é contado justamente nesse relógio.
+        if (this.clock.arrival(message.now, receivedAt)) this.sync()
+        this.update({ status: 'open', state: message.state, you: message.you })
+        break
+      case 'time':
+        this.measure(message.t, receivedAt, message.now)
         break
       case 'reaction':
         for (const listener of this.reactionListeners) {
@@ -226,6 +256,28 @@ export class RoomConnection {
     socket?.close(1000)
   }
 
+  /** Começa uma rodada de idas e voltas. As amostras antigas deixam de valer. */
+  private sync(): void {
+    this.clock.restart()
+    this.syncSince = this.clock.read()
+    this.syncLeft = SYNC_SAMPLES
+    this.sendSync()
+  }
+
+  private sendSync(): void {
+    const socket = this.socket
+    if (!socket || socket.readyState !== OPEN) return
+    socket.send(JSON.stringify({ type: 'sync', t: this.clock.read() } satisfies SyncRequest))
+  }
+
+  private measure(sentAt: number, receivedAt: number, serverNow: number): void {
+    // Resposta de uma rodada anterior, ou um `t` que este navegador não mandou.
+    if (!(sentAt >= this.syncSince && sentAt <= receivedAt)) return
+    this.clock.roundTrip(sentAt, receivedAt, serverNow)
+    this.syncLeft -= 1
+    if (this.syncLeft > 0) this.sendSync()
+  }
+
   private startPing(): void {
     this.stopPing()
     this.awaitingPong = false
@@ -240,11 +292,14 @@ export class RoomConnection {
       this.awaitingPong = true
       socket.send(PING)
     }, this.options.pingMs ?? PING_MS)
+    this.resyncTimer = setInterval(() => this.sync(), RESYNC_MS)
   }
 
   private stopPing(): void {
     if (this.pingTimer) clearInterval(this.pingTimer)
     this.pingTimer = null
+    if (this.resyncTimer) clearInterval(this.resyncTimer)
+    this.resyncTimer = null
   }
 
   private clearTimers(): void {

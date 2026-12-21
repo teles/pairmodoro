@@ -105,8 +105,9 @@ flowchart LR
 ```
 
 - **The server owns the time.** Clients never count seconds. With every message they get when
-  the phase ends and the server time, and they only draw what is left. Phases change on a
-  Durable Object alarm, even if every tab is closed.
+  the phase ends, and each browser measures the server clock by round trip, so the network
+  delay doesn't leave anyone behind. They only draw what is left. Phases change on a Durable
+  Object alarm, even if every tab is closed.
 - **The rules live in one pure function.** `shared/room.ts` turns state + event + time into the
   next state. The Durable Object, the in-browser demo and the tests run the same code.
 - **The screens don't know about the network.** `RoomScreen` takes a state and returns events,

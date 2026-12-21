@@ -9,7 +9,7 @@ import {
   SCORES,
   toRhythmId,
   type AvatarColor,
-  type ClientEvent,
+  type ClientMessage,
   type RatingReason,
   type RhythmId,
   type Score,
@@ -43,7 +43,7 @@ export function fitsInFrame(text: string): boolean {
 }
 
 /** Devolve o evento só com os campos conhecidos, ou `null` se o formato não for reconhecido. */
-export function parseEvent(raw: string): ClientEvent | null {
+export function parseEvent(raw: string): ClientMessage | null {
   let data: unknown
   try {
     data = JSON.parse(raw)
@@ -114,6 +114,9 @@ export function parseEvent(raw: string): ClientEvent | null {
     case 'kick':
     case 'transfer_admin':
       return isId(input.memberId) ? { type: input.type, memberId: input.memberId } : null
+    case 'sync':
+      // Só volta para quem mandou, então basta ser um número que o JSON aceite de volta.
+      return typeof input.t === 'number' && Number.isFinite(input.t) ? { type: 'sync', t: input.t } : null
     case 'leave':
       if (input.successorId === undefined) return { type: 'leave' }
       return isId(input.successorId)

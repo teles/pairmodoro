@@ -35,22 +35,47 @@ only reads the clock (`shared/timer.ts`), so the site doesn't download the whole
 
 Clients never count seconds on their own: computer clocks differ, browsers slow down timers in
 background tabs, and a reload would start over. Instead, every message carries when the phase
-ends and the server time.
+ends, and each browser estimates the server clock to draw what is left.
+
+A server time that arrives in a message is already old by the network delay, so on its own it
+would leave each person behind by their own latency. The browser measures that delay instead
+(Cristian's algorithm): it sends `sync` with its local clock, the room answers `time` with the
+server time at once, and the browser takes the server time as `time + round trip / 2`. Out of
+four round trips it keeps the fastest, which is off by at most half its round trip. The time
+that comes with each state only works as a floor: the server clock is never behind it.
 
 ```mermaid
 sequenceDiagram
   participant A as Browser A
   participant Room as Room (Durable Object)
   participant B as Browser B
+  loop 4 times on connect
+    A->>Room: sync (t0 on the local clock)
+    Room-->>A: time (server time)
+    Note over A: round trip = t1 - t0<br/>server time ≈ time + round trip / 2
+  end
+  Note over A: keeps the fastest round trip
   A->>Room: start
   Room->>Room: phaseEndsAt = now + 25 min, set alarm
-  Room-->>A: state + server time
-  Room-->>B: state + server time
-  Note over A,B: offset = server time - local time<br/>remaining = phaseEndsAt - (local time + offset)
+  Room-->>A: state
+  Room-->>B: state
+  Note over A,B: remaining = phaseEndsAt - server time<br/>both reach 00:00 at the same real instant
+  Note over A,B: at phaseEndsAt each one plays the break sound
   Room->>Room: alarm at phaseEndsAt
-  Room-->>A: break
-  Room-->>B: break
+  Room-->>A: break (confirms, no second sound)
+  Room-->>B: break (confirms, no second sound)
 ```
+
+- The count runs on `performance.now()`, which doesn't jump when the system clock is adjusted.
+  It can stop while a laptop sleeps, so the browser measures again on every reconnect, when the
+  tab comes back (at most every 30 s), every 10 minutes, and right away when a state shows the
+  estimate fell behind (`src/room/clock.ts`).
+- The screen updates on the second boundaries of the countdown, not at a moment of each
+  browser's own, so everyone sees the number change together.
+- The turn sound plays at `phaseEndsAt` on the corrected clock. The room's state then confirms
+  the phase and changes the screen and the notification; the sound doesn't repeat.
+- `ping` is still answered by the runtime without waking the room. `sync` wakes it, but only a
+  few times per connection, and the answer skips storage.
 
 Everyone sees the same number, a reload lands on the right second, and phases change on the
 Durable Object alarm even with every tab closed.

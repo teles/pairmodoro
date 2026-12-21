@@ -81,6 +81,17 @@ describe('servidor simulado', () => {
     expect(ana.messages).toHaveLength(before)
   })
 
+  it('responde ao acerto de relógio com a hora, mesmo antes do hello, sem mexer na sala', () => {
+    const { host, slug, enter } = setup()
+    const ana = enter('Ana')
+    const states = ana.messages.filter((message) => message.type === 'state').length
+    const visitor = new Tab()
+    host.connect(visitor, slug)
+    host.receive(visitor.id, JSON.stringify({ type: 'sync', t: 42.5 }))
+    expect(visitor.messages).toEqual([{ type: 'time', t: 42.5, now: Date.now() }])
+    expect(ana.messages.filter((message) => message.type === 'state')).toHaveLength(states)
+  })
+
   it('recusa o que as regras recusam, só para quem tentou', () => {
     const { enter, say } = setup()
     const ana = enter('Ana')

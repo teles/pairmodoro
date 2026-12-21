@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import type { Phase } from '@shared/protocol'
 import { usePrefersDark } from '../design/scheme'
+import type { ServerClock } from './clock'
 import { RoomConnection, type ConnectionOptions, type RoomSnapshot } from './connection'
 
 /** Abre a conexão da sala enquanto o componente estiver na tela. */
@@ -20,20 +21,50 @@ export function useRoom(options: ConnectionOptions): {
     return () => connection.dispose()
   }, [connection])
 
+  // A aba que volta pode ter passado um tempo com o computador dormindo: acerta o relógio.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') connection.resync()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [connection])
+
   const snapshot = useSyncExternalStore(connection.subscribe, connection.getSnapshot)
   return { snapshot, connection }
 }
 
-/** Relógio do servidor, atualizado algumas vezes por segundo para o timer andar liso. */
-export function useServerNow(clockOffset: number, intervalMs = 250): number {
-  const [now, setNow] = useState(() => Date.now() + clockOffset)
+/** Folga depois da virada do segundo, para o arredondamento já cair no número novo. */
+const TICK_SLACK_MS = 2
+
+/**
+ * Relógio do servidor, atualizado algumas vezes por segundo para o timer andar liso.
+ *
+ * Com `anchor` (o fim da fase), as atualizações caem nas viradas de segundo da contagem, e não
+ * num instante qualquer de cada pessoa: com o relógio acertado, todo mundo vê o número mudar junto.
+ */
+export function useServerNow(clock: ServerClock, intervalMs = 250, anchor: number | null = null): number {
+  const [now, setNow] = useState(() => clock.now())
   useEffect(() => {
-    const update = () => setNow(Date.now() + clockOffset)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const update = () => {
+      const current = clock.now()
+      setNow(current)
+      const wait = anchor === null ? intervalMs : nextTickIn(anchor - current, intervalMs)
+      timer = setTimeout(update, wait)
+    }
     update()
-    const id = setInterval(update, intervalMs)
-    return () => clearInterval(id)
-  }, [clockOffset, intervalMs])
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [clock, intervalMs, anchor])
   return now
+}
+
+/** Espera até a próxima vez em que o que falta é múltiplo de `intervalMs`, com a folga. */
+export function nextTickIn(leftMs: number, intervalMs: number): number {
+  const rest = ((leftMs % intervalMs) + intervalMs) % intervalMs
+  return rest + TICK_SLACK_MS
 }
 
 /**

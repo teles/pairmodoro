@@ -56,6 +56,13 @@ describe('o que chega pelo WebSocket', () => {
     }
   })
 
+  it('acerto de relógio: só com um número de verdade em `t`', () => {
+    expect(parseEvent('{"type":"sync","t":1234.5,"now":1}')).toEqual({ type: 'sync', t: 1234.5 })
+    for (const raw of ['{"type":"sync"}', '{"type":"sync","t":"1"}', '{"type":"sync","t":null}', '{"type":"sync","t":1e400}']) {
+      expect(parseEvent(raw)).toBeNull()
+    }
+  })
+
   it('mede o quadro em bytes, não em caracteres', () => {
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES))).toBe(true)
     expect(fitsInFrame('a'.repeat(MAX_FRAME_BYTES + 1))).toBe(false)

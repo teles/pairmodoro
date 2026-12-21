@@ -19,11 +19,12 @@ import {
   warmAmbient,
   type AmbientSettings,
 } from '../room/ambient'
-import { playCue, setSoundEnabled, soundEnabled } from '../room/sound'
+import { ServerClock } from '../room/clock'
+import { playCue, setSoundEnabled, soundEnabled, type Cue } from '../room/sound'
 import { formatClock } from '../room/time'
 import { roomUrl, shortDuration } from '../room/view'
-import { canControl, remainingMs } from '@shared/timer'
-import { RHYTHMS, WARNING_MS, type RoomState } from '@shared/protocol'
+import { canControl, phaseAfter, remainingMs } from '@shared/timer'
+import { RHYTHMS, WARNING_MS, type Phase, type RoomState } from '@shared/protocol'
 import type { SocketLike } from '../room/connection'
 import { RoomError, RoomFull, RoomKicked, RoomLoading, RoomMissing } from './ClosedScreen'
 import { JoinScreen } from './JoinScreen'
@@ -35,15 +36,30 @@ type Stage =
   | { kind: 'error' }
   | { kind: 'missing' }
   | { kind: 'kicked' }
-  | { kind: 'join'; preview: RoomPreview; clockOffset: number }
+  | { kind: 'join'; preview: RoomPreview }
   | { kind: 'full'; preview: RoomPreview }
   | { kind: 'room'; profile: Profile }
 
 const PREVIEW_REFRESH_MS = 8000
+/** Longe do fim da fase, o som da virada confere o relógio de novo a cada tanto. */
+const EARLY_RECHECK_MS = 30_000
+/** Aba que acorda mais atrasada que isto depois da virada não toca: espera a confirmação. */
+const EARLY_LATE_MS = 1000
+/** Por quanto tempo o som tocado na hora marcada vale pela confirmação do servidor. */
+const EARLY_CONFIRM_MS = 10_000
+
+function cueFor(phase: Phase): Cue | null {
+  if (phase === 'focus') return 'focus'
+  if (phase === 'break') return 'break'
+  if (phase === 'ended') return 'end'
+  return null
+}
 
 /** Tudo o que acontece em `/r/:slug`: prévia, antessala, a sala e os becos sem saída. */
 export function RoomRoute({ slug }: { slug: string }) {
   const [, navigate] = useLocation()
+  // A prévia vem por HTTP: a ida e volta de cada consulta acerta este relógio.
+  const [clock] = useState(() => new ServerClock())
   const [stage, setStage] = useState<Stage>(() => {
     const profile = loadProfile()
     // Quem já entrou nesta aba (ou acabou de criar a sala) volta direto, sem antessala.
@@ -53,23 +69,23 @@ export function RoomRoute({ slug }: { slug: string }) {
   const look = useCallback(
     async (signal?: AbortSignal) => {
       try {
+        const sentAt = clock.read()
         const preview = await getRoomPreview(slug, signal)
         if (!preview) {
           forgetRoom(slug)
           return setStage({ kind: 'missing' })
         }
-        // A diferença entre o relógio do servidor e o daqui é medida quando a prévia chega.
-        const clockOffset = preview.now - Date.now()
+        clock.roundTrip(sentAt, clock.read(), preview.now)
         setStage((current) => {
           if (current.kind === 'room' || current.kind === 'kicked') return current
-          return preview.full ? { kind: 'full', preview } : { kind: 'join', preview, clockOffset }
+          return preview.full ? { kind: 'full', preview } : { kind: 'join', preview }
         })
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return
         setStage((current) => (current.kind === 'loading' ? { kind: 'error' } : current))
       }
     },
-    [slug],
+    [slug, clock],
   )
 
   // Fora da sala, a prévia é renovada para a contagem e as vagas não ficarem velhas.
@@ -114,7 +130,7 @@ export function RoomRoute({ slug }: { slug: string }) {
       return (
         <Antechamber
           preview={stage.preview}
-          clockOffset={stage.clockOffset}
+          clock={clock}
           onJoin={(profile) => {
             saveProfile(profile)
             markJoined(slug, true)
@@ -129,14 +145,14 @@ export function RoomRoute({ slug }: { slug: string }) {
 
 function Antechamber({
   preview,
-  clockOffset,
+  clock,
   onJoin,
 }: {
   preview: RoomPreview
-  clockOffset: number
+  clock: ServerClock
   onJoin: (profile: Profile) => void
 }) {
-  const now = useServerNow(clockOffset, 500)
+  const now = useServerNow(clock, 500)
   return <JoinScreen preview={preview} now={now} initial={loadProfile()} onJoin={onJoin} />
 }
 
@@ -168,12 +184,12 @@ export function ConnectedRoom({
 }) {
   const { t, locale } = useI18n()
   const { snapshot, connection } = useRoom({ slug, key: browserKey(), ...profile, openSocket: demo?.openSocket })
-  const now = useServerNow(snapshot.clockOffset)
+  const { state, status, closedReason } = snapshot
+  const now = useServerNow(connection.clock, 250, state?.phaseEndsAt ?? null)
   const [sound, setSound] = useState(soundEnabled)
   const [notify, setNotify] = useState(notifyStatus)
   const [ambient, setAmbient] = useState(loadAmbient)
   const [reactions, setReactions] = useState<ActiveReaction[]>([])
-  const { state, status, closedReason } = snapshot
 
   // A sala entra no topo do "Voltar para a sala" da página inicial.
   const roomName = state?.name
@@ -228,17 +244,20 @@ export function ConnectedRoom({
 
   // Som e aviso nas viradas de fase. A primeira fase vista ao entrar não toca nada.
   const seen = useRef<string | null>(null)
+  // O som que já tocou na hora marcada, antes de o servidor confirmar a fase (ver abaixo).
+  const early = useRef<{ mark: string; at: number } | null>(null)
   useEffect(() => {
     if (!phase || !state) return
     const mark = `${phase}:${cycle}`
     const before = seen.current
     seen.current = mark
+    const played = early.current
+    early.current = null
     if (before === null || before === mark) return
-    if (sound) {
-      if (phase === 'focus') playCue('focus')
-      else if (phase === 'break') playCue('break')
-      else if (phase === 'ended') playCue('end')
-    }
+    const confirmed =
+      played !== null && played.mark === mark && connection.clock.read() - played.at < EARLY_CONFIRM_MS
+    const cue = cueFor(phase)
+    if (sound && cue && !confirmed) playCue(cue)
     const rhythm = RHYTHMS[state.rhythm]
     const room = state.name
     if (phase === 'focus') void showNotice(t.notify.focusTitle, t.notify.focusBody(room, state.cycle, rhythm.cycles))
@@ -249,6 +268,37 @@ export function ConnectedRoom({
     // Só a virada de fase dispara; o resto do estado muda o tempo todo.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, cycle])
+
+  // O som da virada toca na hora marcada pelo relógio acertado, sem esperar o estado novo
+  // chegar: assim soa junto para todo mundo, seja qual for a rede de cada um. Quando o servidor
+  // confirma a fase, o som não se repete. O aviso e a tela mudam só com a confirmação.
+  const endsAt = state?.phaseEndsAt ?? null
+  const after = state ? phaseAfter(state) : null
+  const afterPhase = after?.phase ?? null
+  const afterMark = after ? `${after.phase}:${after.cycle}` : null
+  const open = status === 'open'
+  useEffect(() => {
+    if (!sound || !open || endsAt === null || !afterPhase || !afterMark) return
+    const from = `${phase}:${cycle}`
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const wait = () => {
+      const left = endsAt - connection.clock.now()
+      // Longe da virada, confere de novo depois: o relógio pode ser acertado no caminho.
+      if (left > 0) {
+        timer = setTimeout(wait, Math.min(left, EARLY_RECHECK_MS))
+        return
+      }
+      // Aba que acordou bem depois da virada, ou fase que o servidor já virou: a confirmação cuida.
+      if (left < -EARLY_LATE_MS || seen.current !== from) return
+      early.current = { mark: afterMark, at: connection.clock.read() }
+      const cue = cueFor(afterPhase)
+      if (cue) playCue(cue)
+    }
+    wait()
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [endsAt, phase, cycle, afterPhase, afterMark, sound, open, connection])
 
   useEffect(() => {
     if (warning && sound) playCue('warning')

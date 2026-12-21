@@ -3,7 +3,7 @@
  * de `room.ts` para o site baixar só isto; as regras inteiras vão só para quem roda a sala
  * (o Durable Object, a demonstração e os testes). `room.ts` reexporta tudo daqui.
  */
-import { RHYTHMS, breakMsAfter, type RoomState } from './protocol.ts'
+import { RHYTHMS, breakMsAfter, type Phase, type RoomState } from './protocol.ts'
 
 /** Quem toma as decisões do timer agora. */
 export function controllerId(state: RoomState): string | null {
@@ -26,6 +26,18 @@ export function remainingMs(state: RoomState, now: number): number {
     return state.phase === 'lobby' ? RHYTHMS[state.rhythm].focusMs : 0
   }
   return Math.max(0, state.phaseEndsAt - now)
+}
+
+/**
+ * A fase que começa quando o relógio da atual chegar ao fim, se ninguém mexer antes. Segue
+ * `tick` em `room.ts` para uma sala com alguém conectado. `null` fora de foco e pausa.
+ */
+export function phaseAfter(state: RoomState): { phase: Phase; cycle: number } | null {
+  if (state.phase === 'focus') return { phase: 'break', cycle: state.cycle }
+  if (state.phase !== 'break') return null
+  return state.cycle >= RHYTHMS[state.rhythm].cycles
+    ? { phase: 'ended', cycle: state.cycle }
+    : { phase: 'focus', cycle: state.cycle + 1 }
 }
 
 export function phaseDurationMs(state: RoomState): number {

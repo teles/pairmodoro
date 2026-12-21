@@ -240,6 +240,19 @@ export type ClientEvent =
 
 export type RoomEvent = Exclude<ClientEvent, { type: 'hello' }>
 
+/**
+ * Pedido da hora do servidor, para o navegador acertar o relógio pela ida e volta
+ * (algoritmo de Cristian). `t` é o relógio local de quem pediu e volta igual na resposta.
+ * Não muda a sala e vale antes do `hello`.
+ */
+export interface SyncRequest {
+  type: 'sync'
+  t: number
+}
+
+/** Tudo o que o navegador manda pelo WebSocket, fora o `ping`. */
+export type ClientMessage = ClientEvent | SyncRequest
+
 export type RejectReason = 'full' | 'not_found' | 'kicked' | 'invalid'
 
 export type ErrorCode =
@@ -251,6 +264,8 @@ export type ErrorCode =
 
 export type ServerMessage =
   | { type: 'state'; state: RoomState; you: string; now: number }
+  /** Resposta ao `sync`: o `t` de quem pediu e a hora do servidor quando o pedido chegou. */
+  | { type: 'time'; t: number; now: number }
   | { type: 'reaction'; memberId: string; emoji: Reaction }
   | { type: 'rejected'; reason: RejectReason }
   | { type: 'error'; code: ErrorCode }

@@ -28,9 +28,9 @@ import {
   type RoomState,
   type Score,
 } from './protocol.ts'
-import { canControl, controllerId, isController, phaseDurationMs, remainingMs } from './timer.ts'
+import { canControl, controllerId, isController, phaseAfter, phaseDurationMs, remainingMs } from './timer.ts'
 
-export { canControl, controllerId, isController, phaseDurationMs, remainingMs }
+export { canControl, controllerId, isController, phaseAfter, phaseDurationMs, remainingMs }
 
 /** A avaliação de uma pessoa: a nota e, se respondeu, o que pesou. */
 export interface Rating {

@@ -13,7 +13,7 @@ import {
   PING,
   PONG,
   toRhythmId,
-  type ClientEvent,
+  type ClientMessage,
   type RhythmId,
   type ServerMessage,
 } from '@shared/protocol'
@@ -143,15 +143,16 @@ export class MockRoomHost {
     if (!session || typeof data !== 'string') return
     if (data === PING) return session.client.send(PONG)
 
-    let event: ClientEvent
+    let event: ClientMessage
     try {
-      event = JSON.parse(data) as ClientEvent
+      event = JSON.parse(data) as ClientMessage
     } catch {
       return this.send(session, { type: 'error', code: 'invalid' })
     }
     if (!event || typeof event.type !== 'string') {
       return this.send(session, { type: 'error', code: 'invalid' })
     }
+    if (event.type === 'sync') return this.send(session, { type: 'time', t: event.t, now: this.now() })
 
     const record = this.read(session.slug)
     if (!record) {
