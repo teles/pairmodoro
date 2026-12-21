@@ -408,6 +408,11 @@ export const en: Dictionary = {
     reminderAt: (time: string) => `reminder at ${time}`,
     reminderBlocked: 'Notifications are blocked in this browser. Allow them in the site settings to turn on the reminder.',
     reminderError: "Couldn't turn on the reminder. Try again.",
+    reminderDays: 'Reminder days',
+    reminderSchedule: (time: string, days: string) => `reminder at ${time} · ${days}`,
+    weekdays: 'weekdays',
+    weekends: 'weekends',
+    weekStart: 0,
   },
   legal: {
     privacy: 'Privacy',

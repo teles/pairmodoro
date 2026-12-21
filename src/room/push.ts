@@ -109,8 +109,16 @@ export async function unfollowRoom(slug: string): Promise<void> {
   }
 }
 
-/** Cria ou troca o lembrete diário. Devolve o código para guardar no hábito, ou `null` se não deu. */
-export async function saveReminder(input: { id: string | null; time: string; name: string; locale: Locale }): Promise<string | null> {
+/** Cria ou troca o lembrete do hábito. Devolve o código para guardar no hábito, ou `null` se não deu. */
+export async function saveReminder(input: {
+  id: string | null
+  habitId: string
+  time: string
+  /** Dias da semana, de 0 (domingo) a 6 (sábado). */
+  days: number[]
+  name: string
+  locale: Locale
+}): Promise<string | null> {
   const target = await pushTarget()
   if (!target) return null
   const body = {
@@ -119,6 +127,8 @@ export async function saveReminder(input: { id: string | null; time: string; nam
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     name: input.name,
     locale: input.locale,
+    habit: input.habitId,
+    days: input.days,
   }
   try {
     if (input.id && (await updateReminder(input.id, body))) return input.id

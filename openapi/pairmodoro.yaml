@@ -417,6 +417,22 @@ components:
           description: Nome do hábito, que vira o título do aviso
         locale:
           $ref: '#/components/schemas/Locale'
+        habit:
+          type: string
+          pattern: '^[A-Za-z0-9.-]{1,64}$'
+          description: >-
+            Código do hábito no navegador. O clique no aviso abre `/h/{habit}`, que leva à sala do
+            hábito. Sem ele, o clique abre a página inicial.
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+          description: Dias da semana do lembrete, de 0 (domingo) a 6 (sábado). Sem o campo, todo dia.
     CreatedReminder:
       type: object
       required: [id]

@@ -62,8 +62,11 @@ With notifications on, the browser shows one at each phase change while the tab 
 the tab closed or the app frozen by the phone, the server sends a push instead, without
 duplicates. The request lasts until the end of the session; leaving or being removed cancels it.
 
-Each habit can also have a daily reminder at a set time. It is only sent if the day's goal isn't
-met yet (the browser tells the server when it is). Push is sent by the Worker itself, with plain
+Each habit can also have a reminder at a set time, every day or only on the weekdays picked in
+the habit's form. It is only sent if the day's goal isn't met yet (the browser tells the server
+when it is). Tapping it opens `/h/{habit}`, which goes straight to the habit's room, or creates a
+new one if it expired, like the button on the card. A tab already on the home page is taken
+there; a tab in another room is left alone, and the room opens in a new one. Push is sent by the Worker itself, with plain
 WebCrypto (`worker/push/webpush.ts`, RFC 8291 and 8292), and only to the known push services
 (Google, Mozilla, Apple, Microsoft). On iPhone and iPad, notifications need the installed app.
 

@@ -428,6 +428,12 @@ export const ptBR = {
     reminderAt: (time: string) => `lembrete às ${time}`,
     reminderBlocked: 'Os avisos estão bloqueados neste navegador. Libere nas configurações do site para ligar o lembrete.',
     reminderError: 'Não deu para ligar o lembrete. Tente de novo.',
+    reminderDays: 'Dias do lembrete',
+    reminderSchedule: (time: string, days: string) => `lembrete às ${time} · ${days}`,
+    weekdays: 'dias úteis',
+    weekends: 'fins de semana',
+    /** Primeiro dia da semana nos botões dos dias: 0 é domingo. */
+    weekStart: 0,
   },
   legal: {
     privacy: 'Privacidade',

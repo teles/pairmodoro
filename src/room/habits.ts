@@ -36,8 +36,26 @@ export interface Habit {
    * pessoa desde que ela entrou; o hábito soma só o que mudou desde a última vez.
    */
   seen: { slug: string; memberId: string; count: number } | null
-  /** Lembrete diário no servidor: o código dele e a hora ("21:00"). Hábitos antigos não têm o campo. */
-  reminder?: { id: string; time: string } | null
+  /** Lembrete no servidor: o código dele, a hora ("21:00") e os dias. Hábitos antigos não têm o campo. */
+  reminder?: HabitReminder | null
+}
+
+export interface HabitReminder {
+  id: string
+  time: string
+  /**
+   * Dias da semana do lembrete, de 0 (domingo) a 6 (sábado), em ordem. Falta nos lembretes
+   * guardados antes de existir a escolha: esses lembram todo dia e não sabem abrir a sala.
+   */
+  days?: number[]
+}
+
+/** Todos os dias da semana, de domingo a sábado. */
+export const EVERY_DAY: readonly number[] = [0, 1, 2, 3, 4, 5, 6]
+
+/** Os dias do lembrete: todos, nos lembretes de antes da escolha. */
+export function reminderDays(reminder: HabitReminder): number[] {
+  return reminder.days ?? [...EVERY_DAY]
 }
 
 export type DayState = 'done' | 'partial' | 'none'
@@ -59,9 +77,24 @@ function valid(item: unknown): item is Habit {
   )
 }
 
-function validReminder(value: unknown): value is { id: string; time: string } {
-  const reminder = value as { id?: unknown; time?: unknown } | null | undefined
-  return typeof reminder?.id === 'string' && /^[0-9a-f]{32}$/.test(reminder.id) && typeof reminder.time === 'string' && /^\d{2}:\d{2}$/.test(reminder.time)
+function validDays(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= 7 &&
+    value.every((day, index) => Number.isInteger(day) && day >= 0 && day <= 6 && (index === 0 || day > value[index - 1]))
+  )
+}
+
+function validReminder(value: unknown): value is HabitReminder {
+  const reminder = value as { id?: unknown; time?: unknown; days?: unknown } | null | undefined
+  return (
+    typeof reminder?.id === 'string' &&
+    /^[0-9a-f]{32}$/.test(reminder.id) &&
+    typeof reminder.time === 'string' &&
+    /^\d{2}:\d{2}$/.test(reminder.time) &&
+    (reminder.days === undefined || validDays(reminder.days))
+  )
 }
 
 let cache: { raw: string | null; habits: Habit[] } = { raw: null, habits: [] }
@@ -158,7 +191,7 @@ export function removeHabit(id: string): void {
 }
 
 /** Guarda (ou tira, com `null`) o lembrete que o servidor criou para o hábito. */
-export function setHabitReminder(id: string, reminder: { id: string; time: string } | null): void {
+export function setHabitReminder(id: string, reminder: HabitReminder | null): void {
   update(id, (habit) => ({ ...habit, reminder }))
 }
 

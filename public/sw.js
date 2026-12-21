@@ -279,17 +279,34 @@ self.addEventListener('push', (event) => {
   )
 })
 
-// Clique no aviso: volta para a aba da sala ou, se ela foi fechada, abre de novo.
+/** A janela já está na página inicial, sem nada aberto que se perca ao trocar de página. */
+function onHome(client) {
+  const url = new URL(client.url)
+  return url.origin === self.location.origin && url.pathname === '/'
+}
+
+// Clique no aviso: leva ao endereço dele (a sala, ou a sala do hábito no lembrete). Uma aba que
+// já está nele só ganha o foco. Uma aba parada na página inicial vai até lá. As outras ficam
+// como estão, porque podem estar no meio de outra sala, e o endereço abre numa janela nova.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const wanted = event.notification.data && event.notification.data.url
   const url = typeof wanted === 'string' && wanted.startsWith(self.location.origin + '/') ? wanted : null
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((client) => url && client.url === url) || windows[0]
-      if (open) return open.focus()
-      if (url) return self.clients.openWindow(url)
-      return undefined
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      if (!url) return windows[0] ? windows[0].focus() : undefined
+      const same = windows.find((client) => client.url === url)
+      if (same) return same.focus()
+      const home = windows.find(onHome)
+      if (home && typeof home.navigate === 'function') {
+        try {
+          const moved = await home.navigate(url)
+          if (moved) return moved.focus()
+        } catch {
+          // Aba que este service worker não controla não aceita a troca: abre outra.
+        }
+      }
+      return self.clients.openWindow(url)
     }),
   )
 })
