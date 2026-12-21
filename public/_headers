@@ -39,5 +39,9 @@
   Content-Type: application/manifest+json; charset=utf-8
 
 /og.png
-  # A imagem da prévia do link é a única coisa feita para aparecer em outros sites.
+  # As imagens da prévia do link são as únicas coisas feitas para aparecer em outros sites:
+  # a do site e o convite de cada sala, nos três idiomas (worker/room-card.ts).
+  ! Cross-Origin-Resource-Policy
+
+/og-room-*
   ! Cross-Origin-Resource-Policy
