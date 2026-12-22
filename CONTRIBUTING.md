@@ -82,4 +82,5 @@ the notes. Otherwise nothing happens.
 - There is one version for the whole repository, whatever folder a commit touches.
 - A version says what is on `main`. Publishing the site is a separate, manual step
   ([docs/deploy.md](docs/deploy.md)), so production can be behind the latest version.
-- With no `v*` tag yet, the count starts from `0.0.0`.
+- The count starts at `v1.0.0`, a tag placed by hand on the `main` of 22 December 2026: the
+  project was live before it had versions.
