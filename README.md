@@ -232,7 +232,8 @@ Streamable HTTP. Then ask something like "open a short Pairmodoro room that star
 Issues and pull requests are welcome. Before opening a pull request, run `pnpm lint`,
 `pnpm typecheck` and `pnpm test`. A few things to know:
 
-- Code comments and commit messages are in Brazilian Portuguese. The interface has English, Portuguese and Spanish copy in `src/i18n/`.
+- Code comments are in Brazilian Portuguese. The interface has English, Portuguese and Spanish copy in `src/i18n/`.
+- Commit messages are in English and follow Conventional Commits, with a descriptive body. Versions and release notes are generated from them: the rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - New dependency versions wait 7 days before they can be installed (`pnpm-workspace.yaml`).
 - Every room state can be checked in Storybook (`pnpm storybook`).
 
