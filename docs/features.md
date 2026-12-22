@@ -34,6 +34,14 @@ basket. That means the person was in the room at the end, wasn't on "Be right ba
 before the middle of the focus. Someone who dropped less than 2 minutes ago keeps their seat and
 also picks. People who join in the second half pick from the next focus on.
 
+A dropped connection is not the same as leaving: a phone that goes to sleep drops it without the
+person going anywhere. After 2 minutes the person leaves the people list, but the room keeps
+their seat until it goes back to the lobby (`seats` in the room record, never sent to browsers).
+Coming back with the same browser gives them the same seat: task, picked focuses and, if the same
+focus is still running, their place in it, so they are not treated as someone who joined late.
+If the focus changed while they were away, the rule for someone arriving applies to the new one.
+Leaving by the button gives the seat up.
+
 During focus the basket sits quietly under the people list, with the current tomato ripening with
 the clock. The break shows who picked, and the summary shows how many tomatoes the round picked.
 The basket adds up while the room exists and never shows per-person totals, so it doesn't turn
