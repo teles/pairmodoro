@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">@color/cream_dark</color>
+    <color name="widget_surface">#251A17</color>
+    <color name="widget_page">#1A1210</color>
+    <color name="widget_line">#3D2C28</color>
+    <color name="widget_mist">#2E211E</color>
+    <color name="widget_ash">#45332F</color>
+    <color name="widget_ink">#F7EDEA</color>
+    <color name="widget_ink_soft">#CDB5AF</color>
+    <color name="widget_tomato_ink">#FF7C69</color>
+    <color name="widget_tomato_tint">#3A1D18</color>
+    <color name="widget_tomato_soft">#5A2620</color>
+    <color name="widget_break_ink">#FFA066</color>
+    <color name="widget_break_soft">#3D2414</color>
 </resources>

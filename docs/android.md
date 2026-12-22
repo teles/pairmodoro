@@ -1,8 +1,9 @@
 # The Android app
 
 `android/` is a Trusted Web Activity: a small Kotlin app that opens https://pairmodoro.com full
-screen in the phone's Chrome. A site deploy reaches everyone who installed it; a new store version
-is only needed when something in `android/` changes. How the page and the app talk is in
+screen in the phone's Chrome, with a home screen widget that follows one room. A site deploy
+reaches everyone who installed it; a new store version is only needed when something in `android/`
+changes. How the page, the app and the widget talk is in
 [architecture](architecture.md#the-android-app).
 
 The project started from the [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) template
@@ -19,7 +20,7 @@ cd android
 ```
 
 CI (`.github/workflows/android.yml`) runs the tests, lint and an unsigned release build, only when
-`android/` changes.
+`android/` or the preview examples in `openapi/fixtures/` change.
 
 ## Signing
 
@@ -62,3 +63,22 @@ adb shell run-as com.pairmodoro cat shared_prefs/room.xml
 ```
 
 To undo it, delete the file and run `adb shell am clear-debug-app`.
+
+## Testing the widget
+
+The debug build has a screen with every state of the widget, drawn for an area in dp. A Pixel gives
+a 4x2 widget about 359x222, a 2x2 about 170x222 and a 4x1 about 359x100:
+
+```sh
+adb shell am start -n com.pairmodoro/.widget.WidgetGalleryActivity --es size 359x222
+```
+
+To follow a room on the local API (`pnpm dev:api`) instead of production, build the debug app with
+its address. `10.0.2.2` is how the emulator reaches your computer:
+
+```sh
+./gradlew assembleDebug -Ppairmodoro.apiBase=http://10.0.2.2:8787
+```
+
+The same screen puts the widget on the home screen without dragging (`--ez pin true`) and makes
+every widget ask the server again, as a tap does (`--ez sync true`).

@@ -1,4 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shortcut_new_room">Nueva sala</string>
+    <string name="widget_description">Sigue tu sala desde la pantalla de inicio.</string>
+    <string name="widget_focus">Foco</string>
+    <string name="widget_break">Pausa</string>
+    <string name="widget_label_paused">En pausa</string>
+    <string name="widget_label_lobby">Sin empezar</string>
+    <string name="widget_ended">Sesión terminada</string>
+    <string name="widget_chip_focus">Foco · Ciclo %1$d de %2$d</string>
+    <string name="widget_chip_break">Pausa · Ciclo %1$d</string>
+    <string name="widget_paused_by">Pausado por %1$s</string>
+    <string name="widget_paused">Foco en pausa</string>
+    <string name="widget_waiting_admin">Esperando a que %1$s empiece</string>
+    <string name="widget_waiting_anyone">Esperando a que alguien entre</string>
+    <plurals name="widget_focusing">
+        <item quantity="one">%d en foco</item>
+        <item quantity="many">%d en foco</item>
+        <item quantity="other">%d en foco</item>
+    </plurals>
+    <string name="widget_no_room">Ninguna sala en marcha</string>
+    <string name="widget_loading">Cargando la sala…</string>
+    <string name="widget_config_header">Widget de Pairmodoro</string>
+    <string name="widget_config_close">Cerrar</string>
+    <string name="widget_config_title">¿Qué sala seguir?</string>
+    <string name="widget_config_last">La última sala que abrí</string>
+    <string name="widget_config_last_hint">Cambia solo cuando cambias de sala</string>
+    <string name="widget_config_recommended">Recomendado</string>
+    <string name="widget_config_recent">Salas recientes</string>
+    <string name="widget_config_add">Añadir widget</string>
+    <string name="widget_config_save">Guardar</string>
+    <string name="widget_status_running">en marcha ahora</string>
+    <string name="widget_status_paused">en pausa</string>
+    <string name="widget_status_lobby">sin empezar</string>
+    <string name="widget_status_ended">terminada</string>
+    <string name="widget_sample_room">Foca Calma</string>
+    <string name="widget_sample_chip">Foco · Ciclo 2 de 4</string>
+    <string name="widget_sample_people">3 en foco</string>
+    <string name="widget_sample_basket">12 tomates en la cesta</string>
+    <plurals name="widget_basket">
+        <item quantity="one">%d tomate en la cesta</item>
+        <item quantity="many">%d tomates en la cesta</item>
+        <item quantity="other">%d tomates en la cesta</item>
+    </plurals>
+    <plurals name="widget_harvest">
+        <item quantity="one">+%d cosechado</item>
+        <item quantity="many">+%d cosechados</item>
+        <item quantity="other">+%d cosechados</item>
+    </plurals>
 </resources>

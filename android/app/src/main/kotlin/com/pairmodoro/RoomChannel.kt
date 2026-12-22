@@ -13,8 +13,10 @@ import com.google.androidbrowserhelper.trusted.QualityEnforcer
  * A cada página carregada, o app pede um canal ao Chrome e manda a primeira mensagem. Ela leva a
  * porta por onde a página responde. O Chrome só abre o canal se o `assetlinks.json` do site
  * autorizar este app com `use_as_origin`.
+ *
+ * [onChange] avisa que o widget pode estar velho: a sala mudou ou a pessoa saiu do app.
  */
-class RoomChannel(private val store: RoomStore) : QualityEnforcer() {
+class RoomChannel(private val store: RoomStore, private val onChange: () -> Unit) : QualityEnforcer() {
     /** A sessão da aba aberta. Quem preenche é o [RoomTwaLauncher], antes de abrir o site. */
     @Volatile
     var session: CustomTabsSession? = null
@@ -22,6 +24,9 @@ class RoomChannel(private val store: RoomStore) : QualityEnforcer() {
     override fun onNavigationEvent(navigationEvent: Int, extras: Bundle?) {
         if (navigationEvent == NAVIGATION_FINISHED) {
             session?.requestPostMessageChannel(SITE, SITE, Bundle())
+        } else if (navigationEvent == TAB_HIDDEN) {
+            // A pessoa saiu do app: é a hora em que ela pode olhar para o widget.
+            onChange()
         }
     }
 
@@ -31,7 +36,9 @@ class RoomChannel(private val store: RoomStore) : QualityEnforcer() {
     }
 
     override fun onPostMessage(message: String, extras: Bundle?) {
-        RoomNote.parse(message)?.let(store::apply)
+        val note = RoomNote.parse(message) ?: return
+        store.apply(note)
+        onChange()
     }
 
     private companion object {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2x2: a fase, o anel com o relógio e a sala. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/label"
+        style="@style/WidgetMeta" />
+
+    <include
+        layout="@layout/widget_dial"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/name"
+        style="@style/WidgetName"
+        android:gravity="center"
+        android:textSize="13sp" />
+</LinearLayout>

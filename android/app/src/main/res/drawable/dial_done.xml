@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No lugar do anel, com a sessão encerrada. As cores não mudam com o tema: o desenho vai ao widget como imagem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="66dp"
+    android:height="66dp"
+    android:viewportWidth="66"
+    android:viewportHeight="66">
+    <path android:fillAlpha="0.05" android:fillColor="@color/tomato" android:pathData="M33,3A30,30 0 1,1 32.99,3Z" android:strokeAlpha="0.22" android:strokeColor="@color/tomato" android:strokeWidth="1.2" />
+    <path android:pathData="M26.5,33.5L31,38L39.5,28.5" android:strokeColor="@color/tomato" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="2.4" />
+</vector>

@@ -1,6 +1,7 @@
 package com.pairmodoro
 
 import android.app.Activity
+import android.os.Bundle
 import androidx.browser.customtabs.CustomTabsCallback
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsSession
@@ -10,10 +11,20 @@ import com.google.androidbrowserhelper.trusted.SessionStore
 import com.google.androidbrowserhelper.trusted.SharedPreferencesTokenStore
 import com.google.androidbrowserhelper.trusted.TwaLauncher
 import com.google.androidbrowserhelper.trusted.splashscreens.SplashScreenStrategy
+import com.pairmodoro.widget.WidgetSync
 
 /** Abre o site em tela cheia no Chrome e fecha. O resto está no AndroidManifest.xml. */
 class LauncherActivity : TwaLauncherActivity() {
-    override fun getCustomTabsCallback(): CustomTabsCallback = RoomChannel(RoomStore(applicationContext))
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Também é aqui que chega o toque no widget.
+        WidgetSync.refresh(applicationContext)
+    }
+
+    override fun getCustomTabsCallback(): CustomTabsCallback {
+        val context = applicationContext
+        return RoomChannel(RoomStore(context)) { WidgetSync.refresh(context) }
+    }
 
     override fun createTwaLauncher(): TwaLauncher = RoomTwaLauncher(this)
 }

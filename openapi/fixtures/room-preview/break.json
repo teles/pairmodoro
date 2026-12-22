@@ -1,0 +1,45 @@
+{
+  "slug": "lontra-calma-k7m2xq",
+  "name": "Lontra Calma",
+  "rhythm": "long",
+  "phase": "break",
+  "cycle": 1,
+  "cycles": 4,
+  "phaseEndsAt": 1797604200000,
+  "paused": false,
+  "pausedBy": null,
+  "remainingMs": 250000,
+  "now": 1797603950000,
+  "goal": "Fechar o fluxo de checkout",
+  "members": [
+    {
+      "name": "Ana",
+      "color": "tomato",
+      "admin": true,
+      "connected": true
+    },
+    {
+      "name": "Bruno",
+      "color": "blue",
+      "admin": false,
+      "connected": true
+    },
+    {
+      "name": "Carla",
+      "color": "orange",
+      "admin": false,
+      "connected": true
+    },
+    {
+      "name": "Diego",
+      "color": "green",
+      "admin": false,
+      "connected": true
+    }
+  ],
+  "capacity": 8,
+  "full": false,
+  "harvest": 4,
+  "lastHarvest": 4,
+  "startsOnJoin": false
+}

@@ -74,6 +74,9 @@ paths:
       tags: [rooms]
       operationId: getRoomPreview
       summary: Prévia da sala para quem vai entrar
+      description: |
+        O widget do app Android lê esta mesma resposta. Exemplos reais, gravados pelos testes
+        do site e lidos pelos testes do app, ficam em `openapi/fixtures/room-preview/`.
       responses:
         '200':
           description: Sala encontrada
