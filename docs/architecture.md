@@ -135,13 +135,18 @@ and sends nothing about the phone.
   "Which room to follow?" (`WidgetConfigActivity.kt`).
 - **The clock** is counted by Android (`Chronometer`), with the app asleep. The phase ends at the
   phone's time when the answer arrived plus `remainingMs`, so a wrong phone clock doesn't matter.
-- **When it asks the server** (`Schedule.kt`): at the end of each phase; every 2 minutes while the
-  room is stopped (before the start, or paused), for up to 2 hours; and whenever the person enters
-  or leaves a room in the app, leaves the app, or taps the widget. An ended session or a room that
-  no longer exists is not asked about again. In between, an alarm redraws the ring once a minute.
-  The alarm is inexact and never wakes the phone.
-- **The limit.** When someone else pauses, resumes or skips, the widget only shows it at its next
-  question. There is no push.
+- **When it asks the server** (`Schedule.kt`): at the end of each phase; every 2 minutes in
+  between, with the clock running or stopped (a stopped room, before the start or paused, for up
+  to 2 hours); and whenever the person enters or leaves a room in the app, leaves the app, or taps
+  the widget. An ended session or a room that no longer exists is not asked about again.
+- **The alarm** is inexact and never wakes the phone, so nothing happens while the phone sleeps.
+  Android holds an inexact alarm until the end of its slack, up to 75% of the wait; only a wait
+  under 10 s is exact. So each question is reached in hops, sized so that the last one is exact
+  (`Schedule.nextWake`): without that, 2 minutes stretched to 3 and a half. Each hop also redraws
+  the ring, about once a minute.
+- **The limit.** The widget holds no connection to the room and there is no push. When someone
+  else pauses, resumes or skips, the widget shows it at its next question, about 2 minutes later
+  at most. Until then it keeps counting the phase it knew.
 - **No generated client.** The widget reads the answer by hand and tolerantly (`RoomPreview.kt`):
   a field, colour or rhythm added later must not break an app already installed.
   `src/test/previewFixtures.test.ts` writes real previews to `openapi/fixtures/room-preview/` and
