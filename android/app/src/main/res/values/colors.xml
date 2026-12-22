@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As mesmas cores do site: src/index.css e as metas theme-color do index.html. -->
+<resources>
+    <color name="tomato">#F4442E</color>
+    <color name="leaf">#2E7D32</color>
+    <color name="cream">#FBF9F8</color>
+    <color name="cream_dark">#1A1210</color>
+    <color name="splash_background">@color/cream</color>
+</resources>

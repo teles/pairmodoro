@@ -5,8 +5,8 @@
  *
  * Quem começa é o app (https://developer.chrome.com/docs/android/post-message-twa): ele manda
  * uma primeira mensagem com uma porta, e a página responde por ela. O Chrome só abre esse canal
- * para o app que o `/.well-known/assetlinks.json` do site autoriza (`use_as_origin`), e a
- * mensagem chega com a origem do próprio site. Fora do app, nenhuma porta chega e nada sai daqui.
+ * para o app que o `/.well-known/assetlinks.json` do site autoriza (`use_as_origin`), e a origem
+ * da mensagem traz o site e o pacote do app. Fora do app, nenhuma porta chega e nada sai daqui.
  *
  * O que vai é só o endereço da sala, o mesmo do link. O conteúdo das mensagens do app é ignorado.
  */
@@ -17,6 +17,9 @@ export type AppNote =
   | { type: 'room'; slug: string }
   /** A pessoa saiu de vez, foi removida ou a sala acabou: o widget para de acompanhá-la. */
   | { type: 'left'; slug: string }
+
+/** O pacote do app na loja (`android/app/build.gradle.kts`). */
+const APP_PACKAGE = 'com.pairmodoro'
 
 type Port = Pick<MessagePort, 'postMessage'>
 
@@ -32,9 +35,12 @@ function send(note: AppNote): void {
   }
 }
 
-/** Recebe a porta do app. Mensagem de outra origem, ou sem porta, não é do app. */
-export function receivePort(event: Pick<MessageEvent, 'origin' | 'ports'>, origin: string): boolean {
-  if (event.origin !== origin) return false
+/**
+ * Recebe a porta do app. Mensagem de outra origem, ou sem porta, não é do app. Quem escreve a
+ * origem é o Chrome, depois de conferir o `assetlinks.json`: `android-app://pairmodoro.com/com.pairmodoro`.
+ */
+export function receivePort(event: Pick<MessageEvent, 'origin' | 'ports'>, host: string): boolean {
+  if (event.origin !== `android-app://${host}/${APP_PACKAGE}`) return false
   const next = event.ports?.[0]
   if (!next) return false
   port = next
@@ -45,7 +51,7 @@ export function receivePort(event: Pick<MessageEvent, 'origin' | 'ports'>, origi
 /** Começa a ouvir o app. Chamar antes de a página terminar de carregar: o app fala logo depois. */
 export function listenForApp(win: Window = window): () => void {
   const onMessage = (event: MessageEvent) => {
-    receivePort(event, win.location.origin)
+    receivePort(event, win.location.host)
   }
   win.addEventListener('message', onMessage)
   return () => win.removeEventListener('message', onMessage)

@@ -214,6 +214,7 @@ Streamable HTTP. Then ask something like "open a short Pairmodoro room that star
 | [Design system](docs/design-system.md) | Colors, type, logo and the dark theme |
 | [Security and privacy](docs/security.md) | Threat model, OWASP checklist and what is measured |
 | [Deploy](docs/deploy.md) | Publishing on Cloudflare, secrets and dashboard settings |
+| [Android app](docs/android.md) | Building, signing and testing the app that opens the site full screen |
 | [Slack app](docs/slack.md) | The `/pairmodoro` command and how to run it |
 | [MCP server](docs/mcp.md) | Tools, limits and how to connect |
 
