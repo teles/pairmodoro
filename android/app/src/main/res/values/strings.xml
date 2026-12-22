@@ -4,4 +4,53 @@
     <string name="site_url" translatable="false">https://pairmodoro.com/</string>
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://pairmodoro.com\"}}]</string>
     <string name="shortcut_new_room">New room</string>
+
+    <!-- O widget da tela inicial. -->
+    <string name="widget_sample_clock" translatable="false">18:42</string>
+    <string name="widget_sample_initial_1" translatable="false">A</string>
+    <string name="widget_sample_initial_2" translatable="false">B</string>
+    <string name="widget_sample_initial_3" translatable="false">C</string>
+    <string name="widget_description">Follow your room from the home screen.</string>
+    <string name="widget_focus">Focus</string>
+    <string name="widget_break">Break</string>
+    <string name="widget_label_paused">Paused</string>
+    <string name="widget_label_lobby">Not started</string>
+    <string name="widget_ended">Session ended</string>
+    <string name="widget_chip_focus">Focus · Cycle %1$d of %2$d</string>
+    <string name="widget_chip_break">Break · Cycle %1$d</string>
+    <string name="widget_paused_by">Paused by %1$s</string>
+    <string name="widget_paused">Focus paused</string>
+    <string name="widget_waiting_admin">Waiting for %1$s to start</string>
+    <string name="widget_waiting_anyone">Waiting for someone to join</string>
+    <plurals name="widget_focusing">
+        <item quantity="one">%d focusing</item>
+        <item quantity="other">%d focusing</item>
+    </plurals>
+    <string name="widget_no_room">No room running</string>
+    <string name="widget_loading">Loading the room…</string>
+    <string name="widget_config_header">Pairmodoro widget</string>
+    <string name="widget_config_close">Close</string>
+    <string name="widget_config_title">Which room to follow?</string>
+    <string name="widget_config_last">The last room I opened</string>
+    <string name="widget_config_last_hint">Switches by itself when you change rooms</string>
+    <string name="widget_config_recommended">Recommended</string>
+    <string name="widget_config_recent">Recent rooms</string>
+    <string name="widget_config_add">Add widget</string>
+    <string name="widget_config_save">Save</string>
+    <string name="widget_status_running">running now</string>
+    <string name="widget_status_paused">paused</string>
+    <string name="widget_status_lobby">not started</string>
+    <string name="widget_status_ended">ended</string>
+    <string name="widget_sample_room">Calm Otter</string>
+    <string name="widget_sample_chip">Focus · Cycle 2 of 4</string>
+    <string name="widget_sample_people">3 focusing</string>
+    <string name="widget_sample_basket">12 tomatoes in the basket</string>
+    <plurals name="widget_basket">
+        <item quantity="one">%d tomato in the basket</item>
+        <item quantity="other">%d tomatoes in the basket</item>
+    </plurals>
+    <plurals name="widget_harvest">
+        <item quantity="one">+%d tomato picked</item>
+        <item quantity="other">+%d tomatoes picked</item>
+    </plurals>
 </resources>

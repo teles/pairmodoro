@@ -25,6 +25,13 @@ carries. Chrome only opens that channel for the app that `/.well-known/assetlink
 other origin. Outside the app, nothing is sent. The app keeps the address on the phone, out of
 Android's backups.
 
+**The Android widget only reads the public preview.** It asks `GET /api/rooms/{slug}` for the rooms
+it follows, with no account, key or device identifier, under the same per-IP limit as everyone else.
+It keeps the last answer on the phone (the room name and the names and colours of the people in it)
+to redraw without the network, and forgets a room when no widget follows it any more. The widget's
+receiver and its "Which room to follow?" screen are not exported: only the system and the app reach
+them.
+
 ## OWASP Top 10 (2025)
 
 | Item | In Pairmodoro |

@@ -19,6 +19,9 @@ android {
         // Cada envio à loja precisa de um versionCode maior que o anterior.
         versionCode = 1
         versionName = "1.0.0"
+
+        // De onde o widget lê a sala.
+        buildConfigField("String", "API_BASE", "\"https://pairmodoro.com\"")
     }
 
     signingConfigs {
@@ -32,7 +35,15 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
+        debug {
+            // Para testar com a API local: ./gradlew assembleDebug -Ppairmodoro.apiBase=http://10.0.2.2:8787
+            providers.gradleProperty("pairmodoro.apiBase").orNull?.let { buildConfigField("String", "API_BASE", "\"$it\"") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -59,4 +70,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // O org.json do Android é só casca nos testes que rodam no computador.
     testImplementation("org.json:json:20261213")
+}
+
+// Os testes leem os exemplos de prévia que o site confere nos testes dele.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("../openapi/fixtures")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

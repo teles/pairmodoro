@@ -110,9 +110,7 @@ A new integration (Discord, Teams...) is another folder with the same hooks and 
 ## The Android app
 
 `android/` is a Trusted Web Activity (TWA): a small Kotlin app that opens this site full screen in
-Chrome. A native home screen widget comes next ([#7](https://github.com/teles/pairmodoro/issues/7)).
-It will read the public room preview (`GET /api/rooms/{slug}`), which already carries what it draws,
-including who paused (`pausedBy`) and the tomatoes of the focus that just ended (`lastHarvest`).
+Chrome, plus a native home screen widget that follows one room.
 
 The app can't see the site's storage or navigation, so the page tells it which room to follow
 through the TWA message channel:
@@ -122,7 +120,33 @@ through the TWA message channel:
 - The page (`src/room/twa.ts`) answers with `{"type":"room","slug":…}` while the person is in a
   room, and `{"type":"left","slug":…}` when they leave for good, are removed, or the room is gone.
   A new channel gets the last note again.
-- The app keeps the last room (`RoomStore.kt`).
+- The app keeps the current room and the last five (`RoomStore.kt`).
+
+### The widget
+
+The widget (`android/app/src/main/kotlin/com/pairmodoro/widget/`) reads the public room preview
+(`GET /api/rooms/{slug}`), the same answer the site shows before someone joins. It needs no account
+and sends nothing about the phone.
+
+- **What it draws.** `WidgetState.kt` turns the last answer into a state: focus, break, paused
+  focus, before the start, session ended, or no room. `Shape` (`WidgetViews.kt`) picks the layout
+  from the area the home screen gives it, in dp: ring and room (4x2), ring only (2x2) or a strip
+  (one row). A widget follows either the last room opened in the app or a fixed one, chosen on
+  "Which room to follow?" (`WidgetConfigActivity.kt`).
+- **The clock** is counted by Android (`Chronometer`), with the app asleep. The phase ends at the
+  phone's time when the answer arrived plus `remainingMs`, so a wrong phone clock doesn't matter.
+- **When it asks the server** (`Schedule.kt`): at the end of each phase; every 2 minutes while the
+  room is stopped (before the start, or paused), for up to 2 hours; and whenever the person enters
+  or leaves a room in the app, leaves the app, or taps the widget. An ended session or a room that
+  no longer exists is not asked about again. In between, an alarm redraws the ring once a minute.
+  The alarm is inexact and never wakes the phone.
+- **The limit.** When someone else pauses, resumes or skips, the widget only shows it at its next
+  question. There is no push.
+- **No generated client.** The widget reads the answer by hand and tolerantly (`RoomPreview.kt`):
+  a field, colour or rhythm added later must not break an app already installed.
+  `src/test/previewFixtures.test.ts` writes real previews to `openapi/fixtures/room-preview/` and
+  the Android tests read the same files. A change to the preview fails the site test; rewriting the
+  examples (`pnpm test -u`) runs the Android CI, which says whether the app still understands them.
 
 How to build, sign and test it is in [the Android app](android.md).
 

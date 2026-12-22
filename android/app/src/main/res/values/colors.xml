@@ -6,4 +6,31 @@
     <color name="cream">#FBF9F8</color>
     <color name="cream_dark">#1A1210</color>
     <color name="splash_background">@color/cream</color>
+    <color name="tomato_strong">#D8341F</color>
+
+    <!-- O widget e a tela de escolha da sala. -->
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_page">#FBF9F8</color>
+    <color name="widget_line">#F0E3DF</color>
+    <color name="widget_mist">#F5F3F2</color>
+    <color name="widget_ash">#E4E2E1</color>
+    <color name="widget_ink">#1B1C1B</color>
+    <color name="widget_ink_soft">#5C403A</color>
+    <color name="widget_tomato_ink">#C21F0A</color>
+    <color name="widget_tomato_tint">#FFF1EE</color>
+    <color name="widget_tomato_soft">#FFDAD3</color>
+    <color name="widget_break">#F97316</color>
+    <color name="widget_break_ink">#B93C0A</color>
+    <color name="widget_break_soft">#FFE8DC</color>
+    <color name="widget_paused">#9CA3AF</color>
+
+    <!-- As cores de avatar do site, na ordem de AVATAR_COLORS. -->
+    <color name="avatar_tomato">#F4442E</color>
+    <color name="avatar_blue">#006190</color>
+    <color name="avatar_orange">#F97316</color>
+    <color name="avatar_green">#16A34A</color>
+    <color name="avatar_purple">#7C3AED</color>
+    <color name="avatar_pink">#DB2777</color>
+    <color name="avatar_cyan">#0891B2</color>
+    <color name="avatar_brown">#A33D29</color>
 </resources>

@@ -3,18 +3,28 @@ package com.pairmodoro
 import android.content.Context
 import androidx.core.content.edit
 
-/** A última sala em que a pessoa entrou, para o widget acompanhar. */
+/** As salas em que a pessoa entrou pelo app, para o widget acompanhar. */
 class RoomStore(context: Context) {
     private val prefs = context.getSharedPreferences("room", Context.MODE_PRIVATE)
 
-    val current: String?
-        get() = prefs.getString(KEY, null)
+    var rooms: Rooms
+        get() = Rooms(
+            current = prefs.getString(CURRENT, null),
+            recent = prefs.getString(RECENT, null).orEmpty().split(',').filter(RoomNote::isSlug),
+        )
+        private set(value) = prefs.edit { putString(CURRENT, value.current).putString(RECENT, value.recent.joinToString(",")) }
 
     fun apply(note: RoomNote) {
-        prefs.edit { putString(KEY, roomAfter(current, note)) }
+        rooms = rooms.after(note)
+    }
+
+    /** O servidor disse que a sala não existe mais. */
+    fun forget(slug: String) {
+        rooms = rooms.without(slug)
     }
 
     private companion object {
-        const val KEY = "slug"
+        const val CURRENT = "slug"
+        const val RECENT = "recent"
     }
 }

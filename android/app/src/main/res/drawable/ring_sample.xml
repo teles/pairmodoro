@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O anel da amostra que aparece na lista de widgets. No widget de verdade ele é desenhado em Ring.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="66dp"
+    android:height="66dp"
+    android:viewportWidth="66"
+    android:viewportHeight="66">
+    <path android:pathData="M33,3A30,30 0 1,1 32.99,3Z" android:strokeAlpha="0.22" android:strokeColor="@color/tomato" android:strokeWidth="6" />
+    <path android:pathData="M33,3A30,30 0 1,1 3,33" android:strokeColor="@color/tomato" android:strokeLineCap="round" android:strokeWidth="6" />
+</vector>

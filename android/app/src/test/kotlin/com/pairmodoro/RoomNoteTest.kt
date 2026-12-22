@@ -37,9 +37,27 @@ class RoomNoteTest {
 
     @Test
     fun `sair so apaga a sala atual`() {
-        assertEquals("b-1", roomAfter("a-1", RoomNote.Entered("b-1")))
-        assertNull(roomAfter("a-1", RoomNote.Left("a-1")))
-        assertEquals("b-1", roomAfter("b-1", RoomNote.Left("a-1")))
-        assertNull(roomAfter(null, RoomNote.Left("a-1")))
+        assertEquals("b-1", Rooms("a-1").after(RoomNote.Entered("b-1")).current)
+        assertNull(Rooms("a-1").after(RoomNote.Left("a-1")).current)
+        assertEquals("b-1", Rooms("b-1").after(RoomNote.Left("a-1")).current)
+        assertNull(Rooms().after(RoomNote.Left("a-1")).current)
+    }
+
+    @Test
+    fun `guarda as cinco ultimas salas, da mais nova a mais velha`() {
+        val rooms = (1..7).fold(Rooms()) { rooms, n -> rooms.after(RoomNote.Entered("sala-$n")) }
+        assertEquals("sala-7", rooms.current)
+        assertEquals(listOf("sala-7", "sala-6", "sala-5", "sala-4", "sala-3"), rooms.recent)
+
+        // Voltar a uma sala antiga a leva para a frente, sem repetir.
+        val back = rooms.after(RoomNote.Entered("sala-4"))
+        assertEquals(listOf("sala-4", "sala-7", "sala-6", "sala-5", "sala-3"), back.recent)
+    }
+
+    @Test
+    fun `sala de onde a pessoa saiu some das recentes`() {
+        val rooms = Rooms("b-1", listOf("b-1", "a-1")).after(RoomNote.Left("a-1"))
+        assertEquals(Rooms("b-1", listOf("b-1")), rooms)
+        assertEquals(Rooms(null, emptyList()), rooms.without("b-1"))
     }
 }

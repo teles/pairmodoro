@@ -1,12 +1,13 @@
 name: Android
 
 # Separado do CI do site: só roda quando o app muda, e o site não espera o Gradle.
+# Os exemplos de prévia entram na lista porque os testes do app leem esses arquivos.
 on:
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'openapi/fixtures/**', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'openapi/fixtures/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 concurrency:
