@@ -15,6 +15,7 @@ import {
   controllerId,
   createRoom,
   disconnect,
+  MAX_SEATS,
   isExpired,
   join,
   nextDeadline,
@@ -425,6 +426,160 @@ describe('colheita da sala', () => {
     room = enter(room, 'Diego', T0 + FOCUS - 60_000).record
     room = tick(room, T0 + FOCUS).record
     expect(countOf(room, ids.Diego)).toBe(1)
+  })
+
+  describe('lugar guardado de quem caiu', () => {
+    const MINUTE = 60_000
+    const memberOf = (room: RoomRecord, id: string) => room.state.members.find((member) => member.id === id)
+    /** A conexão cai em `at` e, passada a tolerância, a pessoa sai da lista. */
+    const dropOut = (room: RoomRecord, id: string, at: number) =>
+      tick(disconnect(room, id, at), at + DISCONNECT_GRACE_MS).record
+
+    it('o celular dormiu no meio do foco: quem volta no mesmo foco retoma o lugar e colhe', () => {
+      let room = newRoom()
+      const ana = enter(room, 'Ana')
+      room = must(apply(ana.record, ana.id, { type: 'start' }, T0))
+      room = must(apply(room, ana.id, { type: 'set_task', text: 'Escrever o relatório' }, T0 + 1000))
+      room = dropOut(room, ana.id, T0 + 3 * MINUTE)
+      expect(room.state.members).toEqual([])
+
+      // Volta com o foco bem depois da metade.
+      const back = enter(room, 'Ana', T0 + FOCUS - 5 * MINUTE)
+      room = back.record
+      expect(back.id).toBe(ana.id)
+      expect(memberOf(room, ana.id)).toMatchObject({
+        task: 'Escrever o relatório',
+        connected: true,
+        disconnectedAt: null,
+        lateForFocus: false,
+      })
+      expect(room.state.adminId).toBe(ana.id)
+
+      room = tick(room, T0 + FOCUS).record
+      expect(room.state.phase).toBe('break')
+      expect(countOf(room, ana.id)).toBe(1)
+      expect(room.state.harvest).toBe(1)
+    })
+
+    it('quem já tinha chegado atrasado continua atrasado ao voltar', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      const late = enter(room, 'Lucas', T0 + FOCUS / 2 + MINUTE)
+      room = dropOut(late.record, late.id, T0 + FOCUS / 2 + 2 * MINUTE)
+      expect(memberOf(room, late.id)).toBeUndefined()
+
+      const back = enter(room, 'Lucas', T0 + FOCUS - MINUTE)
+      expect(back.id).toBe(late.id)
+      expect(memberOf(back.record, late.id)?.lateForFocus).toBe(true)
+      room = tick(back.record, T0 + FOCUS).record
+      expect(countOf(room, late.id)).toBe(0)
+    })
+
+    it('quem caiu num foco e só volta no seguinte é tratado como quem chega', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = tick(room, T0 + FOCUS).record
+      room = tick(room, T0 + FOCUS + BREAK).record
+      expect(room.state).toMatchObject({ phase: 'focus', cycle: 2 })
+      const second = T0 + FOCUS + BREAK
+      room = must(apply(room, ids.Diego, { type: 'set_task', text: 'Fechar a planilha' }, second + 1000))
+      room = must(apply(room, ids.Diego, { type: 'toggle_done' }, second + 2000))
+      room = dropOut(room, ids.Diego, second + 3 * MINUTE)
+
+      // O foco 2 acabou sem ele; ele volta depois da metade do foco 3.
+      room = tick(room, second + FOCUS).record
+      room = tick(room, second + FOCUS + BREAK).record
+      expect(room.state).toMatchObject({ phase: 'focus', cycle: 3 })
+      const third = second + FOCUS + BREAK
+      const back = enter(room, 'Diego', third + FOCUS / 2 + MINUTE)
+      expect(back.id).toBe(ids.Diego)
+      const diego = memberOf(back.record, ids.Diego)
+      // Guarda o que já tinha: o foco 1 colhido e a tarefa, com o registro do foco em que caiu.
+      expect(diego).toMatchObject({ focusCount: 1, task: 'Fechar a planilha', taskDone: false, lateForFocus: true })
+      expect(diego?.log).toContainEqual({ cycle: 2, task: 'Fechar a planilha', done: true })
+
+      room = tick(back.record, third + FOCUS).record
+      expect(countOf(room, ids.Diego)).toBe(1)
+      room = tick(room, third + FOCUS + BREAK + FOCUS).record
+      expect(countOf(room, ids.Diego)).toBe(2)
+    })
+
+    it('quem volta no foco seguinte antes da metade colhe esse foco', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      room = tick(room, T0 + FOCUS + BREAK).record
+      const second = T0 + FOCUS + BREAK
+      const back = enter(room, 'Diego', second + MINUTE)
+      expect(memberOf(back.record, ids.Diego)).toMatchObject({ focusCount: 0, lateForFocus: false })
+      room = tick(back.record, second + FOCUS).record
+      expect(countOf(room, ids.Diego)).toBe(1)
+    })
+
+    it('voltar na pausa não colhe o foco que acabou sem a pessoa', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      expect(room.state.harvest).toBe(3)
+      const back = enter(room, 'Diego', T0 + FOCUS + MINUTE)
+      expect(back.id).toBe(ids.Diego)
+      expect(memberOf(back.record, ids.Diego)).toMatchObject({ focusCount: 0, lateForFocus: false })
+      expect(back.record.state.harvest).toBe(3)
+    })
+
+    it('sair pelo botão não guarda o lugar', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = must(apply(room, ids.Diego, { type: 'leave' }, T0 + 3 * MINUTE))
+      const back = enter(room, 'Diego', T0 + FOCUS - MINUTE)
+      expect(back.id).not.toBe(ids.Diego)
+      expect(memberOf(back.record, back.id)?.lateForFocus).toBe(true)
+    })
+
+    it('o lugar não passa de uma rodada para a outra', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = must(apply(room, ids.Ana, { type: 'end' }, T0 + 10 * MINUTE))
+      room = must(apply(room, ids.Ana, { type: 'again' }, T0 + 11 * MINUTE))
+      room = must(apply(room, ids.Ana, { type: 'start' }, T0 + 12 * MINUTE))
+      const back = enter(room, 'Diego', T0 + 12 * MINUTE + FOCUS - MINUTE)
+      expect(back.id).not.toBe(ids.Diego)
+      expect(memberOf(back.record, back.id)?.lateForFocus).toBe(true)
+    })
+
+    it('com a sala cheia a pessoa espera, e o lugar continua guardado', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      const extras: string[] = []
+      while (room.state.members.length < MAX_MEMBERS) {
+        const extra = enter(room, `Extra${extras.length}`, T0 + 6 * MINUTE)
+        room = extra.record
+        extras.push(extra.id)
+      }
+      const hello = { key: 'key-diego', name: 'Diego', color: 'tomato' as AvatarColor }
+      expect(join(room, hello, T0 + 7 * MINUTE).rejected).toBe('full')
+      room = must(apply(room, extras[0], { type: 'leave' }, T0 + 8 * MINUTE))
+      expect(join(room, hello, T0 + FOCUS - MINUTE).memberId).toBe(ids.Diego)
+    })
+
+    it('a sala guarda só os lugares mais recentes', () => {
+      let room = newRoom()
+      const ana = enter(room, 'Ana')
+      room = must(apply(ana.record, ana.id, { type: 'start' }, T0))
+      const visitors: string[] = []
+      for (let index = 0; index < MAX_SEATS + 1; index += 1) {
+        const visitor = enter(room, `Visita${index}`, T0 + MINUTE)
+        visitors.push(visitor.id)
+        room = dropOut(visitor.record, visitor.id, T0 + MINUTE + index)
+      }
+      expect(Object.keys(room.seats ?? {})).toHaveLength(MAX_SEATS)
+      expect(enter(room, 'Visita0', T0 + 10 * MINUTE).id).not.toBe(visitors[0])
+      expect(enter(room, `Visita${MAX_SEATS}`, T0 + 10 * MINUTE).id).toBe(visitors[MAX_SEATS])
+    })
   })
 
   it('pular o foco não colhe', () => {

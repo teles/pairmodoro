@@ -20,6 +20,7 @@ import {
   type AvatarColor,
   type ErrorCode,
   type Member,
+  type Phase,
   type RatingReason,
   type Reaction,
   type RejectReason,
@@ -38,7 +39,22 @@ export interface Rating {
   reasons: RatingReason[] | null
 }
 
-/** Estado guardado pela sala. `keys`, `ownerKey` e `ratings` nunca saem do servidor. */
+/** Quantos lugares de quem caiu a sala guarda: os mais antigos dão a vez. */
+export const MAX_SEATS = 16
+
+/**
+ * Lugar de quem caiu e saiu da lista com a sessão rodando. O servidor não sabe distinguir
+ * quem fechou a aba de quem só teve o celular dormindo; por isso a pessoa some da lista, mas
+ * se voltar na mesma rodada retoma de onde parou, em vez de entrar como alguém que chegou agora.
+ */
+export interface Seat {
+  member: Member
+  /** Fase e ciclo em que a pessoa saiu da lista: dizem o que ela perdeu até voltar. */
+  phase: Phase
+  cycle: number
+}
+
+/** Estado guardado pela sala. `keys`, `ownerKey`, `ratings` e `seats` nunca saem do servidor. */
 export interface RoomRecord {
   state: RoomState
   /** Chave secreta de cada navegador, apontando para o id público da pessoa. */
@@ -50,6 +66,11 @@ export interface RoomRecord {
    * outros, nem pelo navegador. Salas guardadas antes delas não têm o campo.
    */
   ratings?: Record<string, Rating>
+  /**
+   * Lugares guardados, pela chave do navegador. Valem até a sala voltar para a antessala.
+   * Salas guardadas antes deles não têm o campo.
+   */
+  seats?: Record<string, Seat>
 }
 
 export type Effect =
@@ -178,6 +199,53 @@ function ensureAdmin(state: RoomState): void {
 }
 
 
+/** Quem chega com mais da metade do foco passada não colhe este foco. */
+function arrivesLate(state: RoomState, now: number): boolean {
+  return state.phase === 'focus' && remainingMs(state, now) < RHYTHMS[state.rhythm].focusMs / 2
+}
+
+/** Guarda o lugar de quem vai sair da lista por ter caído. Na antessala não há o que guardar. */
+function keepSeat(record: RoomRecord, member: Member): void {
+  const state = record.state
+  if (state.phase === 'lobby') return
+  const key = Object.keys(record.keys).find((candidate) => record.keys[candidate] === member.id)
+  if (key === undefined) return
+  const seats = { ...record.seats }
+  delete seats[key]
+  seats[key] = { member: structuredClone(member), phase: state.phase, cycle: state.cycle }
+  const keys = Object.keys(seats)
+  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SEATS))) delete seats[old]
+  record.seats = seats
+}
+
+function takeSeat(record: RoomRecord, key: string): Seat | undefined {
+  // `hasOwn`: a chave vem do navegador e não pode cair no que todo objeto herda.
+  if (!record.seats || !Object.hasOwn(record.seats, key)) return undefined
+  const seat = record.seats[key]
+  delete record.seats[key]
+  return seat
+}
+
+/**
+ * Devolve a pessoa ao lugar que ela tinha. Voltando na mesma fase, nada mudou para ela: quem
+ * já estava no foco continua nele, e quem tinha chegado atrasado continua atrasado. Se a fase
+ * virou enquanto ela esteve fora, ela recebe o que a virada fez com quem ficou e, num foco
+ * novo, vale a regra de quem chega.
+ */
+function reseat(seat: Seat, state: RoomState, now: number): Member {
+  const member = seat.member
+  if (seat.phase === state.phase && seat.cycle === state.cycle) return member
+  // O foco em que ela estava acabou: a tarefa entra no registro, como a de quem ficou.
+  if (seat.phase === 'focus' && member.task) {
+    member.log = member.log.filter((entry) => entry.cycle !== seat.cycle)
+    member.log.push({ cycle: seat.cycle, task: member.task, done: member.taskDone })
+  }
+  if (state.cycle !== seat.cycle) member.taskDone = false
+  member.checkin = null
+  member.lateForFocus = arrivesLate(state, now)
+  return member
+}
+
 export function join(
   input: RoomRecord,
   hello: { key: string; name: string; color: AvatarColor },
@@ -204,24 +272,25 @@ export function join(
     if (state.members.length >= MAX_MEMBERS) {
       return { record: input, memberId: null, rejected: 'full' }
     }
-    const member: Member = {
-      id: nextId(record, 'm'),
-      name,
-      color: hello.color,
-      connected: true,
-      disconnectedAt: null,
-      away: false,
-      task: '',
-      taskDone: false,
-      checkin: null,
-      feedback: null,
-      focusCount: 0,
-      joinedAt: now,
-      log: [],
-    }
-    if (state.phase === 'focus' && remainingMs(state, now) < RHYTHMS[state.rhythm].focusMs / 2) {
-      member.lateForFocus = true
-    }
+    const seat = takeSeat(record, hello.key)
+    const member: Member = seat
+      ? { ...reseat(seat, state, now), name, color: hello.color, connected: true, disconnectedAt: null }
+      : {
+          id: nextId(record, 'm'),
+          name,
+          color: hello.color,
+          connected: true,
+          disconnectedAt: null,
+          away: false,
+          task: '',
+          taskDone: false,
+          checkin: null,
+          feedback: null,
+          focusCount: 0,
+          joinedAt: now,
+          log: [],
+        }
+    if (!seat && arrivesLate(state, now)) member.lateForFocus = true
     state.members.push(member)
     record.keys[hello.key] = member.id
   }
@@ -493,8 +562,9 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase !== 'ended') return fail(input, 'wrong_phase')
       resetToLobby(state)
-      // Cada rodada tem a sua avaliação.
+      // Cada rodada tem a sua avaliação, e quem caiu na rodada anterior entra de novo como quem chega.
       record.ratings = {}
+      delete record.seats
       return done()
     }
     case 'set_goal_result': {
@@ -634,6 +704,7 @@ export function tick(input: RoomRecord, now: number): { record: RoomRecord; chan
       // Sala vazia não fica rodando ciclos sozinha.
       closeFocusClock(state, at)
       resetToLobby(state)
+      delete record.seats
     } else if (state.phase === 'focus') {
       endFocus(state, at, true)
     } else if (state.phase === 'break') {
@@ -651,6 +722,7 @@ export function tick(input: RoomRecord, now: number): { record: RoomRecord; chan
       member.disconnectedAt + DISCONNECT_GRACE_MS <= now,
   )
   for (const member of gone) {
+    keepSeat(record, member)
     removeMember(record, member.id)
     changed = true
   }
