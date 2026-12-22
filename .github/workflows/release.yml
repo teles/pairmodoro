@@ -40,7 +40,7 @@ jobs:
       # Lê os commits no formato Conventional Commits (CONTRIBUTING.md) e decide a versão:
       # feat sobe a do meio, fix e perf a última, quebra a primeira. Sem nenhum deles, não faz nada.
       # Só cria a tag e o GitHub Release: nenhum arquivo muda e nada é commitado de volta.
-      - uses: zero-release/zero-release@910718efd0033fa6e742d92ec21a77146d18cb77 # v1.2.2
+      - uses: zero-release/zero-release@4c1d320ce761cc95254cb796558bb9675039edc9 # v1.3.0
         id: release
         with:
           branches: main
