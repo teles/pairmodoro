@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O mesmo que data_extraction_rules.xml, para antes do Android 12. -->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

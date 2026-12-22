@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O quadro quase branco dos ícones do site (scripts/app-icons.html). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:endColor="#FFE4DD" android:startColor="#FFFFFF" />
+</shape>

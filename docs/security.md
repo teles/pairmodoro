@@ -17,13 +17,13 @@ from the page the Worker serves for `/r/{slug}`. It carries the room name and go
 with the link already sees in the room preview, and nothing about the people in it. The lookup
 counts against the same per-IP limit as the API preview, and the goal goes in escaped, as text.
 
-**The Android app only hears the room address.** The planned Android app
-([#7](https://github.com/teles/pairmodoro/issues/7)) opens this site in Chrome as a Trusted Web
-Activity, and its home screen widget follows a room.
-Once the app opens a message channel, the page tells it which room the person is in and when they
-leave it (`src/room/twa.ts`): only the address, the same one the link carries. Chrome only opens
-that channel for the app that `/.well-known/assetlinks.json` names with `use_as_origin`, and the
-page ignores messages from any other origin. Outside the app, nothing is sent.
+**The Android app only hears the room address.** The Android app (`android/`) opens this site in
+Chrome as a Trusted Web Activity. Once it opens a message channel, the page tells it which room the
+person is in and when they leave it (`src/room/twa.ts`): only the address, the same one the link
+carries. Chrome only opens that channel for the app that `/.well-known/assetlinks.json` names with
+`use_as_origin`, and it stamps each message with the site and the app's package. The page ignores any
+other origin. Outside the app, nothing is sent. The app keeps the address on the phone, out of
+Android's backups.
 
 ## OWASP Top 10 (2025)
 

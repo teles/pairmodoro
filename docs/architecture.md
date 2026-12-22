@@ -109,15 +109,22 @@ A new integration (Discord, Teams...) is another folder with the same hooks and 
 
 ## The Android app
 
-Planned in [#7](https://github.com/teles/pairmodoro/issues/7): a Trusted Web Activity that opens
-this site in Chrome, plus a native home screen widget. The widget reads the public room preview
-(`GET /api/rooms/{slug}`), which already carries what it draws, including who paused
-(`pausedBy`) and the tomatoes of the focus that just ended (`lastHarvest`).
+`android/` is a Trusted Web Activity (TWA): a small Kotlin app that opens this site full screen in
+Chrome. A native home screen widget comes next ([#7](https://github.com/teles/pairmodoro/issues/7)).
+It will read the public room preview (`GET /api/rooms/{slug}`), which already carries what it draws,
+including who paused (`pausedBy`) and the tomatoes of the focus that just ended (`lastHarvest`).
 
 The app can't see the site's storage or navigation, so the page tells it which room to follow
-through the TWA message channel (`src/room/twa.ts`). The app opens the channel; the page answers
-with `{"type":"room","slug":…}` while the person is in a room, and `{"type":"left","slug":…}` when
-they leave for good, are removed, or the room is gone. A new channel gets the last note again.
+through the TWA message channel:
+
+- The app (`RoomChannel.kt`) asks Chrome for a channel on every page load and sends the first
+  message, which carries the port. Chrome refuses the channel unless it was warmed up first.
+- The page (`src/room/twa.ts`) answers with `{"type":"room","slug":…}` while the person is in a
+  room, and `{"type":"left","slug":…}` when they leave for good, are removed, or the room is gone.
+  A new channel gets the last note again.
+- The app keeps the last room (`RoomStore.kt`).
+
+How to build, sign and test it is in [the Android app](android.md).
 
 ## The demo
 

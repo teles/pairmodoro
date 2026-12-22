@@ -74,6 +74,7 @@ export function RoomRoute({ slug }: { slug: string }) {
         const preview = await getRoomPreview(slug, signal)
         if (!preview) {
           forgetRoom(slug)
+          tellApp({ type: 'left', slug })
           return setStage({ kind: 'missing' })
         }
         clock.roundTrip(sentAt, clock.read(), preview.now)

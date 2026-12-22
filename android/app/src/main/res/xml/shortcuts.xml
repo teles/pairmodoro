@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vai direto para a LauncherActivity, e não para a ShortcutTrampolineActivity da biblioteca:
+     aquela abre o site sem o RoomChannel, e a sala criada pelo atalho não chegaria ao app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="25">
+    <shortcut
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="new-room"
+        android:shortcutShortLabel="@string/shortcut_new_room">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://pairmodoro.com/new"
+            android:targetClass="com.pairmodoro.LauncherActivity"
+            android:targetPackage="com.pairmodoro" />
+    </shortcut>
+</shortcuts>
