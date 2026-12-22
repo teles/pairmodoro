@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Uma versão de cada vez: a execução em andamento termina antes de a seguinte ler as tags.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# O mínimo por padrão. Só o job abaixo pode escrever, e só o que precisa.
+permissions:
+  contents: read
+
+# As ações vão fixadas pelo commit, com a versão no comentário, como no ci.yml.
+
+jobs:
+  release:
+    name: Versão e notas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Para enviar a tag e criar o GitHub Release.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # O zero-release lê as tags e todos os commits desde a última versão.
+          fetch-depth: 0
+          # Ao contrário do ci.yml, aqui a credencial fica: é com ela que a tag é enviada.
+          persist-credentials: true
+
+      # A tag é anotada, com as notas da versão dentro: o git exige um autor para criá-la.
+      - name: Autor da tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # Lê os commits no formato Conventional Commits (CONTRIBUTING.md) e decide a versão:
+      # feat sobe a do meio, fix e perf a última, quebra a primeira. Sem nenhum deles, não faz nada.
+      # Só cria a tag e o GitHub Release: nenhum arquivo muda e nada é commitado de volta.
+      - uses: zero-release/zero-release@910718efd0033fa6e742d92ec21a77146d18cb77 # v1.2.2
+        id: release
+        with:
+          branches: main
+          plugins: release-notes,github-release
+
+      - name: Resumo
+        env:
+          RELEASED: ${{ steps.release.outputs.released }}
+          TAG: ${{ steps.release.outputs.tag }}
+          PREVIOUS: ${{ steps.release.outputs.previous-tag }}
+        run: |
+          if [ "$RELEASED" = "true" ]; then
+            echo "Versão criada: \`$TAG\`. A anterior era \`${PREVIOUS:-nenhuma}\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Nenhuma versão nova: sem \`feat\`, \`fix\`, \`perf\` ou quebra desde \`${PREVIOUS:-o começo}\`." >> "$GITHUB_STEP_SUMMARY"
+          fi

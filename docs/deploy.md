@@ -19,6 +19,9 @@ Worker, and each room is a Durable Object with SQLite that hibernates between me
 3. Go through the [dashboard checklist](#cloudflare-dashboard) before sharing the address.
 4. Check the live site with `pnpm smoke:api https://your-domain`.
 
+Publishing is not tied to a version. Tags and release notes are created when commits reach `main`
+(see [CONTRIBUTING.md](../CONTRIBUTING.md#releases)), so production can be behind the latest one.
+
 The `*.workers.dev` address is off on purpose: it skips the WAF and your domain's rules. The
 seconds-long demo rhythm is also off in production (`ALLOW_DEMO_RHYTHM` in `wrangler.jsonc`).
 
