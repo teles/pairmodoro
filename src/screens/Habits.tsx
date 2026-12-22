@@ -459,7 +459,7 @@ export function HabitsSection({ demoRhythm = false, className }: HabitsSectionPr
       <h2 id="habits-title" className="title mb-3 px-1 text-xl lg:text-2xl">
         {t.habits.title}
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
         {habits.map((habit) => (
           <li key={habit.id}>
             <HabitCard

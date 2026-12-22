@@ -182,8 +182,13 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
           <p className="mt-2 text-ink-soft text-pretty lg:text-lg">{t.home.greetingBody}</p>
         </div>
 
-        <div className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-12 lg:gap-6">
-          <Card className="lg:col-span-7 lg:!p-7" aria-labelledby="new-room">
+        {/*
+          No computador, "Como funciona" fica na coluna da direita, embaixo de "Voltar pra uma sala":
+          ele explica o ritmo da sala, perto de onde ela é criada. Ao lado dos hábitos, parecia
+          falar deles. Os hábitos ficam sozinhos na linha de baixo. No celular a ordem é a do código.
+        */}
+        <div className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-6">
+          <Card className="lg:col-span-7 lg:row-span-2 lg:!p-7" aria-labelledby="new-room">
             <h2 id="new-room" className="title text-xl lg:text-2xl">
               {t.home.newRoom}
             </h2>
@@ -191,8 +196,8 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
           </Card>
           <BackToRoom className="lg:col-span-5 lg:self-start" />
 
-          <HabitsSection demoRhythm={demoRhythm} className="mt-4 lg:col-span-7 lg:mt-2" />
-          <HowItWorks rhythm={rhythm} className="lg:col-span-5 lg:mt-[3.25rem] lg:self-start" />
+          <HabitsSection demoRhythm={demoRhythm} className="mt-4 lg:col-span-12 lg:mt-2" />
+          <HowItWorks rhythm={rhythm} className="lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:self-start" />
         </div>
       </main>
       <HomeFooter />
