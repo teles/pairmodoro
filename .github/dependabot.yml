@@ -5,6 +5,10 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # No formato dos outros commits (CONTRIBUTING.md): "chore(deps): bump ...". Não gera versão.
+    commit-message:
+      prefix: chore
+      include: scope
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -20,6 +24,9 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    commit-message:
+      prefix: chore
+      include: scope
     schedule:
       interval: weekly
     cooldown:
