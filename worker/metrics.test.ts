@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RHYTHMS } from '../shared/protocol.ts'
-import { apply, createRoom, join, tick, type RoomRecord } from '../shared/room.ts'
+import { DISCONNECT_GRACE_MS, RHYTHMS } from '../shared/protocol.ts'
+import { apply, createRoom, disconnect, join, tick, type RoomRecord } from '../shared/room.ts'
 import { measure, sendMetrics, toBatch, withClock } from './metrics.ts'
 
 const ANA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
@@ -54,6 +54,24 @@ describe('o que a sala mede', () => {
     const metrics = measure(started, after, 'clock')
     expect(metrics.map((metric) => metric.event)).toEqual(['cycle_completed', 'cycle_completed'])
     expect(metrics[0].properties).toMatchObject({ cycle: 1, skipped: false })
+  })
+
+  it('quem estava no foco, caiu e volta na pausa tem o ciclo contado na volta', () => {
+    const { started, bruno } = focusing()
+    // A conexão do Bruno cai (celular dormindo) e, passada a tolerância, ele sai da lista.
+    const dropped = tick(disconnect(started, bruno, T0 + 60_000), T0 + 60_000 + DISCONNECT_GRACE_MS).record
+    const after = tick(dropped, T0 + RHYTHMS.long.focusMs).record
+    expect(measure(dropped, after, 'clock').map((metric) => [metric.event, metric.key])).toEqual([['cycle_completed', ANA]])
+
+    const back = join(after, { key: BRUNO, name: 'Bruno', color: 'tomato' }, T0 + RHYTHMS.long.focusMs + 60_000)
+    expect(measure(after, back.record, 'event')).toEqual([
+      { event: 'member_joined', key: BRUNO, properties: { rhythm: 'long', members: 2, phase: 'break', owner: false } },
+      {
+        event: 'cycle_completed',
+        key: BRUNO,
+        properties: { rhythm: 'long', members: 2, cycle: 1, skipped: false, on_return: true },
+      },
+    ])
   })
 
   it('pular para a pausa conta como ciclo, marcado como pulado', () => {

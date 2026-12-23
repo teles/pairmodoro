@@ -212,11 +212,24 @@ describe('ciclo de foco e pausa', () => {
     expect(room.state.phaseEndsAt).toBe(before + EXTEND_MS)
   })
 
-  it('volta para o começo se a fase termina com a sala vazia', () => {
+  it('volta para o começo se o foco termina sem ninguém para esperar', () => {
     const { record, ids } = fourPeople()
     let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    // Todo mundo saiu pelo botão: ninguém vai voltar para este foco.
+    for (const id of Object.values(ids)) room = must(apply(room, id, { type: 'leave' }, T0 + 1000))
+    room = tick(room, T0 + FOCUS).record
+    expect(room.state.phase).toBe('lobby')
+    expect(room.state.phaseEndsAt).toBeNull()
+  })
+
+  it('com todo mundo caído o foco ainda termina, mas a sala não começa outro sozinha', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+    // As conexões caíram (celular dormindo, por exemplo), sem ninguém sair pelo botão.
     for (const id of Object.values(ids)) room = disconnect(room, id, T0 + 1000)
     room = tick(room, T0 + FOCUS).record
+    expect(room.state).toMatchObject({ phase: 'break', cycle: 1, phaseEndsAt: T0 + FOCUS + BREAK })
+    room = tick(room, T0 + FOCUS + BREAK).record
     expect(room.state.phase).toBe('lobby')
     expect(room.state.phaseEndsAt).toBeNull()
   })
@@ -517,16 +530,153 @@ describe('colheita da sala', () => {
       expect(countOf(room, ids.Diego)).toBe(1)
     })
 
-    it('voltar na pausa não colhe o foco que acabou sem a pessoa', () => {
+    it('quem estava no foco e volta na pausa colhe o tomate dele', () => {
       const { record, ids } = fourPeople()
       let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
       room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
       room = tick(room, T0 + FOCUS).record
+      // Enquanto ele não volta, o tomate dele não está na cesta.
+      expect(room.state.harvest).toBe(3)
+      expect(room.state.lastHarvest?.pickers.map((picker) => picker.name)).toEqual(['Ana', 'Bruno', 'Carla'])
+
+      const back = enter(room, 'Diego', T0 + FOCUS + MINUTE)
+      room = back.record
+      expect(back.id).toBe(ids.Diego)
+      expect(memberOf(room, ids.Diego)).toMatchObject({ focusCount: 1, lateForFocus: false })
+      expect(room.state).toMatchObject({ harvest: 4, roundHarvest: 4 })
+      expect(room.state.lastHarvest).toMatchObject({ cycle: 1, everyone: true })
+      expect(room.state.lastHarvest?.pickers.map((picker) => picker.name)).toEqual(['Ana', 'Bruno', 'Carla', 'Diego'])
+
+      // Colhe uma vez só: cair e voltar de novo na mesma pausa não soma outro.
+      room = dropOut(room, ids.Diego, T0 + FOCUS + 2 * MINUTE)
+      room = enter(room, 'Diego', T0 + FOCUS + 4 * MINUTE + 1000).record
+      expect(memberOf(room, ids.Diego)?.focusCount).toBe(1)
+      expect(room.state.harvest).toBe(4)
+    })
+
+    it('sozinha, com o celular dormindo até depois do fim do foco: a pausa começa e o tomate espera', () => {
+      let room = newRoom()
+      const ana = enter(room, 'Ana')
+      room = must(apply(ana.record, ana.id, { type: 'start' }, T0))
+      room = dropOut(room, ana.id, T0 + 3 * MINUTE)
+
+      room = tick(room, T0 + FOCUS).record
+      expect(room.state).toMatchObject({ phase: 'break', cycle: 1, harvest: 0, roundHarvest: 0 })
+      expect(room.state.lastHarvest).toEqual({ cycle: 1, pickers: [], everyone: false })
+
+      const back = enter(room, 'Ana', T0 + FOCUS + MINUTE)
+      room = back.record
+      expect(back.id).toBe(ana.id)
+      expect(countOf(room, ana.id)).toBe(1)
+      expect(room.state).toMatchObject({ harvest: 1, roundHarvest: 1 })
+      expect(room.state.lastHarvest).toEqual({
+        cycle: 1,
+        pickers: [{ id: ana.id, name: 'Ana', color: 'tomato' }],
+        everyone: false,
+      })
+      // Com ela de volta, a sessão segue.
+      room = tick(room, T0 + FOCUS + BREAK).record
+      expect(room.state).toMatchObject({ phase: 'focus', cycle: 2 })
+    })
+
+    it('quem só volta depois da pausa encontra a antessala e ainda colhe', () => {
+      let room = newRoom()
+      const ana = enter(room, 'Ana')
+      room = must(apply(ana.record, ana.id, { type: 'start' }, T0))
+      room = must(apply(room, ana.id, { type: 'set_task', text: 'Escrever o relatório' }, T0 + 1000))
+      room = dropOut(room, ana.id, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      room = tick(room, T0 + FOCUS + BREAK).record
+      expect(room.state.phase).toBe('lobby')
+
+      const back = enter(room, 'Ana', T0 + 2 * 60 * MINUTE)
+      room = back.record
+      expect(back.id).toBe(ana.id)
+      expect(memberOf(room, ana.id)).toMatchObject({ focusCount: 1, task: 'Escrever o relatório', log: [] })
+      // A rodada já foi zerada: o tomate vai para a cesta da sala.
+      expect(room.state).toMatchObject({ phase: 'lobby', harvest: 1, roundHarvest: 0, adminId: ana.id })
+    })
+
+    it('o tomate deixa de esperar quando o foco seguinte começa', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      room = tick(room, T0 + FOCUS + BREAK).record
+      expect(room.state).toMatchObject({ phase: 'focus', cycle: 2, harvest: 3 })
+      const back = enter(room, 'Diego', T0 + FOCUS + BREAK + MINUTE)
+      expect(memberOf(back.record, ids.Diego)?.focusCount).toBe(0)
+      expect(back.record.state.harvest).toBe(3)
+    })
+
+    it('pular a pausa também encerra a espera', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + FOCUS + MINUTE))
+      expect(room.state).toMatchObject({ phase: 'focus', cycle: 2 })
+      const back = enter(room, 'Diego', T0 + FOCUS + 2 * MINUTE)
+      expect(memberOf(back.record, ids.Diego)?.focusCount).toBe(0)
+      expect(back.record.state.harvest).toBe(3)
+    })
+
+    it('quem tinha chegado atrasado ou estava em "Volto já" não tem tomate esperando', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = must(apply(room, ids.Diego, { type: 'away', on: true }, T0 + MINUTE))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      const late = enter(room, 'Lucas', T0 + FOCUS / 2 + MINUTE)
+      room = dropOut(late.record, late.id, T0 + FOCUS / 2 + 2 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      expect(room.state.harvest).toBe(3)
+
+      room = enter(room, 'Diego', T0 + FOCUS + MINUTE).record
+      room = enter(room, 'Lucas', T0 + FOCUS + MINUTE).record
+      expect(memberOf(room, ids.Diego)?.focusCount).toBe(0)
+      expect(memberOf(room, late.id)?.focusCount).toBe(0)
+      expect(room.state.harvest).toBe(3)
+    })
+
+    it('foco pulado não deixa tomate esperando', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      room = dropOut(room, ids.Diego, T0 + 3 * MINUTE)
+      room = must(apply(room, ids.Ana, { type: 'skip' }, T0 + 10 * MINUTE))
+      expect(room.state.phase).toBe('break')
+      const back = enter(room, 'Diego', T0 + 11 * MINUTE)
+      expect(memberOf(back.record, ids.Diego)?.focusCount).toBe(0)
+      expect(back.record.state.harvest).toBe(0)
+    })
+
+    it('na tela final, o tomate do último foco ainda pode ser colhido', () => {
+      let room = createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'short', ownerKey: 'key-ana', now: T0 })
+      const ana = enter(room, 'Ana')
+      const bruno = enter(ana.record, 'Bruno')
+      room = must(apply(bruno.record, ana.id, { type: 'start' }, T0))
+      room = dropOut(room, bruno.id, T0 + 3 * MINUTE)
+      const focus = RHYTHMS.short.focusMs
+      room = tick(room, T0 + focus).record
+      room = tick(room, T0 + focus + RHYTHMS.short.finalBreakMs).record
+      expect(room.state).toMatchObject({ phase: 'ended', roundHarvest: 1 })
+
+      const back = enter(room, 'Bruno', T0 + focus + 30 * MINUTE)
+      expect(back.id).toBe(bruno.id)
+      expect(memberOf(back.record, bruno.id)?.focusCount).toBe(1)
+      expect(back.record.state).toMatchObject({ phase: 'ended', harvest: 2, roundHarvest: 2, lastHarvest: null })
+    })
+
+    it('um alarme atrasado respeita a ordem: quem caiu durante o foco estava nele', () => {
+      const { record, ids } = fourPeople()
+      let room = must(apply(record, ids.Ana, { type: 'start' }, T0))
+      // O relógio da sala só roda de novo no fim do foco, bem depois da tolerância do Diego.
+      room = disconnect(room, ids.Diego, T0 + 3 * MINUTE)
+      room = tick(room, T0 + FOCUS).record
+      expect(memberOf(room, ids.Diego)).toBeUndefined()
       expect(room.state.harvest).toBe(3)
       const back = enter(room, 'Diego', T0 + FOCUS + MINUTE)
-      expect(back.id).toBe(ids.Diego)
-      expect(memberOf(back.record, ids.Diego)).toMatchObject({ focusCount: 0, lateForFocus: false })
-      expect(back.record.state.harvest).toBe(3)
+      expect(memberOf(back.record, ids.Diego)?.focusCount).toBe(1)
+      expect(back.record.state.harvest).toBe(4)
     })
 
     it('sair pelo botão não guarda o lugar', () => {
