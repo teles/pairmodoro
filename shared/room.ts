@@ -52,6 +52,11 @@ export interface Seat {
   /** Fase e ciclo em que a pessoa saiu da lista: dizem o que ela perdeu até voltar. */
   phase: Phase
   cycle: number
+  /**
+   * O foco em que ela estava acabou pelo relógio sem ela na lista: o tomate fica à espera e ela
+   * colhe ao voltar. Deixa de valer quando o foco seguinte começa.
+   */
+  owed?: boolean
 }
 
 /** Estado guardado pela sala. `keys`, `ownerKey`, `ratings` e `seats` nunca saem do servidor. */
@@ -67,7 +72,7 @@ export interface RoomRecord {
    */
   ratings?: Record<string, Rating>
   /**
-   * Lugares guardados, pela chave do navegador. Valem até a sala voltar para a antessala.
+   * Lugares guardados, pela chave do navegador. Valem até a rodada seguinte começar.
    * Salas guardadas antes deles não têm o campo.
    */
   seats?: Record<string, Seat>
@@ -230,7 +235,7 @@ function takeSeat(record: RoomRecord, key: string): Seat | undefined {
  * Devolve a pessoa ao lugar que ela tinha. Voltando na mesma fase, nada mudou para ela: quem
  * já estava no foco continua nele, e quem tinha chegado atrasado continua atrasado. Se a fase
  * virou enquanto ela esteve fora, ela recebe o que a virada fez com quem ficou e, num foco
- * novo, vale a regra de quem chega.
+ * novo, vale a regra de quem chega. O tomate pendente é colhido à parte (`collect`).
  */
 function reseat(seat: Seat, state: RoomState, now: number): Member {
   const member = seat.member
@@ -240,10 +245,60 @@ function reseat(seat: Seat, state: RoomState, now: number): Member {
     member.log = member.log.filter((entry) => entry.cycle !== seat.cycle)
     member.log.push({ cycle: seat.cycle, task: member.task, done: member.taskDone })
   }
-  if (state.cycle !== seat.cycle) member.taskDone = false
+  if (state.phase === 'lobby') {
+    // A rodada dela acabou: fica como quem estava na sala quando ela voltou para a antessala.
+    member.taskDone = false
+    member.feedback = null
+    member.log = []
+  } else if (state.cycle !== seat.cycle) {
+    member.taskDone = false
+  }
   member.checkin = null
   member.lateForFocus = arrivesLate(state, now)
   return member
+}
+
+/** Marca o tomate de quem estava no foco que acabou de terminar pelo relógio e tinha caído. */
+function owe(record: RoomRecord): void {
+  // `endFocus` não muda o ciclo: é o do foco que acabou.
+  const { cycle } = record.state
+  for (const seat of Object.values(record.seats ?? {})) {
+    if (seat.phase === 'focus' && seat.cycle === cycle && !seat.member.away && !seat.member.lateForFocus) {
+      seat.owed = true
+    }
+  }
+}
+
+/** Um foco novo começou: quem não voltou a tempo perde o tomate do foco anterior. */
+function forfeit(record: RoomRecord): void {
+  for (const seat of Object.values(record.seats ?? {})) delete seat.owed
+}
+
+/** A pessoa voltou a tempo: colhe o tomate do foco que acabou enquanto ela estava fora da lista. */
+function collect(state: RoomState, member: Member): void {
+  member.focusCount = (member.focusCount ?? 0) + 1
+  state.harvest = (state.harvest ?? 0) + 1
+  // Na antessala a rodada já foi zerada: o tomate vai só para a cesta da sala.
+  if (state.phase !== 'lobby') state.roundHarvest = (state.roundHarvest ?? 0) + 1
+  // Na pausa logo depois do foco, ela aparece entre quem colheu.
+  const last = state.lastHarvest
+  if (last) {
+    last.pickers.push({ id: member.id, name: member.name, color: member.color })
+    last.everyone = last.pickers.length >= 2 && last.pickers.length === state.members.length
+  }
+}
+
+/** Alguém ainda pode voltar para o foco que está rodando: caiu há pouco ou tem lugar guardado nele. */
+function awaited(record: RoomRecord): boolean {
+  const state = record.state
+  if (state.members.length > 0) return true
+  return Object.values(record.seats ?? {}).some((seat) => seat.phase === 'focus' && seat.cycle === state.cycle)
+}
+
+/** Começa a rodada. Os lugares guardados são da rodada anterior e deixam de valer. */
+function beginRound(record: RoomRecord, at: number): void {
+  delete record.seats
+  beginSession(record.state, at)
 }
 
 export function join(
@@ -293,6 +348,7 @@ export function join(
     if (!seat && arrivesLate(state, now)) member.lateForFocus = true
     state.members.push(member)
     record.keys[hello.key] = member.id
+    if (seat?.owed) collect(state, member)
   }
 
   const memberId = record.keys[hello.key]
@@ -302,7 +358,7 @@ export function join(
   ensureAdmin(state)
   if (state.startOnJoin) {
     delete state.startOnJoin
-    if (state.phase === 'lobby') beginSession(state, now)
+    if (state.phase === 'lobby') beginRound(record, now)
   }
   return { record, memberId }
 }
@@ -426,10 +482,17 @@ function endFocus(state: RoomState, at: number, byClock: boolean): void {
   for (const member of state.members) member.checkin = null
 }
 
-/** A pausa acabou: começa o próximo foco ou, depois da pausa final, a sessão termina. */
-function endBreak(state: RoomState, at: number): void {
-  if (state.cycle >= RHYTHMS[state.rhythm].cycles) endSession(state, at)
-  else startFocus(state, state.cycle + 1, at)
+/**
+ * A pausa acabou: começa o próximo foco ou, depois da pausa final, a sessão termina.
+ * Devolve se um foco novo começou.
+ */
+function endBreak(state: RoomState, at: number): boolean {
+  if (state.cycle >= RHYTHMS[state.rhythm].cycles) {
+    endSession(state, at)
+    return false
+  }
+  startFocus(state, state.cycle + 1, at)
+  return true
 }
 
 function resetToLobby(state: RoomState): void {
@@ -521,7 +584,7 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     case 'start': {
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase !== 'lobby') return fail(input, 'wrong_phase')
-      beginSession(state, now)
+      beginRound(record, now)
       return done()
     }
     case 'pause': {
@@ -540,9 +603,13 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
     }
     case 'skip': {
       if (!controls) return fail(input, 'not_allowed')
-      if (state.phase === 'focus') endFocus(state, now, false)
-      else if (state.phase === 'break') endBreak(state, now)
-      else return fail(input, 'wrong_phase')
+      if (state.phase === 'focus') {
+        endFocus(state, now, false)
+      } else if (state.phase === 'break') {
+        if (endBreak(state, now)) forfeit(record)
+      } else {
+        return fail(input, 'wrong_phase')
+      }
       return done()
     }
     case 'extend': {
@@ -562,9 +629,8 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
       if (!controls) return fail(input, 'not_allowed')
       if (state.phase !== 'ended') return fail(input, 'wrong_phase')
       resetToLobby(state)
-      // Cada rodada tem a sua avaliação, e quem caiu na rodada anterior entra de novo como quem chega.
+      // Cada rodada tem a sua avaliação.
       record.ratings = {}
-      delete record.seats
       return done()
     }
     case 'set_goal_result': {
@@ -690,6 +756,21 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
   }
 }
 
+/** Tira da lista quem caiu há mais tempo que a tolerância, contada até `until`, guardando o lugar. */
+function dropGone(record: RoomRecord, until: number): boolean {
+  const gone = record.state.members.filter(
+    (member) =>
+      !member.connected &&
+      member.disconnectedAt !== null &&
+      member.disconnectedAt + DISCONNECT_GRACE_MS <= until,
+  )
+  for (const member of gone) {
+    keepSeat(record, member)
+    removeMember(record, member.id)
+  }
+  return gone.length > 0
+}
+
 /** Avança o que depende do relógio: fim de fase e saída de quem caiu há muito tempo. */
 export function tick(input: RoomRecord, now: number): { record: RoomRecord; changed: boolean } {
   const record = clone(input)
@@ -700,32 +781,28 @@ export function tick(input: RoomRecord, now: number): { record: RoomRecord; chan
   for (let guard = 0; guard < 32; guard += 1) {
     if (state.phaseEndsAt === null || state.phaseEndsAt > now) break
     const at = state.phaseEndsAt
-    if (!state.members.some((member) => member.connected)) {
+    // Quem já devia ter saído da lista antes desta virada sai antes dela: é a ordem dos fatos
+    // que diz em qual foco cada pessoa estava.
+    dropGone(record, at)
+    const someoneHere = state.members.some((member) => member.connected)
+    if (state.phase === 'focus' && (someoneHere || awaited(record))) {
+      // Com todo mundo fora (celular dormindo, por exemplo), o foco termina do mesmo jeito: a
+      // pausa começa, o aviso sai, e quem estava nele colhe ao voltar.
+      endFocus(state, at, true)
+      owe(record)
+    } else if (!someoneHere) {
       // Sala vazia não fica rodando ciclos sozinha.
       closeFocusClock(state, at)
       resetToLobby(state)
-      delete record.seats
-    } else if (state.phase === 'focus') {
-      endFocus(state, at, true)
     } else if (state.phase === 'break') {
-      endBreak(state, at)
+      if (endBreak(state, at)) forfeit(record)
     } else {
       state.phaseEndsAt = null
     }
     changed = true
   }
 
-  const gone = state.members.filter(
-    (member) =>
-      !member.connected &&
-      member.disconnectedAt !== null &&
-      member.disconnectedAt + DISCONNECT_GRACE_MS <= now,
-  )
-  for (const member of gone) {
-    keepSeat(record, member)
-    removeMember(record, member.id)
-    changed = true
-  }
+  if (dropGone(record, now)) changed = true
 
   return changed ? { record, changed } : { record: input, changed }
 }

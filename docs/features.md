@@ -36,11 +36,20 @@ also picks. People who join in the second half pick from the next focus on.
 
 A dropped connection is not the same as leaving: a phone that goes to sleep drops it without the
 person going anywhere. After 2 minutes the person leaves the people list, but the room keeps
-their seat until it goes back to the lobby (`seats` in the room record, never sent to browsers).
+their seat until the next round starts (`seats` in the room record, never sent to browsers).
 Coming back with the same browser gives them the same seat: task, picked focuses and, if the same
 focus is still running, their place in it, so they are not treated as someone who joined late.
-If the focus changed while they were away, the rule for someone arriving applies to the new one.
 Leaving by the button gives the seat up.
+
+If the focus ends on the clock while they are away, their tomato waits for them. They pick it
+when they come back, as long as the next focus has not started: during the break, on the summary
+screen after the last focus, or in the lobby if the room went back to it. Someone who never
+comes back picks nothing, and someone who was late or on "Be right back" has no tomato waiting.
+Once a new focus has started, the rule for someone arriving applies to it.
+
+A focus ends on the clock even with nobody connected, as long as someone can still come back to
+it: the break starts and the phase notification goes out. The room never starts a focus for
+nobody, though: if the break ends with nobody connected, the room goes back to the lobby.
 
 During focus the basket sits quietly under the people list, with the current tomato ripening with
 the clock. The break shows who picked, and the summary shows how many tomatoes the round picked.

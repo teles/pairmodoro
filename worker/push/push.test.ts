@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { apply, createRoom, disconnect, join, type RoomRecord } from '../../shared/room.ts'
+import { DISCONNECT_GRACE_MS, RHYTHMS } from '../../shared/protocol.ts'
+import { apply, createRoom, disconnect, join, tick, type RoomRecord } from '../../shared/room.ts'
 import type { IntegrationHost } from '../integrations.ts'
 import { phaseNotice, pushIntegration } from './room.ts'
 import { parseReminderInput, reminderUrl } from './reminder-input.ts'
@@ -90,6 +91,29 @@ describe('aviso de fase com a página fechada', () => {
     const focus = apply(away, ana, { type: 'start' }, T0 + 2000).record
     push.changed(away, focus, T0 + 2000)
     expect(await sent()).toEqual(['https://web.push.apple.com/bruno'])
+  })
+
+  it('sozinha, com o celular dormindo: o aviso do fim do foco sai mesmo sem ninguém conectado', async () => {
+    const { push, sent } = await setup()
+    const created = createRoom({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma', rhythm: 'short', ownerKey: KEY_ANA, now: T0 })
+    const joined = join(created, { key: KEY_ANA, name: 'Ana', color: 'tomato' }, T0)
+    const ana = joined.memberId
+    if (!ana) throw new Error('entrada recusada')
+    await push.request({ action: 'subscribe', key: KEY_ANA, memberId: ana, target: await browserTarget('https://fcm.googleapis.com/fcm/send/ana'), locale: 'pt-BR' }, joined.record)
+
+    // A conexão cai e, passada a tolerância, ela sai da lista: a inscrição continua valendo.
+    const focus = apply(joined.record, ana, { type: 'start' }, T0).record
+    const dropped = disconnect(focus, ana, T0 + 60_000)
+    push.changed(focus, dropped, T0 + 60_000)
+    const asleep = tick(dropped, T0 + 60_000 + DISCONNECT_GRACE_MS).record
+    expect(asleep.state.members).toEqual([])
+    push.changed(dropped, asleep, T0 + 60_000 + DISCONNECT_GRACE_MS)
+    expect(await sent()).toEqual([])
+
+    const ended = tick(asleep, T0 + RHYTHMS.short.focusMs).record
+    expect(ended.state.phase).toBe('break')
+    push.changed(asleep, ended, T0 + RHYTHMS.short.focusMs)
+    expect(await sent()).toEqual(['https://fcm.googleapis.com/fcm/send/ana'])
   })
 
   it('para de avisar quem saiu pelo botão, e zera tudo no fim da sessão', async () => {

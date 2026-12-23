@@ -41,6 +41,11 @@ export function measure(before: RoomRecord, after: RoomRecord, cause: Cause): Me
   for (const member of now.members) {
     if (!known.has(member.id)) {
       push('member_joined', member.id, { phase: now.phase, owner: keyOf.get(member.id) === after.ownerKey })
+      // Voltou e colheu o foco que acabou com ela fora da lista (celular dormindo, por exemplo):
+      // o ciclo dela só pode ser contado agora.
+      const key = keyOf.get(member.id)
+      const seat = key !== undefined && before.seats && Object.hasOwn(before.seats, key) ? before.seats[key] : undefined
+      if (seat?.owed) push('cycle_completed', member.id, { cycle: seat.cycle, skipped: false, on_return: true })
     }
   }
 
