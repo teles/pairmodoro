@@ -476,6 +476,18 @@ describe('Pessoas e saída', () => {
   })
 })
 
+describe('Logo', () => {
+  it('leva à página inicial sem sair da sala: ninguém é avisado, o lugar fica guardado', async () => {
+    const { user, history, onLeave, send } = open('Bruno', new Scenario().break())
+    const logo = screen.getByRole('link', { name: 'Ir para o início' })
+    expect(logo).toHaveAttribute('href', '/')
+    await user.click(logo)
+    expect(history.at(-1)).toBe('/')
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+})
+
 describe('Ajustes', () => {
   it('abre o painel com o som ambiente desligado e escolhe um som', async () => {
     const onAmbient = vi.fn()
