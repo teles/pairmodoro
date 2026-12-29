@@ -12,6 +12,7 @@ import { loadRecent } from '../room/recent'
 import { durationParts } from '../room/time'
 import { sessionFacts, shortDuration } from '../room/view'
 import { HabitsSection } from './Habits'
+import { HistoryCard } from './History'
 import { InstallBanner, InstallButton } from './InstallBanner'
 import { BackToRoom } from './RecentRooms'
 import { SiteHeader } from './shell'
@@ -195,6 +196,8 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
             <CreateRoomForm demoRhythm={demoRhythm} rhythm={rhythm} onRhythm={onRhythm} inline named className="mt-4" />
           </Card>
           <BackToRoom className="lg:col-span-5 lg:self-start" />
+          {/* Só aparece depois do primeiro pomodoro: sem nada para mostrar, não ocupa a página. */}
+          <HistoryCard className="lg:col-span-12" />
 
           <HabitsSection demoRhythm={demoRhythm} className="mt-4 lg:col-span-12 lg:mt-2" />
           <HowItWorks rhythm={rhythm} className="lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:self-start" />

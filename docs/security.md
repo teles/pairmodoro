@@ -18,6 +18,10 @@ with the link already sees in the room preview, and nothing about the people in 
 counts against the same per-IP limit as the API preview. Whoever creates or runs the room can write
 both, so the name and the goal go in escaped, as text, in the card and in the Slack messages.
 
+**The pomodoro history never leaves the device.** How many focuses a person finished each day is
+kept in the browser's `localStorage` (`src/room/history.ts`), next to the habits, and is not sent
+anywhere. So are the "keep the screen on" and "confirm before leaving" choices.
+
 **The Android app only hears the room address.** The Android app (`android/`) opens this site in
 Chrome as a Trusted Web Activity. Once it opens a message channel, the page tells it which room the
 person is in and when they leave it (`src/room/twa.ts`): only the address, the same one the link

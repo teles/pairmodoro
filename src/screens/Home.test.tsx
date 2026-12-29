@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoom } from '../api/client'
+import { recordFocus } from '../room/history'
 import { saveProfile } from '../room/identity'
 import { renderApp } from '../test/render'
 import { Home } from './Home'
@@ -138,5 +139,49 @@ describe('Nome da sala ao criar', () => {
   it('na primeira visita o formulário fica curto, sem o campo do nome', () => {
     renderApp(<Home />)
     expect(screen.queryByRole('textbox', { name: /^Nome da sala/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Seus pomodoros, na página inicial', () => {
+  /** A sala conta `count` focos de 25 min para a pessoa, no dia de `now`. */
+  function focuses(slug: string, count: number, now: number) {
+    for (let seen = 0; seen <= count; seen += 1) recordFocus(slug, 'm1', seen, 25 * 60_000, now)
+  }
+  const DAY = 24 * 60 * 60 * 1000
+
+  it('sem nenhum pomodoro, o cartão não ocupa a página', () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    renderApp(<Home />)
+    expect(screen.queryByRole('region', { name: 'Seus pomodoros' })).not.toBeInTheDocument()
+  })
+
+  it('mostra hoje, a semana e o total, com o tempo de foco e o mapa das últimas semanas', () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    const now = Date.now()
+    focuses('lontra-calma-k7m2xq', 3, now - 30 * DAY)
+    focuses('time-de-design-b3d5fg', 2, now)
+    renderApp(<Home />)
+    const card = screen.getByRole('region', { name: 'Seus pomodoros' })
+    const stat = (label: string) => within(card).getByText(label).parentElement!
+    expect(stat('Hoje')).toHaveTextContent('Hoje250 min de foco')
+    expect(stat('Esta semana')).toHaveTextContent(/^Esta semana2/)
+    expect(stat('Total')).toHaveTextContent(/^Total5desde /)
+    expect(within(card).getByRole('img')).toHaveAccessibleName('Últimas semanas: 2 dias com pomodoro')
+    expect(within(card).getByText('Guardado só neste aparelho, sem conta.')).toBeInTheDocument()
+    // 16 semanas de 7 dias; as 4 mais antigas ficam de fora no celular.
+    const squares = within(card).getByRole('img').children
+    expect(squares).toHaveLength(16 * 7)
+    expect([...squares].filter((square) => square.className.includes('max-lg:hidden'))).toHaveLength(4 * 7)
+    expect([...squares].filter((square) => square.className.includes('ring-2'))).toHaveLength(1)
+  })
+
+  it('aparece também em inglês e espanhol', () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    focuses('lontra-calma-k7m2xq', 1, Date.now())
+    const en = renderApp(<Home />, { locale: 'en' })
+    expect(screen.getByRole('region', { name: 'Your pomodoros' })).toHaveTextContent('Saved only on this device, no account.')
+    en.unmount()
+    renderApp(<Home />, { locale: 'es' })
+    expect(screen.getByRole('region', { name: 'Tus pomodoros' })).toBeInTheDocument()
   })
 })

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
 import { addHabit, linkHabitRoom, loadHabits, recordHabitProgress } from '../../room/habits'
+import { recordFocus } from '../../room/history'
 import { roomPref, setRoomPref } from '../../room/prefs'
 import { renderApp } from '../../test/render'
 import { Scenario } from '../../test/scenario'
@@ -367,6 +368,35 @@ describe('Fim da sessão', () => {
     open('Bruno', scenario)
     expect(screen.getByText('Valeu! Isso ajuda a melhorar o Pairmodoro.')).toBeInTheDocument()
     expect(noButton('Nota 5 de 5')).not.toBeInTheDocument()
+  })
+})
+
+describe('Seu dia, no fim da sessão', () => {
+  /** A sala conta `count` focos para a pessoa, hoje, numa sala qualquer. */
+  function focusesToday(count: number) {
+    for (let seen = 0; seen <= count; seen += 1) recordFocus('lontra-calma-k7m2xq', 'm1', seen, 25 * 60_000)
+  }
+
+  it('mostra os pomodoros de hoje e da semana e leva ao histórico na página inicial', async () => {
+    focusesToday(3)
+    const { user, history } = open('Ana', new Scenario().ended())
+    const card = screen.getByRole('region', { name: 'Seu dia' })
+    expect(within(card).getByText('3 pomodoros hoje')).toBeInTheDocument()
+    expect(within(card).getByText('3 nesta semana')).toBeInTheDocument()
+    expect(within(card).getByRole('img')).toHaveAccessibleName('Últimos 7 dias: 1 com pomodoro')
+    await user.click(within(card).getByRole('link', { name: 'Ver meu histórico' }))
+    expect(history.at(-1)).toBe('/#pomodoros')
+  })
+
+  it('sem pomodoro hoje, o cartão não aparece', () => {
+    open('Ana', new Scenario().ended())
+    expect(screen.queryByRole('region', { name: 'Seu dia' })).not.toBeInTheDocument()
+  })
+
+  it('durante a sessão ele não aparece: só no resumo', () => {
+    focusesToday(1)
+    open('Ana', new Scenario().break())
+    expect(screen.queryByRole('region', { name: 'Seu dia' })).not.toBeInTheDocument()
   })
 })
 

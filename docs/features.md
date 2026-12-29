@@ -117,6 +117,23 @@ The "Settings" button in the room holds what only affects the person looking:
 
 The two switches start off and are remembered per device (`src/room/prefs.ts`), for every room.
 
+## Pomodoro history
+
+Every focus that ends by the clock with the person in the room goes into their own history, alone
+or in a group, in any room. It is the harvest rule seen from one person's side
+(`member.focusCount`), and the demo doesn't count. The history lives only in the browser
+(`src/room/history.ts`): pomodoros and focus time per day for the last 400 days, plus a running
+total. Nothing is sent to the server, and clearing the site data erases it.
+
+- **Home page:** returning visitors with at least one pomodoro see "Your pomodoros": today, this
+  week and the total, and a map of the last 16 weeks (12 on a phone) that gets redder with each
+  pomodoro, up to four in a day.
+- **End of session:** "Your day" shows today's and the week's count with the last seven days,
+  and links to the card on the home page.
+
+A room the browser sees for the first time only sets the starting point: what the person already
+had there is not counted as today's.
+
 ## Small things
 
 - **Tab icon:** the tomato fills from the bottom as the phase goes by. Red in focus, orange on
@@ -129,8 +146,9 @@ The two switches start off and are remembered per device (`src/room/prefs.ts`), 
 - **Home page:** first-time visitors see the introduction, the create room form, the field to
   paste a link and how it works. Returning visitors (they created or joined a room, or have a
   habit) see shortcuts: a greeting, "New room" with the nickname filled in and the optional room
-  name, recent rooms, the habits and a collapsed "How it works". A recent room with people in it
-  is highlighted, and an ended one can be recreated with the same rhythm and goal.
+  name, recent rooms, the pomodoro history, the habits and a collapsed "How it works". A recent
+  room with people in it is highlighted, and an ended one can be recreated with the same rhythm
+  and goal.
 - **Privacy and terms** are at `/privacy` and `/terms`, in the three languages
   (`src/legal/content.ts`). If what the app stores or measures changes, update the text and its
   date there.
