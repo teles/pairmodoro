@@ -65,6 +65,14 @@ export function measure(before: RoomRecord, after: RoomRecord, cause: Cause): Me
     for (const member of present) {
       push('cycle_completed', member.id, { cycle: was.cycle, skipped: cause === 'event' })
     }
+    // Quem caiu nos últimos instantes ainda guarda o lugar e colhe com os outros, mas não está
+    // entre os conectados. Sem isto, o foco dela contaria na sala e nunca na medição.
+    for (const member of now.members) {
+      const picked = (member.focusCount ?? 0) > (known.get(member.id)?.focusCount ?? 0)
+      if (!member.connected && picked) {
+        push('cycle_completed', member.id, { cycle: was.cycle, skipped: false, offline: true })
+      }
+    }
   }
 
   if (was.phase !== 'ended' && now.phase === 'ended') {

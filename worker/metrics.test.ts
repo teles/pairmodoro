@@ -74,6 +74,22 @@ describe('o que a sala mede', () => {
     ])
   })
 
+  it('quem caiu nos últimos instantes do foco colhe na hora, e o ciclo é contado uma vez só', () => {
+    const { started, bruno } = focusing()
+    const end = T0 + RHYTHMS.long.focusMs
+    const dropped = disconnect(started, bruno, end - 60_000)
+    const after = tick(dropped, end).record
+    expect(measure(dropped, after, 'clock').map((metric) => [metric.event, metric.key, metric.properties.offline])).toEqual([
+      ['cycle_completed', ANA, undefined],
+      ['cycle_completed', BRUNO, true],
+    ])
+
+    // Passada a tolerância ele sai da lista; na volta, só a entrada é registrada.
+    const gone = tick(after, end - 60_000 + DISCONNECT_GRACE_MS).record
+    const back = join(gone, { key: BRUNO, name: 'Bruno', color: 'tomato' }, end + 120_000)
+    expect(measure(gone, back.record, 'event').map((metric) => metric.event)).toEqual(['member_joined'])
+  })
+
   it('pular para a pausa conta como ciclo, marcado como pulado', () => {
     const { started, ana } = focusing()
     const skipped = apply(started, ana, { type: 'skip' }, T0 + 60_000).record
