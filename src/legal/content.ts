@@ -32,7 +32,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'No seu aparelho',
           paragraphs: [
-            'O navegador guarda o seu apelido e a sua cor, uma chave sorteada na primeira visita (é ela que devolve o seu lugar na sala), as salas recentes, os hábitos com o histórico de dias e as preferências de idioma, tema, som e avisos.',
+            'O navegador guarda o seu apelido e a sua cor, uma chave sorteada na primeira visita (é ela que devolve o seu lugar na sala), as salas recentes, os hábitos com o histórico de dias e as preferências de idioma, tema, som, avisos, tela ligada e confirmação antes de sair.',
             'Nada disso sai do aparelho por conta própria, e não usamos cookies. Apagar os dados do site no navegador apaga tudo, inclusive os hábitos.',
           ],
         },
@@ -141,7 +141,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'On your device',
           paragraphs: [
-            'Your browser keeps your nickname and color, a key drawn on your first visit (it gives you your seat back in the room), recent rooms, your habits with their day history, and your language, theme, sound and notification preferences.',
+            'Your browser keeps your nickname and color, a key drawn on your first visit (it gives you your seat back in the room), recent rooms, your habits with their day history, and your language, theme, sound, notification, screen-awake and confirm-before-leaving preferences.',
             'None of this leaves the device on its own, and we use no cookies. Clearing the site data in your browser deletes all of it, habits included.',
           ],
         },
@@ -250,7 +250,7 @@ export const LEGAL: Record<Locale, Record<LegalKind, LegalDoc>> = {
         {
           title: 'En tu dispositivo',
           paragraphs: [
-            'El navegador guarda tu apodo y tu color, una clave sorteada en la primera visita (es la que te devuelve tu lugar en la sala), las salas recientes, los hábitos con su historial de días y las preferencias de idioma, tema, sonido y avisos.',
+            'El navegador guarda tu apodo y tu color, una clave sorteada en la primera visita (es la que te devuelve tu lugar en la sala), las salas recientes, los hábitos con su historial de días y las preferencias de idioma, tema, sonido, avisos, pantalla encendida y confirmación antes de salir.',
             'Nada de esto sale del dispositivo por sí solo, y no usamos cookies. Borrar los datos del sitio en el navegador lo borra todo, incluidos los hábitos.',
           ],
         },

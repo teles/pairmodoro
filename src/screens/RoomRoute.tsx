@@ -6,6 +6,9 @@ import { useI18n } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
 import { useRoomFavicon } from '../room/favicon'
 import { recordHabitProgress, takeHabitStart } from '../room/habits'
+import { useRoomPref } from '../room/prefs'
+import { useUnloadWarning } from '../room/unload'
+import { useWakeLock } from '../room/wakeLock'
 import { forgetRoom, rememberRoom } from '../room/recent'
 import { tellApp } from '../room/twa'
 import { useDocumentTitle, useRoom, useServerNow } from '../room/hooks'
@@ -243,6 +246,14 @@ export function ConnectedRoom({
   const warning = phase === 'break' && remaining <= WARNING_MS
 
   useEffect(() => warmUpNotify(), [])
+
+  // Preferências de Ajustes. A tela fica ligada enquanto a sessão roda, foco e pausas: se o
+  // celular dormisse na pausa, o sinal do foco seguinte não tocaria. A pergunta antes de fechar
+  // a aba vale só no foco.
+  const [keepAwake] = useRoomPref('keepAwake')
+  const [confirmLeave] = useRoomPref('confirmLeave')
+  useWakeLock(keepAwake && (phase === 'focus' || phase === 'break'))
+  useUnloadWarning(confirmLeave && phase === 'focus')
 
   // Com os avisos ligados, o servidor também avisa com a aba fechada, até a sessão acabar.
   // Na rodada seguinte (a sala volta de "encerrada"), o pedido é feito de novo.

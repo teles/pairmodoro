@@ -1,7 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomEvent } from '@shared/protocol'
 import { addHabit, linkHabitRoom, loadHabits, recordHabitProgress } from '../../room/habits'
+import { roomPref, setRoomPref } from '../../room/prefs'
 import { renderApp } from '../../test/render'
 import { Scenario } from '../../test/scenario'
 import { RoomScreen, type RoomScreenProps } from './RoomScreen'
@@ -486,6 +488,115 @@ describe('Logo', () => {
     expect(onLeave).not.toHaveBeenCalled()
     expect(send).not.toHaveBeenCalled()
   })
+
+  it('no foco também vai direto, se ninguém pediu para confirmar', async () => {
+    const { user, history } = open('Bruno', new Scenario().focus())
+    await user.click(screen.getByRole('link', { name: 'Ir para o início' }))
+    expect(history.at(-1)).toBe('/')
+    expect(screen.queryByRole('dialog', { name: 'Sair no meio do foco?' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Confirmar antes de sair', () => {
+  const dialog = () => screen.getByRole('dialog', { name: 'Sair no meio do foco?' })
+  const noDialog = () => expect(screen.queryByRole('dialog', { name: 'Sair no meio do foco?' })).not.toBeInTheDocument()
+
+  it('no foco, o Sair pergunta antes e diz quanto falta e o que se perde', async () => {
+    setRoomPref('confirmLeave', true)
+    const { user, onLeave } = open('Bruno', new Scenario().focus(7 * 60_000))
+    await user.click(button('Sair'))
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(dialog()).toHaveTextContent('Faltam 18 min. Se você sair agora, não colhe o tomate deste foco. A sala continua sem você.')
+    await user.click(within(dialog()).getByRole('button', { name: 'Sair mesmo assim' }))
+    expect(onLeave).toHaveBeenCalledWith()
+    noDialog()
+  })
+
+  it('"Continuar focando" fecha a pergunta e deixa tudo como estava', async () => {
+    setRoomPref('confirmLeave', true)
+    const { user, onLeave, history } = open('Bruno', new Scenario().focus())
+    await user.click(button('Sair'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Continuar focando' }))
+    noDialog()
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(history).toEqual(['/'])
+  })
+
+  it('o logo pergunta antes de ir para o início, e explica que o lugar fica guardado', async () => {
+    setRoomPref('confirmLeave', true)
+    const { user, history, onLeave } = open('Bruno', new Scenario().focus(7 * 60_000))
+    await user.click(screen.getByRole('link', { name: 'Ir para o início' }))
+    expect(history).toEqual(['/'])
+    expect(dialog()).toHaveTextContent('Faltam 18 min. O foco continua na sala e o seu lugar fica guardado: dá para voltar pela página inicial.')
+    await user.click(within(dialog()).getByRole('button', { name: 'Sair mesmo assim' }))
+    expect(history).toEqual(['/', '/'])
+    expect(onLeave).not.toHaveBeenCalled()
+  })
+
+  it('a admin confirma e depois escolhe quem assume a sala', async () => {
+    setRoomPref('confirmLeave', true)
+    const scenario = new Scenario().focus()
+    const { user, onLeave } = open('Ana', scenario)
+    await user.click(button('Sair'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Sair mesmo assim' }))
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Você é admin. Quem assume a sala?' })).toBeInTheDocument()
+    await user.click(button('Sair e passar o controle'))
+    expect(onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it('fora do foco não pergunta: antes de começar, na pausa e no fim', async () => {
+    setRoomPref('confirmLeave', true)
+    for (const scenario of [new Scenario(), new Scenario().break(), new Scenario().ended()]) {
+      const { user, onLeave, unmount } = open('Bruno', scenario)
+      await user.click(button('Sair'))
+      expect(onLeave).toHaveBeenCalledWith()
+      noDialog()
+      unmount()
+    }
+  })
+
+  it('se o foco acabar com a pergunta aberta, ela some', async () => {
+    setRoomPref('confirmLeave', true)
+    const scenario = new Scenario().focus(7 * 60_000)
+    const onLeave = vi.fn()
+    /** A sala com um botão de teste que faz o relógio andar até o foco acabar. */
+    function Live() {
+      const [, refresh] = useState(0)
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              scenario.wait(scenario.state.phaseEndsAt! - scenario.now)
+              refresh((turn) => turn + 1)
+            }}
+          >
+            a fase acaba
+          </button>
+          <RoomScreen
+            state={scenario.state}
+            you={scenario.id('Bruno')}
+            now={scenario.now}
+            shareUrl="https://pairmodoro.com/r/lontra-calma-k7m2xq"
+            send={vi.fn()}
+            onLeave={onLeave}
+          />
+        </>
+      )
+    }
+    const { user } = renderApp(<Live />)
+    await user.click(button('Sair'))
+    expect(dialog()).toBeInTheDocument()
+    await user.click(screen.getByText('a fase acaba'))
+    expect(scenario.state.phase).toBe('break')
+    noDialog()
+    // E não volta sozinha quando o foco seguinte começa.
+    await user.click(screen.getByText('a fase acaba'))
+    expect(scenario.state.phase).toBe('focus')
+    noDialog()
+    expect(onLeave).not.toHaveBeenCalled()
+  })
 })
 
 describe('Nome da sala', () => {
@@ -551,6 +662,48 @@ describe('Nome da sala', () => {
 })
 
 describe('Ajustes', () => {
+  it('liga e desliga "Confirmar antes de sair", e a escolha fica guardada no aparelho', async () => {
+    const { user } = open('Bruno', new Scenario().focus())
+    await user.click(button('Ajustes'))
+    const confirm = screen.getByRole('switch', { name: 'Confirmar antes de sair' })
+    expect(confirm).toHaveAttribute('aria-checked', 'false')
+    expect(confirm).toHaveAccessibleDescription('Durante o foco, pergunta antes de fechar a aba ou sair da sala.')
+    await user.click(confirm)
+    expect(confirm).toHaveAttribute('aria-checked', 'true')
+    expect(roomPref('confirmLeave')).toBe(true)
+    // Já vale para esta sala, sem recarregar.
+    await user.keyboard('{Escape}')
+    await user.click(button('Sair'))
+    expect(screen.getByRole('dialog', { name: 'Sair no meio do foco?' })).toBeInTheDocument()
+    await user.click(button('Continuar focando'))
+    await user.click(button('Ajustes'))
+    await user.click(screen.getByRole('switch', { name: 'Confirmar antes de sair' }))
+    expect(roomPref('confirmLeave')).toBe(false)
+  })
+
+  it('"Manter a tela ligada" só aparece onde o navegador sabe fazer isso', async () => {
+    const first = open('Bruno', new Scenario())
+    await first.user.click(button('Ajustes'))
+    expect(screen.queryByRole('switch', { name: 'Manter a tela ligada' })).not.toBeInTheDocument()
+    first.unmount()
+
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: vi.fn() } })
+    try {
+      const { user } = open('Bruno', new Scenario())
+      await user.click(button('Ajustes'))
+      const awake = screen.getByRole('switch', { name: 'Manter a tela ligada' })
+      expect(awake).toHaveAttribute('aria-checked', 'false')
+      expect(awake).toHaveAccessibleDescription('A tela deste aparelho não apaga enquanto a sessão roda. Gasta mais bateria.')
+      await user.click(awake)
+      expect(awake).toHaveAttribute('aria-checked', 'true')
+      expect(roomPref('keepAwake')).toBe(true)
+      await user.click(awake)
+      expect(roomPref('keepAwake')).toBe(false)
+    } finally {
+      delete (navigator as { wakeLock?: unknown }).wakeLock
+    }
+  })
+
   it('abre o painel com o som ambiente desligado e escolhe um som', async () => {
     const onAmbient = vi.fn()
     const { user } = open('Bruno', new Scenario(), { onAmbient })

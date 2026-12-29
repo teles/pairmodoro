@@ -4,7 +4,9 @@ import { Button, isNarrow, Segmented, Switch, THEME_CHOICES, usePopover, useScro
 import { useT } from '../../i18n'
 import type { AmbientKind, AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
+import { useRoomPref } from '../../room/prefs'
 import { usePushAvailable } from '../../room/push'
+import { wakeLockSupported } from '../../room/wakeLock'
 import { useInstall } from '../useInstall'
 
 export interface SettingsMenuProps {
@@ -22,12 +24,15 @@ const AMBIENT_OPTIONS: ('off' | AmbientKind)[] = ['off', 'lofi', 'rain', 'cafe',
 
 /**
  * Botão "Ajustes" do cabeçalho da sala e o painel que ele abre: som ambiente, sinais
- * sonoros, avisos do navegador e tema. Tudo vale só para quem está olhando.
+ * sonoros, avisos do navegador, manter a tela ligada, confirmar antes de sair e tema.
+ * Tudo vale só para quem está olhando.
  */
 export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNotify, onAmbient, variant }: SettingsMenuProps) {
   const t = useT()
   const { open, setOpen, root, trigger } = usePopover()
   const [theme, setTheme] = useThemeChoice()
+  const [keepAwake, setKeepAwake] = useRoomPref('keepAwake')
+  const [confirmLeave, setConfirmLeave] = useRoomPref('confirmLeave')
   const install = useInstall()
   // Com push no servidor, os avisos também chegam com a aba fechada.
   const closedToo = usePushAvailable()
@@ -119,6 +124,23 @@ export function SettingsMenu({ sound, notify, ambient, onToggleSound, onToggleNo
               onChange={onToggleNotify}
             />
           )}
+
+          {/* Só onde o navegador sabe segurar a tela: sem isso, o interruptor não faria nada. */}
+          {wakeLockSupported() && (
+            <SwitchRow
+              title={t.settings.keepAwake}
+              note={t.settings.keepAwakeNote}
+              checked={keepAwake}
+              onChange={() => setKeepAwake(!keepAwake)}
+            />
+          )}
+
+          <SwitchRow
+            title={t.settings.confirmLeave}
+            note={t.settings.confirmLeaveNote}
+            checked={confirmLeave}
+            onChange={() => setConfirmLeave(!confirmLeave)}
+          />
 
           <section className="mt-4 border-t border-line pt-4" aria-labelledby={`${id}-theme`}>
             <h3 id={`${id}-theme`} className="text-sm font-extrabold">

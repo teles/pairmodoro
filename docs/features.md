@@ -105,7 +105,17 @@ The "Settings" button in the room holds what only affects the person looking:
   in a worker (`src/room/ambient-render.ts`). Nothing comes from an outside service.
 - **Sound cues** at phase changes.
 - **Browser notifications.**
+- **Keep the screen on:** while the session runs, focus and breaks, the device doesn't dim or lock
+  by itself, so a phone left on the desk keeps its place in the room and plays the cue for the next
+  focus (`src/room/wakeLock.ts`, Screen Wake Lock). The browser drops the lock when the page goes
+  out of view and the room asks again when it comes back. Browsers without it don't show the switch.
+- **Confirm before leaving:** during focus, the "Leave" button and the logo ask first, saying how
+  much is left, and the browser asks before closing or reloading the tab (`src/room/unload.ts`).
+  The browser's own question can't be reworded and mobile browsers mostly skip it; the back
+  button is not intercepted.
 - **Theme:** light, dark or the system one. Outside the room, the theme sits next to the languages.
+
+The two switches start off and are remembered per device (`src/room/prefs.ts`), for every room.
 
 ## Small things
 

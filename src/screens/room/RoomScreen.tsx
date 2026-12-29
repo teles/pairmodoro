@@ -1,12 +1,14 @@
 import { LoaderCircle, TimerReset, WifiOff } from 'lucide-react'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useLocation } from 'wouter'
 import { MAX_ROOM_NAME_LENGTH, WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
 import { Avatar, Button, cx, Dialog, Notice, TextField } from '../../design'
 import { useT } from '../../i18n'
 import { DEFAULT_AMBIENT, type AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
 import { useScrollTopOnPhaseChange, useTomatoFocus } from '../../room/hooks'
-import { buildView, type RoomView } from '../../room/view'
+import { useRoomPref } from '../../room/prefs'
+import { buildView, shortDuration, type RoomView } from '../../room/view'
 import { BreakPhase } from './BreakPhase'
 import type { ActiveReaction, PhaseProps } from './context'
 import { EndedPhase } from './EndedPhase'
@@ -74,6 +76,10 @@ export function RoomScreen({
   const [ending, setEnding] = useState(false)
   const [successor, setSuccessor] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
+  // Saída que ficou esperando a confirmação: para onde ia e quanto faltava do foco na hora do clique.
+  const [exit, setExit] = useState<{ to: 'leave' | 'home'; left: number } | null>(null)
+  const [confirmLeave] = useRoomPref('confirmLeave')
+  const [, navigate] = useLocation()
 
   const onTomato = useTomatoFocus(state.phase)
   useScrollTopOnPhaseChange(state.phase)
@@ -86,10 +92,29 @@ export function RoomScreen({
   const removed = state.members.find((member) => member.id === removing)
   const chosen = others.find((member) => member.id === successor) ?? others[0]
 
-  const leave = () => {
+  const leaveNow = () => {
     // Só a admin de verdade escolhe quem fica com a sala; os outros simplesmente saem.
     if (state.adminId === you && others.length > 0) setLeaving(true)
     else onLeave()
+  }
+
+  // Com "Confirmar antes de sair" ligado, o foco pede um segundo clique para ir embora.
+  const guarded = confirmLeave && state.phase === 'focus'
+  const leave = () => {
+    if (guarded) setExit({ to: 'leave', left: view.remaining })
+    else leaveNow()
+  }
+  // O logo leva à página inicial sem sair da sala: a conexão fecha, mas o lugar fica guardado.
+  const home = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!guarded) return
+    event.preventDefault()
+    setExit({ to: 'home', left: view.remaining })
+  }
+  const exitAnyway = () => {
+    const to = exit?.to
+    setExit(null)
+    if (to === 'home') navigate('/')
+    else if (to === 'leave') leaveNow()
   }
 
   const phase: PhaseProps = {
@@ -121,6 +146,7 @@ export function RoomScreen({
         onToggleNotify={onToggleNotify}
         onAmbient={onAmbient}
         onLeave={leave}
+        onHome={home}
         onRename={view.iAmController && !reconnecting ? () => setRenaming(true) : undefined}
         onMiniWindow={mini.supported ? () => void mini.open() : undefined}
       />
@@ -233,6 +259,28 @@ export function RoomScreen({
             setRenaming(false)
           }}
         />
+      </Dialog>
+
+      {/* Fecha sozinho se o foco acabar com ele aberto: a pergunta já não vale. */}
+      <Dialog
+        open={exit !== null && guarded}
+        onClose={() => setExit(null)}
+        title={t.room.exitDialog.title}
+        actions={
+          <div className="grid w-full gap-2">
+            <Button variant="primary" block onClick={() => setExit(null)}>
+              {t.room.exitDialog.stay}
+            </Button>
+            <Button variant="outline" block onClick={exitAnyway}>
+              {t.room.exitDialog.leave}
+            </Button>
+          </div>
+        }
+      >
+        {exit &&
+          (exit.to === 'home'
+            ? t.room.exitDialog.bodyHome(shortDuration(exit.left, t))
+            : t.room.exitDialog.bodyLeave(shortDuration(exit.left, t)))}
       </Dialog>
 
       <Dialog
