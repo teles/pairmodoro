@@ -10,7 +10,7 @@ import { callSlack, isFromSlack, respond, slackConfig, userLocale, type Fetcher,
 import { botToken } from './installations.ts'
 import { slackRoom } from './integration.ts'
 import { slackText } from './text.ts'
-import { CREATE_CALLBACK, NOTIFY_ACTION, SHORTCUT_CALLBACK, newRoomModal } from './views.ts'
+import { CREATE_CALLBACK, NOTIFY_ACTION, SHORTCUT_CALLBACK, escape, newRoomModal } from './views.ts'
 
 export const COMMANDS_PATH = '/api/slack/commands'
 export const INTERACTIONS_PATH = '/api/slack/interactions'
@@ -116,6 +116,7 @@ async function submit(submission: Submission, config: SlackConfig, env: Env): Pr
       goal,
       ownerKey: orphanKey(),
       source: 'slack',
+      locale,
       metricKey: `slack-${team}-${user}`,
     })
     if (!created) continue
@@ -145,7 +146,8 @@ async function toggleNotify(
   const locale = token ? await userLocale(token, who.user, fetcher) : 'pt-BR'
   const t = slackText(locale)
   const result = await slackRoom(env, slug).notify(who.user, locale)
-  const room = result.name ?? ''
+  // O nome da sala pode ter sido escrito por uma pessoa: escapado, não vira menção nem link.
+  const room = escape(result.name ?? '')
   const text = result.status === 'on' ? t.notifyOn(room) : result.status === 'off' ? t.notifyOff(room) : t.notifyGone
   await respond(payload.response_url ?? '', { response_type: 'ephemeral', replace_original: false, text }, fetcher)
   return ok()

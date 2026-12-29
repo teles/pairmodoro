@@ -2,7 +2,7 @@ import { ArrowRight, Check, ChevronDown, Link2, ListTodo, LogIn, MessagesSquare,
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { slugFromInput } from '@shared/names'
-import { MAX_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, sessionMs, type RhythmId } from '@shared/protocol'
+import { MAX_NAME_LENGTH, MAX_ROOM_NAME_LENGTH, PUBLIC_RHYTHMS, RHYTHMS, breakMsAfter, sessionMs, type RhythmId } from '@shared/protocol'
 import { createRoom } from '../api/client'
 import { Button, Card, cx, TextField } from '../design'
 import { useI18n, useT } from '../i18n'
@@ -192,7 +192,7 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
             <h2 id="new-room" className="title text-xl lg:text-2xl">
               {t.home.newRoom}
             </h2>
-            <CreateRoomForm demoRhythm={demoRhythm} rhythm={rhythm} onRhythm={onRhythm} inline className="mt-4" />
+            <CreateRoomForm demoRhythm={demoRhythm} rhythm={rhythm} onRhythm={onRhythm} inline named className="mt-4" />
           </Card>
           <BackToRoom className="lg:col-span-5 lg:self-start" />
 
@@ -208,14 +208,21 @@ function ReturningHome({ demoRhythm, rhythm, onRhythm }: PageProps) {
 interface CreateRoomFormProps extends PageProps {
   /** Botão e explicação na mesma linha, no computador (o cartão "Nova sala"). */
   inline?: boolean
+  /**
+   * Mostra o campo opcional do nome da sala. Fica de fora na primeira visita, onde o formulário
+   * precisa caber na primeira tela do celular: lá a sala ganha um nome sorteado, e dá para
+   * trocar depois, dentro dela.
+   */
+  named?: boolean
   className?: string
 }
 
 /** Apelido, tamanho da sessão e o botão de criar: o único botão tomate cheio da página. */
-function CreateRoomForm({ demoRhythm, rhythm, onRhythm, inline = false, className }: CreateRoomFormProps) {
+function CreateRoomForm({ demoRhythm, rhythm, onRhythm, inline = false, named = false, className }: CreateRoomFormProps) {
   const { t, locale } = useI18n()
   const [, navigate] = useLocation()
   const [name, setName] = useState(() => loadProfile()?.name ?? '')
+  const [roomName, setRoomName] = useState('')
   const [creating, setCreating] = useState(false)
   const [nameMissing, setNameMissing] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
@@ -229,7 +236,8 @@ function CreateRoomForm({ demoRhythm, rhythm, onRhythm, inline = false, classNam
     setCreating(true)
     setCreateFailed(false)
     try {
-      const room = await createRoom({ rhythm, locale, ownerKey: browserKey() })
+      const chosen = roomName.replace(/\s+/g, ' ').trim()
+      const room = await createRoom({ rhythm, locale, ownerKey: browserKey(), ...(chosen ? { name: chosen } : {}) })
       saveProfile({ name: clean, color: loadProfile()?.color ?? 'tomato' })
       // Quem cria já disse o apelido aqui: entra direto, sem passar pela antessala.
       markJoined(room.slug, true)
@@ -266,6 +274,22 @@ function CreateRoomForm({ demoRhythm, rhythm, onRhythm, inline = false, classNam
           ))}
         </div>
       </fieldset>
+
+      {named && (
+        <TextField
+          label={t.home.roomName}
+          labelAside={t.home.roomNameOptional}
+          tone="outline"
+          size="lg"
+          value={roomName}
+          maxLength={MAX_ROOM_NAME_LENGTH}
+          autoComplete="off"
+          placeholder={t.home.roomNamePlaceholder}
+          hint={t.home.roomNameHint}
+          labelClassName="!mb-2"
+          onChange={(event) => setRoomName(event.target.value)}
+        />
+      )}
 
       <div className={cx(inline && 'lg:flex lg:items-center lg:gap-5')}>
         <Button

@@ -47,8 +47,8 @@ async function findRoomCard(request: Request, env: Env, path: string): Promise<R
     // A mesma conta da prévia da sala na API: quem sai testando endereços para no mesmo limite.
     const { success } = await env.LOOKUP_LIMITER.limit({ key: clientKey(request) })
     if (!success) return null
-    const preview = await env.ROOMS.getByName(slug).preview()
-    return preview ? roomCard(preview) : null
+    const info = await env.ROOMS.getByName(slug).card()
+    return info ? roomCard(info) : null
   } catch {
     return null
   }

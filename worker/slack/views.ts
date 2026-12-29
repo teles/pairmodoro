@@ -207,7 +207,8 @@ export function roomMessage(state: RoomState, link: SlackLink, now: number, opti
       ],
     })
   }
-  return { text: t.messageText(state.name), blocks, unfurl_links: false, unfurl_media: false }
+  // O nome pode ter sido escrito por quem administra a sala: vai escapado, como nos blocos.
+  return { text: t.messageText(name), blocks, unfurl_links: false, unfurl_media: false }
 }
 
 export type Notice = 'focus' | 'break' | 'ended'

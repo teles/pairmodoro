@@ -1,8 +1,18 @@
-import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRoom } from '../api/client'
 import { saveProfile } from '../room/identity'
 import { renderApp } from '../test/render'
 import { Home } from './Home'
+
+vi.mock('../api/client', async (original) => ({
+  ...(await original<typeof import('../api/client')>()),
+  createRoom: vi.fn(),
+}))
+
+const create = vi.mocked(createRoom)
+
+beforeEach(() => create.mockReset())
 
 describe('Página inicial', () => {
   it('mostra a duração inteira de cada sessão, com a longa já escolhida', () => {
@@ -95,5 +105,38 @@ describe('Página inicial de quem já usou', () => {
     expect(step).not.toBeVisible()
     await user.click(within(how).getByText('Ver o passo a passo'))
     expect(step).toBeVisible()
+  })
+})
+
+describe('Nome da sala ao criar', () => {
+  it('quem já usou pode dar um nome à sala, e ele vai junto no pedido', async () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    create.mockResolvedValue({ slug: 'time-de-design-k7m2xq', name: 'Time de design' })
+    const { user, history } = renderApp(<Home />)
+    const field = screen.getByRole('textbox', { name: /^Nome da sala/ })
+    expect(field).toHaveAccessibleName('Nome da sala opcional')
+    expect(field).toHaveAttribute('maxlength', '40')
+    expect(field).toHaveAttribute('placeholder', 'Ex.: Time de design')
+    expect(field).toHaveAccessibleDescription('Sem nome, a gente sorteia um, tipo Lontra Calma.')
+    await user.type(field, '  Time de   design ')
+    await user.click(screen.getByRole('button', { name: 'Criar sala' }))
+    await waitFor(() => expect(history.at(-1)).toBe('/r/time-de-design-k7m2xq'))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ rhythm: 'long', locale: 'pt-BR', name: 'Time de design' }))
+  })
+
+  it('sem nome (ou só com espaços), o pedido vai sem ele e a sala ganha um sorteado', async () => {
+    saveProfile({ name: 'Bruno', color: 'blue' })
+    create.mockResolvedValue({ slug: 'lontra-calma-k7m2xq', name: 'Lontra Calma' })
+    const { user, history } = renderApp(<Home />)
+    await user.type(screen.getByRole('textbox', { name: /^Nome da sala/ }), '   ')
+    await user.click(screen.getByRole('button', { name: 'Criar sala' }))
+    await waitFor(() => expect(history.at(-1)).toBe('/r/lontra-calma-k7m2xq'))
+    expect(create.mock.calls[0][0]).not.toHaveProperty('name')
+  })
+
+  it('na primeira visita o formulário fica curto, sem o campo do nome', () => {
+    renderApp(<Home />)
+    expect(screen.queryByRole('textbox', { name: /^Nome da sala/ })).not.toBeInTheDocument()
   })
 })

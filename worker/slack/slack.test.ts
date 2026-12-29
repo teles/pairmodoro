@@ -102,6 +102,16 @@ describe('mensagem da sala no canal', () => {
     expect(text).not.toContain('<!channel>')
   })
 
+  it('escapa o nome da sala, que a admin pode trocar: nos blocos e no texto de reserva', () => {
+    const renamed = room()
+    renamed.state.name = '<!channel> & <https://exemplo.com|clique>'
+    const message = roomMessage(renamed.state, link(), T0)
+    const all = JSON.stringify(message)
+    expect(message.text).toBe('Sala &lt;!channel&gt; &amp; &lt;https://exemplo.com|clique&gt; no Pairmodoro')
+    expect(all).not.toContain('<!channel>')
+    expect(all).not.toContain('<https://exemplo.com')
+  })
+
   it('tem o botão de entrar com o endereço da sala e o de avisos', () => {
     const message = roomMessage(room().state, link({ origin: 'https://exemplo.trycloudflare.com' }), T0)
     const actions = message.blocks[2] as { elements: { action_id: string; url?: string; value?: string }[] }
@@ -394,6 +404,24 @@ describe('rotas do Slack', () => {
     expect(stub.integration).toHaveBeenCalledWith('slack', { type: 'notify', user: 'U2', locale: 'pt-BR' })
     const reply = fetcher.mock.calls.find(([url]) => String(url).startsWith('https://hooks.slack.com/'))
     expect(JSON.parse(String(reply?.[1]?.body))).toMatchObject({ response_type: 'ephemeral', replace_original: false })
+  })
+
+  it('a confirmação dos avisos escapa o nome da sala', async () => {
+    stub.integration.mockResolvedValueOnce({ status: 'on', name: '<!channel> Time' })
+    const fetcher = slackApi()
+    const body = new URLSearchParams({
+      payload: JSON.stringify({
+        type: 'block_actions',
+        user: { id: 'U2', team_id: 'T1' },
+        response_url: 'https://hooks.slack.com/actions/T1/1/abc',
+        actions: [{ action_id: 'notify', value: 'lontra-calma-k7m2xq' }],
+      }),
+    }).toString()
+    await slackRoute(await post('/api/slack/interactions', body), env(), '/api/slack/interactions', fetcher)
+    const reply = fetcher.mock.calls.find(([url]) => String(url).startsWith('https://hooks.slack.com/'))
+    const text = JSON.parse(String(reply?.[1]?.body)).text as string
+    expect(text).toContain('*&lt;!channel&gt; Time*')
+    expect(text).not.toContain('<!channel>')
   })
 })
 

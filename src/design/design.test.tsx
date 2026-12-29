@@ -119,6 +119,17 @@ describe('TextField', () => {
     expect(screen.getByLabelText('Seu apelido')).toHaveAccessibleDescription('É como o grupo vê você.')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('o texto ao lado do rótulo entra no nome do campo, separado por um espaço', () => {
+    render(<TextField label="Nome da sala" labelAside="opcional" />)
+    expect(screen.getByRole('textbox')).toHaveAccessibleName('Nome da sala opcional')
+  })
+
+  it('com o rótulo escondido, o texto ao lado não aparece nem entra no nome', () => {
+    render(<TextField label="Nome da sala" labelAside="opcional" hideLabel />)
+    expect(screen.getByRole('textbox')).toHaveAccessibleName('Nome da sala')
+    expect(screen.queryByText('opcional')).not.toBeInTheDocument()
+  })
 })
 
 describe('Dialog', () => {

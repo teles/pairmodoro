@@ -469,6 +469,13 @@ components:
           type: string
           description: Meta da sessão já definida na criação. O hábito manda o próprio nome.
           maxLength: 80
+        name:
+          type: string
+          description: |
+            Nome da sala escolhido por quem cria. Sem ele (ou só com espaços), a sala ganha um
+            nome sorteado, como "Lontra Calma". O endereço sai do nome, com o código no fim.
+          maxLength: 40
+          example: Time de design
         source:
           type: string
           description: De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito; `new`, o endereço /new.

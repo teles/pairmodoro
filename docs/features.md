@@ -15,6 +15,12 @@ the whole session: during focus they stay visible but read-only, and people writ
 break. The admin can pause focus for everyone, skip to the break, add 5 minutes to a break or end
 the session. "One more round" takes the room back to the lobby.
 
+A room gets a drawn name ("Calm Otter") unless its creator writes one on the home page (up to 40
+characters). The address comes from the name, plus the random code (`/r/design-team-k7m2xq`).
+Whoever runs the room can rename it from the header at any time, and everyone sees the new name
+right away; the address never changes, so links already shared keep working. Rooms created from
+Slack, MCP or a habit start with a drawn name.
+
 Opening `/new` creates a room with the home page default (long session) and joins it. People who
 already have a nickname go straight in; the others pass through the lobby. Search engines are kept
 out of that address (`robots.txt` and `noindex`).
@@ -112,9 +118,9 @@ The "Settings" button in the room holds what only affects the person looking:
   closes, the seat is kept and the room stays under "Back to a room".
 - **Home page:** first-time visitors see the introduction, the create room form, the field to
   paste a link and how it works. Returning visitors (they created or joined a room, or have a
-  habit) see shortcuts: a greeting, "New room" with the nickname filled in, recent rooms, the
-  habits and a collapsed "How it works". A recent room with people in it is highlighted, and an
-  ended one can be recreated with the same rhythm and goal.
+  habit) see shortcuts: a greeting, "New room" with the nickname filled in and the optional room
+  name, recent rooms, the habits and a collapsed "How it works". A recent room with people in it
+  is highlighted, and an ended one can be recreated with the same rhythm and goal.
 - **Privacy and terms** are at `/privacy` and `/terms`, in the three languages
   (`src/legal/content.ts`). If what the app stores or measures changes, update the text and its
   date there.

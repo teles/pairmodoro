@@ -11,6 +11,8 @@ export const EXTEND_MS = 5 * 60 * 1000
 export const WARNING_MS = 30 * 1000
 
 export const MAX_NAME_LENGTH = 24
+/** Nome de sala escolhido por quem cria ou administra. Os sorteados ("Lontra Calma") são bem menores. */
+export const MAX_ROOM_NAME_LENGTH = 40
 export const MAX_TASK_LENGTH = 80
 export const MAX_GOAL_LENGTH = 80
 export const MAX_CHAT_LENGTH = 280
@@ -223,6 +225,7 @@ export type ClientEvent =
   | { type: 'set_task'; text: string }
   | { type: 'toggle_done' }
   | { type: 'set_goal'; text: string }
+  | { type: 'set_name'; name: string }
   | { type: 'set_rhythm'; rhythm: RhythmId }
   | { type: 'set_control'; control: Control }
   | { type: 'start' }

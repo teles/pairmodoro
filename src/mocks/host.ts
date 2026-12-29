@@ -10,6 +10,7 @@ import {
   CLOSE_KICKED,
   CLOSE_LEFT,
   CLOSE_REJECTED,
+  MAX_ROOM_NAME_LENGTH,
   PING,
   PONG,
   toRhythmId,
@@ -17,10 +18,11 @@ import {
   type RhythmId,
   type ServerMessage,
 } from '@shared/protocol'
-import { isValidSlug, roomCandidates, type NameLocale } from '@shared/names'
+import { isValidSlug, namedCandidates, roomCandidates, type NameLocale } from '@shared/names'
 import { toPreview, type RoomPreview } from '@shared/preview'
 import {
   apply,
+  cleanText,
   createRoom,
   disconnect,
   isExpired,
@@ -108,11 +110,12 @@ export class MockRoomHost {
     this.schedule()
   }
 
-  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string; goal?: string; habit?: boolean }): {
+  create(input: { rhythm: RhythmId; locale: NameLocale; ownerKey: string; goal?: string; name?: string; habit?: boolean }): {
     slug: string
     name: string
   } | null {
-    for (const candidate of roomCandidates(input.locale)) {
+    const name = cleanText(input.name, MAX_ROOM_NAME_LENGTH)
+    for (const candidate of name ? namedCandidates(name, input.locale) : roomCandidates(input.locale)) {
       if (this.read(candidate.slug)) continue
       const record = createRoom({
         ...candidate,
@@ -120,6 +123,7 @@ export class MockRoomHost {
         ownerKey: input.ownerKey,
         goal: input.goal,
         habit: input.habit,
+        locale: input.locale,
         now: this.now(),
       })
       this.write(record)

@@ -124,6 +124,10 @@ export const ptBR = {
     howShort: 'Como funciona',
     showSteps: 'Ver o passo a passo',
     installApp: 'Instalar app',
+    roomName: 'Nome da sala',
+    roomNameOptional: 'opcional',
+    roomNamePlaceholder: 'Ex.: Time de design',
+    roomNameHint: 'Sem nome, a gente sorteia um, tipo Lontra Calma.',
   },
   join: {
     invited: 'Você recebeu um convite para a sala',
@@ -233,6 +237,14 @@ export const ptBR = {
       title: 'Encerrar a sessão para todos?',
       body: 'O grupo vai direto para o resumo.',
       confirm: 'Encerrar sessão',
+    },
+    /** Nome do botão que é o próprio nome da sala, para quem decide sobre ela. */
+    rename: (name: string) => `${name}: mudar o nome da sala`,
+    renameDialog: {
+      title: 'Nome da sala',
+      count: (length: number, max: number) => `${length} de ${max}`,
+      note: 'Todo mundo na sala vê o nome novo. O link continua o mesmo.',
+      save: 'Salvar',
     },
   },
   lobby: {

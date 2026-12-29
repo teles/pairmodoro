@@ -1,4 +1,4 @@
-import { Check, Copy, LogOut, PictureInPicture2 } from 'lucide-react'
+import { Check, Copy, LogOut, Pencil, PictureInPicture2 } from 'lucide-react'
 import { Link } from 'wouter'
 import { Button, cx, Logo } from '../../design'
 import { useT } from '../../i18n'
@@ -18,12 +18,14 @@ export interface RoomHeaderProps {
   onToggleNotify: () => void
   onAmbient: (next: AmbientSettings) => void
   onLeave: () => void
+  /** Abre o diálogo de mudar o nome da sala. Só para quem decide sobre ela: sem isto, o nome é só texto. */
+  onRename?: () => void
   /** Abre a mini janela do timer. Sem ela (navegador sem suporte), o botão some. */
   onMiniWindow?: () => void
 }
 
 /** Cabeçalho de dentro da sala: logo (que leva ao início), bolinha de status e nome da sala; link, ajustes e sair. */
-export function RoomHeader({ view, shareUrl, onLeave, onMiniWindow, ...settings }: RoomHeaderProps) {
+export function RoomHeader({ view, shareUrl, onLeave, onRename, onMiniWindow, ...settings }: RoomHeaderProps) {
   const t = useT()
   const [copied, copy] = useCopied()
   const onTomato = useTomatoFocus(view.state.phase)
@@ -41,7 +43,22 @@ export function RoomHeader({ view, shareUrl, onLeave, onMiniWindow, ...settings 
             className={cx('size-2 shrink-0 rounded-full', view.state.phase === 'break' ? 'bg-break' : 'bg-[#22c55e]')}
             aria-hidden="true"
           />
-          <span className={cx('title truncate pr-1.5 text-base sm:text-lg', onTomato && 'text-white')}>{view.state.name}</span>
+          {onRename ? (
+            <button
+              type="button"
+              aria-label={t.room.rename(view.state.name)}
+              onClick={onRename}
+              className={cx(
+                'group -mx-1.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 transition',
+                onTomato ? 'text-white hover:bg-white/15' : 'hover:bg-mist',
+              )}
+            >
+              <span className="title truncate text-base sm:text-lg">{view.state.name}</span>
+              <Pencil className="size-3.5 shrink-0 opacity-60 transition group-hover:opacity-100" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className={cx('title truncate pr-1.5 text-base sm:text-lg', onTomato && 'text-white')}>{view.state.name}</span>
+          )}
         </p>
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Button

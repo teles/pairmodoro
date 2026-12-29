@@ -56,7 +56,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Prévia da sala para quem vai entrar */
+        /**
+         * Prévia da sala para quem vai entrar
+         * @description O widget do app Android lê esta mesma resposta. Exemplos reais, gravados pelos testes
+         *     do site e lidos pelos testes do app, ficam em `openapi/fixtures/room-preview/`.
+         */
         get: operations["getRoomPreview"];
         put?: never;
         post?: never;
@@ -280,6 +284,12 @@ export interface components {
             ownerKey: string;
             /** @description Meta da sessão já definida na criação. O hábito manda o próprio nome. */
             goal?: string;
+            /**
+             * @description Nome da sala escolhido por quem cria. Sem ele (ou só com espaços), a sala ganha um
+             *     nome sorteado, como "Lontra Calma". O endereço sai do nome, com o código no fim.
+             * @example Time de design
+             */
+            name?: string;
             /**
              * @description De onde veio o pedido, só para a medição. `habit` é o "Começar" de um hábito; `new`, o endereço /new.
              * @enum {string}

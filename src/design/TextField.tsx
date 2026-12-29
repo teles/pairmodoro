@@ -21,6 +21,8 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   hint?: ReactNode
   error?: ReactNode
   labelClassName?: string
+  /** Texto apagado na ponta direita do rótulo, como "opcional". Entra no nome do campo. */
+  labelAside?: ReactNode
   /** Vem antes do campo, na mesma linha, como o botão do emoji do hábito. */
   start?: ReactNode
   ref?: Ref<HTMLInputElement>
@@ -35,6 +37,7 @@ export function TextField({
   error,
   className,
   labelClassName,
+  labelAside,
   start,
   id,
   ...rest
@@ -60,9 +63,19 @@ export function TextField({
     <div className={cx('min-w-0', className)}>
       <label
         htmlFor={inputId}
-        className={cx(hideLabel ? 'sr-only' : 'mb-1.5 block text-sm font-bold', labelClassName)}
+        className={cx(
+          hideLabel ? 'sr-only' : 'mb-1.5 text-sm font-bold',
+          !hideLabel && (labelAside ? 'flex items-baseline justify-between gap-3' : 'block'),
+          labelClassName,
+        )}
       >
         {label}
+        {labelAside && !hideLabel && (
+          <>
+            {' '}
+            <span className="text-xs font-semibold text-ink-soft">{labelAside}</span>
+          </>
+        )}
       </label>
       {start ? (
         <div className="flex gap-2">

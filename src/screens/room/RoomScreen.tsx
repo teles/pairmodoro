@@ -1,7 +1,7 @@
 import { LoaderCircle, TimerReset, WifiOff } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
-import { Avatar, Button, cx, Dialog, Notice } from '../../design'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { MAX_ROOM_NAME_LENGTH, WARNING_MS, type ErrorCode, type Member, type RoomEvent, type RoomState } from '@shared/protocol'
+import { Avatar, Button, cx, Dialog, Notice, TextField } from '../../design'
 import { useT } from '../../i18n'
 import { DEFAULT_AMBIENT, type AmbientSettings } from '../../room/ambient'
 import type { NotifyStatus } from '../../room/notify'
@@ -73,6 +73,7 @@ export function RoomScreen({
   const [leaving, setLeaving] = useState(false)
   const [ending, setEnding] = useState(false)
   const [successor, setSuccessor] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
 
   const onTomato = useTomatoFocus(state.phase)
   useScrollTopOnPhaseChange(state.phase)
@@ -120,6 +121,7 @@ export function RoomScreen({
         onToggleNotify={onToggleNotify}
         onAmbient={onAmbient}
         onLeave={leave}
+        onRename={view.iAmController && !reconnecting ? () => setRenaming(true) : undefined}
         onMiniWindow={mini.supported ? () => void mini.open() : undefined}
       />
       {mini.pip && <MiniWindowPortal pip={mini.pip} view={view} send={send} offline={reconnecting} />}
@@ -222,6 +224,17 @@ export function RoomScreen({
         <p className="mt-4">{t.room.leaveDialog.body}</p>
       </Dialog>
 
+      <Dialog open={renaming} onClose={() => setRenaming(false)} title={t.room.renameDialog.title}>
+        <RenameForm
+          name={state.name}
+          onCancel={() => setRenaming(false)}
+          onSave={(name) => {
+            if (name !== state.name) send({ type: 'set_name', name })
+            setRenaming(false)
+          }}
+        />
+      </Dialog>
+
       <Dialog
         open={ending}
         onClose={() => setEnding(false)}
@@ -244,6 +257,49 @@ export function RoomScreen({
         {t.room.endDialog.body}
       </Dialog>
     </div>
+  )
+}
+
+/**
+ * O campo de mudar o nome da sala. Vive dentro do diálogo, que só monta o conteúdo quando
+ * abre: cada abertura começa do nome atual.
+ */
+function RenameForm({ name, onCancel, onSave }: { name: string; onCancel: () => void; onSave: (name: string) => void }) {
+  const t = useT()
+  const [draft, setDraft] = useState(name)
+  const countId = useId()
+  const clean = draft.replace(/\s+/g, ' ').trim()
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (clean) onSave(clean)
+  }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <TextField
+        label={t.room.renameDialog.title}
+        hideLabel
+        tone="outline"
+        value={draft}
+        maxLength={MAX_ROOM_NAME_LENGTH}
+        autoComplete="off"
+        autoFocus
+        aria-describedby={countId}
+        onChange={(event) => setDraft(event.target.value)}
+        onFocus={(event) => event.target.select()}
+      />
+      <p id={countId} className="mt-1.5 text-right text-xs font-semibold">
+        {t.room.renameDialog.count(draft.length, MAX_ROOM_NAME_LENGTH)}
+      </p>
+      <p className="mt-2">{t.room.renameDialog.note}</p>
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button onClick={onCancel}>{t.common.cancel}</Button>
+        <Button type="submit" variant="primary" disabled={!clean}>
+          {t.room.renameDialog.save}
+        </Button>
+      </div>
+    </form>
   )
 }
 

@@ -3,6 +3,8 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   isValidSlug,
+  MAX_SLUG_LENGTH,
+  namedCandidates,
   nameLocale,
   randomCode,
   roomCandidates,
@@ -60,6 +62,52 @@ describe('nomes de sala', () => {
     expect(isValidSlug('k7m2xq')).toBe(false)
     expect(isValidSlug('Lontra-Calma-k7m2xq')).toBe(false)
     expect(isValidSlug(`${'a'.repeat(48)}-k7m2xq`)).toBe(false)
+  })
+})
+
+describe('nome escolhido por quem cria a sala', () => {
+  const codes = () => {
+    const list = ['k7m2xq', 'b3d5fg', 'h8j9kn']
+    let next = 0
+    return () => list[next++ % list.length]
+  }
+
+  it('o endereço sai do nome, com o código no fim, e o nome fica como foi escrito', () => {
+    const candidates = namedCandidates('Time de Design 🚀', 'pt-BR', sequence([0, 0]), 3, codes())
+    expect(candidates.map((item) => item.slug)).toEqual([
+      'time-de-design-k7m2xq',
+      'time-de-design-b3d5fg',
+      'time-de-design-h8j9kn',
+    ])
+    expect(candidates.every((item) => item.name === 'Time de Design 🚀')).toBe(true)
+  })
+
+  it('nome comprido: o endereço é cortado para caber, sem traço sobrando antes do código', () => {
+    // 40 caracteres, o máximo do nome: o corte cai logo depois de um traço.
+    const [{ slug }] = namedCandidates('Planejamento do trimestre de pagamento x', 'pt-BR', sequence([0, 0]), 1, codes())
+    expect(slug).toBe('planejamento-do-trimestre-de-pagamento-x-k7m2xq')
+    expect(slug.length).toBeLessThanOrEqual(MAX_SLUG_LENGTH)
+    expect(isValidSlug(slug)).toBe(true)
+
+    const [cut] = namedCandidates(`${'a'.repeat(39)} ${'b'.repeat(8)}`, 'pt-BR', sequence([0, 0]), 1, codes())
+    expect(cut.slug).toBe(`${'a'.repeat(39)}-b-k7m2xq`)
+    const [trimmed] = namedCandidates(`${'a'.repeat(40)} b`, 'pt-BR', sequence([0, 0]), 1, codes())
+    expect(trimmed.slug).toBe(`${'a'.repeat(40)}-k7m2xq`)
+    expect(isValidSlug(trimmed.slug)).toBe(true)
+  })
+
+  it('nome sem nada que caiba num endereço: o endereço sai de um nome sorteado, no idioma de quem criou', () => {
+    for (const name of ['🍅🍅🍅', '東京チーム', '!!!']) {
+      const [pt] = namedCandidates(name, 'pt-BR', sequence([0, 0]), 1, codes())
+      expect(pt).toEqual({ name, slug: 'lontra-calma-k7m2xq' })
+    }
+    expect(namedCandidates('🍅', 'en', sequence([0, 0]), 1, codes())[0].slug).toBe('calm-otter-k7m2xq')
+  })
+
+  it('todo endereço é um endereço de sala válido, com o código padrão', () => {
+    for (const name of ['Time de design', 'x', 'Só Ação', 'a-b--c', '  espaços  ', '123', 'ÇÃO'.repeat(13)]) {
+      expect(namedCandidates(name, 'es').every((item) => isValidSlug(item.slug))).toBe(true)
+    }
   })
 })
 

@@ -11,6 +11,7 @@ import {
   MAX_GOAL_LENGTH,
   MAX_MEMBERS,
   MAX_NAME_LENGTH,
+  MAX_ROOM_NAME_LENGTH,
   MAX_TASK_LENGTH,
   RATING_REASONS,
   RHYTHMS,
@@ -29,6 +30,7 @@ import {
   type RoomState,
   type Score,
 } from './protocol.ts'
+import type { NameLocale } from './names.ts'
 import { canControl, controllerId, isController, phaseAfter, phaseDurationMs, remainingMs } from './timer.ts'
 
 export { canControl, controllerId, isController, phaseAfter, phaseDurationMs, remainingMs }
@@ -76,6 +78,11 @@ export interface RoomRecord {
    * Salas guardadas antes deles não têm o campo.
    */
   seats?: Record<string, Seat>
+  /**
+   * Idioma em que a sala foi criada, para a prévia do link. Salas guardadas antes não têm o
+   * campo: nelas o idioma sai do nome sorteado (`nameLocale`).
+   */
+  locale?: NameLocale
 }
 
 export type Effect =
@@ -107,15 +114,18 @@ export function createRoom(input: {
   habit?: boolean
   /** O primeiro foco começa quando a primeira pessoa entra. */
   startOnJoin?: boolean
+  /** Idioma de quem criou. */
+  locale?: NameLocale
 }): RoomRecord {
   return {
     ownerKey: input.ownerKey,
     keys: {},
     seq: 0,
     ratings: {},
+    ...(input.locale ? { locale: input.locale } : {}),
     state: {
       slug: input.slug,
-      name: input.name,
+      name: cleanText(input.name, MAX_ROOM_NAME_LENGTH),
       createdAt: input.now,
       lastActiveAt: input.now,
       rhythm: input.rhythm,
@@ -566,6 +576,14 @@ export function apply(input: RoomRecord, memberId: string, event: RoomEvent, now
       if (!admin) return fail(input, 'not_allowed')
       if (state.phase === 'ended') return fail(input, 'wrong_phase')
       state.goal = cleanText(event.text, MAX_GOAL_LENGTH)
+      return done()
+    }
+    case 'set_name': {
+      // O nome pode mudar em qualquer fase: o endereço da sala continua o mesmo.
+      if (!admin) return fail(input, 'not_allowed')
+      const name = cleanText(event.name, MAX_ROOM_NAME_LENGTH)
+      if (!name) return fail(input, 'invalid')
+      state.name = name
       return done()
     }
     case 'set_rhythm': {

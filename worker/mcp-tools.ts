@@ -311,6 +311,7 @@ export async function createRoomTool(env: Env, request: Request, { session, lang
       goal,
       ownerKey: orphanKey(),
       source: 'mcp',
+      locale: language,
       metricKey: 'mcp',
       ...(startOnJoin ? { startOnJoin: true } : {}),
     })

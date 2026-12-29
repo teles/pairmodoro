@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { RoomPreview } from '../shared/preview.ts'
 import { page } from './pages.ts'
+import type { RoomCardInfo } from './room.ts'
 
 /** O index.html de verdade: as tags que o Worker troca têm de existir nele. */
 const INDEX = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
 
-function setup(options: { html?: string; room?: Partial<RoomPreview> | null; limited?: boolean; status?: number } = {}) {
+function setup(options: { html?: string; room?: Partial<RoomCardInfo> | null; limited?: boolean; status?: number } = {}) {
   const assets = vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname
     if (path !== '/') return new Response('not found', { status: 404 })
@@ -16,12 +16,13 @@ function setup(options: { html?: string; room?: Partial<RoomPreview> | null; lim
       headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'none'", ETag: '"index"' },
     })
   })
-  const preview = vi.fn(async () => (options.room === undefined || options.room === null ? null : options.room))
-  const getByName = vi.fn(() => ({ preview }))
+  // O que a sala devolve para a prévia do link: nome, meta e idioma (`Room.card`).
+  const card = vi.fn(async () => (options.room === undefined || options.room === null ? null : options.room))
+  const getByName = vi.fn(() => ({ card }))
   const limit = vi.fn(async () => ({ success: !options.limited }))
   const env = { ASSETS: { fetch: assets }, ROOMS: { getByName }, LOOKUP_LIMITER: { limit } } as unknown as Env
   const get = (path: string, init?: RequestInit) => page(new Request(`https://pairmodoro.com${path}`, init), env, path)
-  return { get, assets, preview, getByName, limit }
+  return { get, assets, card, getByName, limit }
 }
 
 /** O conteúdo de uma meta tag na página, achada pelo property ou pelo name. */
@@ -124,6 +125,35 @@ describe('prévia do link de uma sala', () => {
     expect(meta(html, 'og:image')).toBe('https://pairmodoro.com/og-room-es.png')
   })
 
+  it('sala com nome escolhido: o convite sai no idioma de quem criou', async () => {
+    const { get } = setup({ html: INDEX, room: { name: 'Design team', goal: '', locale: 'en' } })
+    const html = await (await get('/r/design-team-k7m2xq')).text()
+    expect(meta(html, 'og:title')).toBe('Design team room · Pairmodoro')
+    expect(meta(html, 'og:image')).toBe('https://pairmodoro.com/og-room-en.png')
+    expect(meta(html, 'og:locale')).toBe('en_US')
+  })
+
+  it('o idioma guardado vale mais que o do nome: sala renomeada continua no idioma de quem criou', async () => {
+    const { get } = setup({ html: INDEX, room: { name: 'Calm Otter', goal: '', locale: 'es' } })
+    const html = await (await get('/r/nutria-calma-k7m2xq')).text()
+    expect(meta(html, 'og:title')).toBe('Sala Calm Otter · Pairmodoro')
+    expect(meta(html, 'og:locale')).toBe('es_ES')
+  })
+
+  it('sala antiga renomeada, sem idioma guardado: o convite cai no português', async () => {
+    const { get } = setup({ html: INDEX, room: { name: 'Time de design', goal: '', locale: null } })
+    const html = await (await get('/r/lontra-calma-k7m2xq')).text()
+    expect(meta(html, 'og:title')).toBe('Sala Time de design · Pairmodoro')
+    expect(meta(html, 'og:locale')).toBe('pt_BR')
+  })
+
+  it('o nome escrito pela pessoa entra como texto, nunca como HTML', async () => {
+    const { get } = setup({ html: INDEX, room: { name: '</title><script>alert(1)</script>', goal: '', locale: 'pt-BR' } })
+    const html = await (await get('/r/lontra-calma-k7m2xq')).text()
+    expect(html).not.toContain('<script>alert')
+    expect(meta(html, 'og:title')).toBe('Sala </title><script>alert(1)</script> · Pairmodoro')
+  })
+
   it('a meta escrita pela pessoa entra como texto, nunca como HTML', async () => {
     const { get } = setup({ html: INDEX, room: { name: 'Lontra Calma', goal: '"><script>alert(1)</script> & cia' } })
     const html = await (await get('/r/lontra-calma-k7m2xq')).text()
@@ -139,9 +169,9 @@ describe('prévia do link de uma sala', () => {
   })
 
   it('com o limite de consultas estourado, nem procura a sala', async () => {
-    const { get, preview } = setup({ html: INDEX, room: LONTRA, limited: true })
+    const { get, card } = setup({ html: INDEX, room: LONTRA, limited: true })
     expect(await (await get('/r/lontra-calma-k7m2xq')).text()).toBe(INDEX)
-    expect(preview).not.toHaveBeenCalled()
+    expect(card).not.toHaveBeenCalled()
   })
 
   it('endereço que não pode ser sala, HEAD e resposta 304 não acordam objeto nenhum', async () => {
@@ -157,8 +187,8 @@ describe('prévia do link de uma sala', () => {
   })
 
   it('erro ao consultar a sala não derruba a página', async () => {
-    const { get, preview } = setup({ html: INDEX, room: LONTRA })
-    preview.mockRejectedValueOnce(new Error('objeto fora do ar'))
+    const { get, card } = setup({ html: INDEX, room: LONTRA })
+    card.mockRejectedValueOnce(new Error('objeto fora do ar'))
     const response = await get('/r/lontra-calma-k7m2xq')
     expect(response.status).toBe(200)
     expect(await response.text()).toBe(INDEX)
