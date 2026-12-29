@@ -228,6 +228,13 @@ export const es: Dictionary = {
       note: 'Todos en la sala ven el nombre nuevo. El enlace sigue siendo el mismo.',
       save: 'Guardar',
     },
+    exitDialog: {
+      title: '¿Salir en medio del foco?',
+      bodyLeave: (left) => `Faltan ${left}. Si sales ahora, no cosechas el tomate de este foco. La sala sigue sin ti.`,
+      bodyHome: (left) => `Faltan ${left}. El foco sigue en la sala y tu lugar queda guardado: puedes volver desde la página de inicio.`,
+      stay: 'Seguir en el foco',
+      leave: 'Salir de todos modos',
+    },
   },
   lobby: {
     info: (session, cycle, cycles) =>
@@ -369,6 +376,10 @@ export const es: Dictionary = {
     notifyNote: 'Aparecen cuando la pestaña no está a la vista.',
     notifyNoteClosed: 'Aparecen cuando la pestaña no está a la vista, y también con ella cerrada.',
     notifyDenied: 'Bloqueados en este navegador. Puedes permitirlos en la configuración del sitio.',
+    keepAwake: 'Mantener la pantalla encendida',
+    keepAwakeNote: 'La pantalla de este dispositivo no se apaga mientras corre la sesión. Gasta más batería.',
+    confirmLeave: 'Confirmar antes de salir',
+    confirmLeaveNote: 'Durante el foco, pregunta antes de cerrar la pestaña o salir de la sala.',
     theme: 'Tema',
   },
   newRoom: {

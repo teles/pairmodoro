@@ -246,6 +246,14 @@ export const ptBR = {
       note: 'Todo mundo na sala vê o nome novo. O link continua o mesmo.',
       save: 'Salvar',
     },
+    /** Com "Confirmar antes de sair" ligado: o botão Sair e o logo perguntam antes, durante o foco. */
+    exitDialog: {
+      title: 'Sair no meio do foco?',
+      bodyLeave: (left: string) => `Faltam ${left}. Se você sair agora, não colhe o tomate deste foco. A sala continua sem você.`,
+      bodyHome: (left: string) => `Faltam ${left}. O foco continua na sala e o seu lugar fica guardado: dá para voltar pela página inicial.`,
+      stay: 'Continuar focando',
+      leave: 'Sair mesmo assim',
+    },
   },
   lobby: {
     info: (session: string, cycle: number, cycles: number) =>
@@ -389,6 +397,10 @@ export const ptBR = {
     notifyNote: 'Aparecem quando a aba não está à vista.',
     notifyNoteClosed: 'Aparecem quando a aba não está à vista, e também com ela fechada.',
     notifyDenied: 'Bloqueados neste navegador. Dá para liberar nas configurações do site.',
+    keepAwake: 'Manter a tela ligada',
+    keepAwakeNote: 'A tela deste aparelho não apaga enquanto a sessão roda. Gasta mais bateria.',
+    confirmLeave: 'Confirmar antes de sair',
+    confirmLeaveNote: 'Durante o foco, pergunta antes de fechar a aba ou sair da sala.',
     theme: 'Tema',
   },
   newRoom: {

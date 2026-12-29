@@ -228,6 +228,13 @@ export const en: Dictionary = {
       note: 'Everyone in the room sees the new name. The link stays the same.',
       save: 'Save',
     },
+    exitDialog: {
+      title: 'Leave in the middle of the focus?',
+      bodyLeave: (left) => `${left} to go. If you leave now, you don't pick this focus's tomato. The room goes on without you.`,
+      bodyHome: (left) => `${left} to go. The focus goes on in the room and your seat is kept: you can come back from the home page.`,
+      stay: 'Keep focusing',
+      leave: 'Leave anyway',
+    },
   },
   lobby: {
     info: (session, cycle, cycles) =>
@@ -369,6 +376,10 @@ export const en: Dictionary = {
     notifyNote: 'They show up when the tab is out of sight.',
     notifyNoteClosed: 'They show up when the tab is out of sight, and also when it is closed.',
     notifyDenied: 'Blocked in this browser. You can allow them in the site settings.',
+    keepAwake: 'Keep the screen on',
+    keepAwakeNote: "This device's screen stays on while the session runs. Uses more battery.",
+    confirmLeave: 'Confirm before leaving',
+    confirmLeaveNote: 'During focus, asks before you close the tab or leave the room.',
     theme: 'Theme',
   },
   newRoom: {
