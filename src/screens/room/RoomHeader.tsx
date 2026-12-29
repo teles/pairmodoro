@@ -1,4 +1,5 @@
 import { Check, Copy, LogOut, PictureInPicture2 } from 'lucide-react'
+import { Link } from 'wouter'
 import { Button, cx, Logo } from '../../design'
 import { useT } from '../../i18n'
 import { useCopied, useTomatoFocus } from '../../room/hooks'
@@ -21,7 +22,7 @@ export interface RoomHeaderProps {
   onMiniWindow?: () => void
 }
 
-/** Cabeçalho de dentro da sala: logo, bolinha de status e nome da sala; link, ajustes e sair. */
+/** Cabeçalho de dentro da sala: logo (que leva ao início), bolinha de status e nome da sala; link, ajustes e sair. */
 export function RoomHeader({ view, shareUrl, onLeave, onMiniWindow, ...settings }: RoomHeaderProps) {
   const t = useT()
   const [copied, copy] = useCopied()
@@ -31,7 +32,9 @@ export function RoomHeader({ view, shareUrl, onLeave, onMiniWindow, ...settings 
   return (
     <header className={cx(!onTomato && 'border-b border-line')}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Logo tone={onTomato ? 'white' : 'tomato'} compact />
+        <Link href="/" aria-label={t.common.home} className="shrink-0 rounded-md">
+          <Logo tone={onTomato ? 'white' : 'tomato'} compact />
+        </Link>
         <span className={cx('h-5 w-px shrink-0', onTomato ? 'bg-white/40' : 'bg-ash')} aria-hidden="true" />
         <p className="flex min-w-0 items-center gap-2">
           <span

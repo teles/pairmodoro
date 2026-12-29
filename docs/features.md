@@ -108,6 +108,8 @@ The "Settings" button in the room holds what only affects the person looking:
 - **Mini window:** in desktop Chrome and Edge, a button in the room header opens a small window
   that stays on top, with the phase, the timer, the cycle and pause or resume for whoever controls
   the timer (`src/room/pip.ts`). Other browsers don't show the button.
+- **Logo:** in the room header it leads to the home page without leaving the room: the connection
+  closes, the seat is kept and the room stays under "Back to a room".
 - **Home page:** first-time visitors see the introduction, the create room form, the field to
   paste a link and how it works. Returning visitors (they created or joined a room, or have a
   habit) see shortcuts: a greeting, "New room" with the nickname filled in, recent rooms, the
