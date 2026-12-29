@@ -32,6 +32,16 @@ describe('o que chega pelo WebSocket', () => {
     }
   })
 
+  it('nome da sala: só texto, e só o campo conhecido', () => {
+    expect(parseEvent('{"type":"set_name","name":"Time de design","slug":"outra-sala-k7m2xq"}')).toEqual({
+      type: 'set_name',
+      name: 'Time de design',
+    })
+    for (const name of [7, null, ['Time'], { a: 1 }, undefined]) {
+      expect(parseEvent(JSON.stringify({ type: 'set_name', name }))).toBeNull()
+    }
+  })
+
   it('recusa ids que a sala nunca distribuiria', () => {
     expect(parseEvent('{"type":"kick","memberId":"m2"}')).toEqual({ type: 'kick', memberId: 'm2' })
     expect(parseEvent('{"type":"kick","memberId":""}')).toBeNull()

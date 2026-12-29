@@ -2,8 +2,9 @@
  * Porta HTTP da API (contrato em `openapi/pairmodoro.yaml`). O site em si sai dos
  * assets estáticos: o Worker só é chamado para `/api/*`.
  */
-import { isValidSlug, roomCandidates, type NameLocale } from '../shared/names.ts'
-import { isValidKey, MAX_GOAL_LENGTH, ORIGINS, type Origin, type RhythmId } from '../shared/protocol.ts'
+import { isValidSlug, namedCandidates, roomCandidates, type NameLocale } from '../shared/names.ts'
+import { isValidKey, MAX_GOAL_LENGTH, MAX_ROOM_NAME_LENGTH, ORIGINS, type Origin, type RhythmId } from '../shared/protocol.ts'
+import { cleanText } from '../shared/room.ts'
 import { isRhythmAllowed, parseRhythm } from './events.ts'
 import { clientKey, isFromAnotherSite } from './guard.ts'
 import { audit, fail, json, readText } from './http.ts'
@@ -28,6 +29,8 @@ interface CreateRoomInput {
   locale: NameLocale
   ownerKey: string
   goal?: string
+  /** Nome escolhido por quem cria, já limpo. Sem ele, a sala ganha um nome sorteado. */
+  name?: string
   /** `habit`: o "Começar" de um hábito, na página inicial. `new`: o endereço /new. */
   source?: 'habit' | 'new'
   /** De onde veio a visita, de uma lista fixa (ver `ORIGINS`). */
@@ -44,16 +47,19 @@ async function readCreateRoomInput(request: Request, env: Env): Promise<CreateRo
     return null
   }
   if (typeof body !== 'object' || body === null) return null
-  const { locale, ownerKey, goal, source, origin } = body as Record<string, unknown>
+  const { locale, ownerKey, goal, name, source, origin } = body as Record<string, unknown>
   const rhythm = parseRhythm((body as Record<string, unknown>).rhythm)
 
   if (!rhythm || !isRhythmAllowed(rhythm, env)) return null
   if (typeof locale !== 'string' || !LOCALES.includes(locale as NameLocale)) return null
   if (!isValidKey(ownerKey)) return null
   if (goal !== undefined && (typeof goal !== 'string' || goal.length > MAX_GOAL_LENGTH)) return null
+  if (name !== undefined && (typeof name !== 'string' || name.length > MAX_ROOM_NAME_LENGTH)) return null
   if (source !== undefined && source !== 'habit' && source !== 'new') return null
   if (origin !== undefined && !(ORIGINS as readonly unknown[]).includes(origin)) return null
-  return { rhythm, locale: locale as NameLocale, ownerKey, goal, source, origin: origin as Origin | undefined }
+  // Um nome só de espaços (ou de caracteres invisíveis) é o mesmo que nenhum: a sala ganha um sorteado.
+  const chosen = cleanText(name, MAX_ROOM_NAME_LENGTH) || undefined
+  return { rhythm, locale: locale as NameLocale, ownerKey, goal, name: chosen, source, origin: origin as Origin | undefined }
 }
 
 function tooMany(route: string): Response {
@@ -76,7 +82,8 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   const { success } = await env.CREATE_LIMITER.limit({ key: clientKey(request) })
   if (!success) return tooMany('create')
 
-  for (const { slug, name } of roomCandidates(input.locale)) {
+  const candidates = input.name ? namedCandidates(input.name, input.locale) : roomCandidates(input.locale)
+  for (const { slug, name } of candidates) {
     const created = await env.ROOMS.getByName(slug).create({
       slug,
       name,
@@ -85,6 +92,8 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
       goal: input.goal,
       source: input.source ?? 'site',
       origin: input.origin,
+      locale: input.locale,
+      named: input.name !== undefined,
     })
     if (created) return json({ slug, name }, 201)
   }

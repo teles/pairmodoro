@@ -488,6 +488,68 @@ describe('Logo', () => {
   })
 })
 
+describe('Nome da sala', () => {
+  it('quem decide sobre a sala troca o nome pelo cabeçalho', async () => {
+    const { user, send } = open('Ana', new Scenario())
+    await user.click(button('Lontra Calma: mudar o nome da sala'))
+    const dialog = screen.getByRole('dialog', { name: 'Nome da sala' })
+    const field = within(dialog).getByRole('textbox', { name: 'Nome da sala' })
+    expect(field).toHaveValue('Lontra Calma')
+    expect(field).toHaveAttribute('maxlength', '40')
+    expect(dialog).toHaveTextContent('12 de 40')
+    expect(dialog).toHaveTextContent('Todo mundo na sala vê o nome novo. O link continua o mesmo.')
+    await user.clear(field)
+    await user.type(field, '  Time de   design ')
+    expect(dialog).toHaveTextContent('19 de 40')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    expect(send).toHaveBeenCalledWith({ type: 'set_name', name: 'Time de design' })
+    expect(screen.queryByRole('dialog', { name: 'Nome da sala' })).not.toBeInTheDocument()
+  })
+
+  it('salva com Enter, no meio do foco também', async () => {
+    const { user, send } = open('Ana', new Scenario().focus())
+    await user.click(button('Lontra Calma: mudar o nome da sala'))
+    const field = screen.getByRole('textbox', { name: 'Nome da sala' })
+    await user.clear(field)
+    await user.type(field, 'Squad de pagamentos{Enter}')
+    expect(send).toHaveBeenCalledWith({ type: 'set_name', name: 'Squad de pagamentos' })
+  })
+
+  it('nome vazio não salva, e o mesmo nome fecha sem avisar a sala', async () => {
+    const { user, send } = open('Ana', new Scenario())
+    await user.click(button('Lontra Calma: mudar o nome da sala'))
+    const dialog = screen.getByRole('dialog', { name: 'Nome da sala' })
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Nome da sala' }))
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome da sala' }), 'Lontra Calma')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    expect(send).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'Nome da sala' })).not.toBeInTheDocument()
+  })
+
+  it('cancelar descarta o que foi escrito: abrir de novo começa do nome atual', async () => {
+    const { user, send } = open('Ana', new Scenario())
+    await user.click(button('Lontra Calma: mudar o nome da sala'))
+    await user.type(screen.getByRole('textbox', { name: 'Nome da sala' }), ' 2')
+    await user.click(button('Cancelar'))
+    expect(send).not.toHaveBeenCalled()
+    await user.click(button('Lontra Calma: mudar o nome da sala'))
+    expect(screen.getByRole('textbox', { name: 'Nome da sala' })).toHaveValue('Lontra Calma')
+  })
+
+  it('para os outros o nome é só texto, mesmo com "todos controlam"; quem assumiu no lugar da admin pode trocar', () => {
+    const other = open('Bruno', new Scenario())
+    expect(noButton(/mudar o nome da sala$/)).not.toBeInTheDocument()
+    expect(screen.getByText('Lontra Calma')).toBeInTheDocument()
+    other.unmount()
+    const everyone = open('Bruno', new Scenario().act('Ana', { type: 'set_control', control: 'everyone' }))
+    expect(noButton(/mudar o nome da sala$/)).not.toBeInTheDocument()
+    everyone.unmount()
+    open('Bruno', new Scenario().focus().drop('Ana'))
+    expect(button('Lontra Calma: mudar o nome da sala')).toBeInTheDocument()
+  })
+})
+
 describe('Ajustes', () => {
   it('abre o painel com o som ambiente desligado e escolhe um som', async () => {
     const onAmbient = vi.fn()

@@ -106,7 +106,7 @@ export const CODE_ALPHABET = 'bcdfghjkmnpqrstvwxz23456789'
 /** 27 símbolos em 6 posições: perto de 387 milhões de códigos para cada nome de sala. */
 export const CODE_LENGTH = 6
 
-const MAX_SLUG_LENGTH = 48
+export const MAX_SLUG_LENGTH = 48
 export const SLUG_PATTERN = new RegExp(
   `^[a-z0-9]+(?:-[a-z0-9]+)*-[${CODE_ALPHABET}]{${CODE_LENGTH}}$`,
 )
@@ -158,6 +158,26 @@ export function roomCandidates(
     out.push({ name, slug: `${slugify(name)}-${code()}` })
   }
   return out
+}
+
+/** O que sobra do tamanho do endereço para o nome, tirados o código e o traço antes dele. */
+const MAX_SLUG_BASE = MAX_SLUG_LENGTH - CODE_LENGTH - 1
+
+/**
+ * Candidatos de endereço para uma sala com o nome escolhido por quem cria. O endereço sai do
+ * próprio nome ("time-de-design-k7m2xq"). Se nada dele cabe num endereço (só emoji, ou um
+ * alfabeto sem letras latinas), sai de um nome sorteado. O nome da sala é sempre o escolhido,
+ * e o código do fim continua sendo o que protege a sala.
+ */
+export function namedCandidates(
+  name: string,
+  locale: NameLocale,
+  random: () => number = Math.random,
+  attempts = 3,
+  code: () => string = randomCode,
+): { name: string; slug: string }[] {
+  const base = slugify(name).slice(0, MAX_SLUG_BASE).replace(/-+$/, '')
+  return Array.from({ length: attempts }, () => ({ name, slug: `${base || slugify(roomName(locale, random))}-${code()}` }))
 }
 
 /** Aceita o link inteiro ou só o endereço da sala. Sem o código do fim, não é um link de sala. */

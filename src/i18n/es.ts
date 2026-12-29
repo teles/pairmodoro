@@ -108,6 +108,10 @@ export const es: Dictionary = {
     howShort: 'Cómo funciona',
     showSteps: 'Ver el paso a paso',
     installApp: 'Instalar app',
+    roomName: 'Nombre de la sala',
+    roomNameOptional: 'opcional',
+    roomNamePlaceholder: 'Ej.: Equipo de diseño',
+    roomNameHint: 'Sin nombre, sorteamos uno, como Nutria Calma.',
   },
   join: {
     invited: 'Recibiste una invitación a la sala',
@@ -216,6 +220,13 @@ export const es: Dictionary = {
       title: '¿Terminar la sesión para todos?',
       body: 'El grupo va directo al resumen.',
       confirm: 'Terminar sesión',
+    },
+    rename: (name) => `${name}: cambiar el nombre de la sala`,
+    renameDialog: {
+      title: 'Nombre de la sala',
+      count: (length, max) => `${length} de ${max}`,
+      note: 'Todos en la sala ven el nombre nuevo. El enlace sigue siendo el mismo.',
+      save: 'Guardar',
     },
   },
   lobby: {

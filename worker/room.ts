@@ -16,6 +16,7 @@ import {
   type RhythmId,
   type ServerMessage,
 } from '../shared/protocol.ts'
+import type { NameLocale } from '../shared/names.ts'
 import { toPreview, type RoomPreview } from '../shared/preview.ts'
 import {
   apply,
@@ -60,6 +61,18 @@ export interface NewRoom {
   metricKey?: string
   /** O primeiro foco começa quando a primeira pessoa entra (pedido pelo MCP). */
   startOnJoin?: boolean
+  /** Idioma de quem criou: decide o idioma da prévia do link. */
+  locale?: NameLocale
+  /** O nome foi escolhido por quem criou, e não sorteado. Só para a medição. */
+  named?: boolean
+}
+
+/** O que a prévia do link da sala mostra, e em que idioma. */
+export interface RoomCardInfo {
+  name: string
+  goal: string
+  /** Nulo nas salas criadas antes de o idioma ser guardado. */
+  locale: NameLocale | null
 }
 
 /** O que cada conexão carrega consigo e sobrevive à hibernação. */
@@ -132,6 +145,7 @@ export class Room extends DurableObject<Env> {
             rhythm: input.rhythm,
             source: input.source ?? 'site',
             has_goal: record.state.goal !== '',
+            named: input.named === true,
             ...(input.origin ? { origin: input.origin } : {}),
           },
         },
@@ -161,6 +175,13 @@ export class Room extends DurableObject<Env> {
     let view = tick(stored, now).record
     for (const memberId of this.ghosts(view)) view = disconnect(view, memberId, now)
     return toPreview(view.state, now)
+  }
+
+  /** Nome, meta e idioma para a prévia do link (`room-card.ts`). Não muda nem acorda mais nada. */
+  card(): RoomCardInfo | null {
+    const stored = this.load()
+    if (!stored || isExpired(stored, Date.now())) return null
+    return { name: stored.state.name, goal: stored.state.goal, locale: stored.locale ?? null }
   }
 
   /** Só recebe o upgrade de WebSocket; o Worker já conferiu o cabeçalho. */

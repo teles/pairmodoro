@@ -15,7 +15,8 @@ tells the server who the admin is and gives a person their seat back when the pa
 **A room link's preview shows its name and goal.** WhatsApp, Slack and the like build the card
 from the page the Worker serves for `/r/{slug}`. It carries the room name and goal, which anyone
 with the link already sees in the room preview, and nothing about the people in it. The lookup
-counts against the same per-IP limit as the API preview, and the goal goes in escaped, as text.
+counts against the same per-IP limit as the API preview. Whoever creates or runs the room can write
+both, so the name and the goal go in escaped, as text, in the card and in the Slack messages.
 
 **The Android app only hears the room address.** The Android app (`android/`) opens this site in
 Chrome as a Trusted Web Activity. Once it opens a message channel, the page tells it which room the
@@ -40,7 +41,7 @@ them.
 | A02 Misconfiguration | Security headers on the site (`public/_headers`) and on the API (`worker/http.ts`): a content policy that only accepts files from the site itself, no iframes, no `Referer`, HTTPS only. No `*.workers.dev`. Errors are generic. |
 | A03 Supply chain | Installs locked by `pnpm-lock.yaml`. New versions wait 7 days (`pnpm-workspace.yaml` and Dependabot). Install scripts only for the packages allowed in `package.json`. CI actions pinned by commit. `pnpm audit` on every push. |
 | A04 Cryptography | Keys and codes come from `crypto.getRandomValues`. No password is stored. HTTPS is handled by Cloudflare. |
-| A05 Injection | React escapes all text and the code uses no raw HTML. Name, goal, task and chat arrive with limited length and without invisible or control characters. There is no SQL built from strings, and calls to other servers go to fixed addresses (analytics, Slack) or, for push, only to the known push services. |
+| A05 Injection | React escapes all text and the code uses no raw HTML. Nickname, room name, goal, task and chat arrive with limited length and without invisible or control characters. There is no SQL built from strings, and calls to other servers go to fixed addresses (analytics, Slack) or, for push, only to the known push services. |
 | A06 Insecure design | Limits on everything that comes from outside: 8 people per room, 2 KB per message, 20 events every 10 s per connection, 10 rooms and 120 lookups per minute per IP, and 60 requests per minute on the MCP endpoint. An idle room disappears after 7 days. |
 | A07 Authentication | No accounts in v1. The browser key has its format and length checked on input and is never sent to other people. |
 | A08 Integrity | No script, font or style comes from third parties: everything ships from the build. |
@@ -63,7 +64,7 @@ options). The code is in `worker/metrics.ts`.
   session score). At the end of each focus, each `cycle_completed` also carries the person's
   fastest round trip to the room and how far behind the old clock math would have left them
   (`clock_rtt_ms`, `clock_lag_ms`), and the room sends one `clock_checked` with the spread
-  between people. The browser reports those two numbers to the room after each clock round. A created room says where it came from: the site, a habit (`source: habit`),
+  between people. The browser reports those two numbers to the room after each clock round. A created room says whether its creator named it (`named`, never the name itself) and where it came from: the site, a habit (`source: habit`),
   `/new` (`source: new`), Slack, or an AI assistant through MCP (`source: mcp`). A room created
   on the site also says which known site the visit came from (`origin`): Product Hunt, LinkedIn,
   TabNews, GitHub, Hacker News, X or a search engine. The browser reads it once, from the link's

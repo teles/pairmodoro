@@ -180,10 +180,12 @@ them, without running the page's JavaScript.
 A room link gets its own card: the Worker serves `/r/{slug}` with the tags swapped
 (`worker/room-card.ts`). The title carries the room name, the description its goal and an
 invitation, and the image is an invite card (`public/og-room-{locale}.png`). All of it is in the
-language the room was created in, found from its name ("Lontra Calma" is Portuguese), so rooms
-need no new field. Nothing that changes by the minute goes in, like the phase or who is in the
-room, because WhatsApp keeps a card for days. A room that doesn't exist, a lookup over the limit
-or any error leaves the site's card, and the page itself never fails because of it.
+language the room was created in, which the room keeps next to its state (`RoomRecord.locale`,
+never sent to the people in it). Rooms created before that field get the language from their
+drawn name ("Lontra Calma" is Portuguese), and Portuguese if someone renamed them. Nothing that
+changes by the minute goes in, like the phase or who is in the room, because WhatsApp keeps a
+card for days. A room that doesn't exist, a lookup over the limit or any error leaves the site's
+card, and the page itself never fails because of it.
 
 The images are drawn in `scripts/og-image.html` and `scripts/og-room.html`, which have the
 commands to regenerate them at the top.

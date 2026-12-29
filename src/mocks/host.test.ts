@@ -63,6 +63,28 @@ describe('servidor simulado', () => {
     expect(host.preview('../etc')).toBeNull()
   })
 
+  it('cria a sala com o nome escolhido, e o endereço sai dele', () => {
+    const host = new MockRoomHost()
+    const created = host.create({ rhythm: 'long', locale: 'pt-BR', ownerKey: 'key-ana-0000000000', name: '  Time de   design ' })
+    expect(created?.name).toBe('Time de design')
+    expect(created?.slug).toMatch(/^time-de-design-[a-z0-9]{6}$/)
+    expect(host.preview(created!.slug)).toMatchObject({ name: 'Time de design', phase: 'lobby' })
+    // Nome só de espaços é o mesmo que nenhum: a sala ganha um sorteado.
+    const drawn = host.create({ rhythm: 'long', locale: 'pt-BR', ownerKey: 'key-ana-0000000000', name: '   ' })
+    expect(drawn?.name).toMatch(/^[A-ZÀ-Ú][a-zà-ú]+ [A-ZÀ-Ú][a-zà-ú]+$/)
+  })
+
+  it('a admin troca o nome da sala e todo mundo recebe o nome novo', () => {
+    const { host, slug, enter } = setup()
+    const ana = enter('Ana')
+    const bruno = enter('Bruno')
+    host.receive(bruno.id, JSON.stringify({ type: 'set_name', name: 'Sala do Bruno' }))
+    expect(bruno.messages.at(-1)).toEqual({ type: 'error', code: 'not_allowed' })
+    host.receive(ana.id, JSON.stringify({ type: 'set_name', name: 'Time de design' }))
+    expect(bruno.last.state.name).toBe('Time de design')
+    expect(host.preview(slug)).toMatchObject({ slug, name: 'Time de design' })
+  })
+
   it('quem criou a sala entra como admin e todos recebem o estado', () => {
     const { enter } = setup()
     const ana = enter('Ana')

@@ -3,6 +3,7 @@ import {
   DISCONNECT_GRACE_MS,
   EXTEND_MS,
   MAX_MEMBERS,
+  MAX_ROOM_NAME_LENGTH,
   RHYTHMS,
   ROOM_TTL_MS,
   sessionMs,
@@ -946,6 +947,65 @@ describe('controle da sala', () => {
     expect(apply(room, ids.Ana, { type: 'set_rhythm', rhythm: 'long' }, T0 + 1).error).toBe(
       'wrong_phase',
     )
+  })
+})
+
+describe('nome da sala', () => {
+  it('a admin troca o nome em qualquer fase, e o endereço não muda', () => {
+    const { record, ids } = fourPeople()
+    let room = must(apply(record, ids.Ana, { type: 'set_name', name: 'Time de design' }, T0))
+    expect(room.state.name).toBe('Time de design')
+    expect(room.state.slug).toBe('lontra-calma-k7m2xq')
+
+    room = must(apply(room, ids.Ana, { type: 'start' }, T0))
+    room = must(apply(room, ids.Ana, { type: 'set_name', name: 'Squad de pagamentos' }, T0 + 1000))
+    expect(room.state.name).toBe('Squad de pagamentos')
+    expect(room.state.phase).toBe('focus')
+    expect(room.state.phaseEndsAt).toBe(T0 + FOCUS)
+  })
+
+  it('só quem decide sobre a sala troca o nome, mesmo com "todos controlam"', () => {
+    const { record, ids } = fourPeople()
+    expect(apply(record, ids.Bruno, { type: 'set_name', name: 'Sala do Bruno' }, T0).error).toBe('not_allowed')
+    const open = must(apply(record, ids.Ana, { type: 'set_control', control: 'everyone' }, T0))
+    expect(apply(open, ids.Bruno, { type: 'set_name', name: 'Sala do Bruno' }, T0).error).toBe('not_allowed')
+    expect(open.state.name).toBe('Lontra Calma')
+
+    // Com a admin fora, quem assumiu no lugar dela pode.
+    const acting = disconnect(record, ids.Ana, T0 + 1000)
+    expect(must(apply(acting, ids.Bruno, { type: 'set_name', name: 'Sala do Bruno' }, T0 + 2000)).state.name).toBe('Sala do Bruno')
+  })
+
+  it('limpa o nome como qualquer texto que vem de fora e corta no tamanho máximo', () => {
+    const { record, ids } = fourPeople()
+    const spaced = must(apply(record, ids.Ana, { type: 'set_name', name: '  Time \n de   design\u202e ' }, T0))
+    expect(spaced.state.name).toBe('Time de design')
+    const long = must(apply(record, ids.Ana, { type: 'set_name', name: 'x'.repeat(MAX_ROOM_NAME_LENGTH + 20) }, T0))
+    expect(long.state.name).toBe('x'.repeat(MAX_ROOM_NAME_LENGTH))
+  })
+
+  it('nome vazio ou só de caracteres invisíveis é recusado, e a sala fica com o que tinha', () => {
+    const { record, ids } = fourPeople()
+    for (const name of ['', '   ', '\u200b\u202e']) {
+      const result = apply(record, ids.Ana, { type: 'set_name', name }, T0)
+      expect(result.error).toBe('invalid')
+      expect(result.record.state.name).toBe('Lontra Calma')
+    }
+  })
+
+  it('a sala nasce com o nome limpo e guarda o idioma de quem criou, fora do estado', () => {
+    const room = createRoom({
+      slug: 'time-de-design-k7m2xq',
+      name: ' Time\tde design\u200b ',
+      rhythm: 'long',
+      ownerKey: 'key-ana',
+      locale: 'es',
+      now: T0,
+    })
+    expect(room.state.name).toBe('Time de design')
+    expect(room.locale).toBe('es')
+    expect(JSON.stringify(room.state)).not.toContain('locale')
+    expect(newRoom().locale).toBeUndefined()
   })
 })
 

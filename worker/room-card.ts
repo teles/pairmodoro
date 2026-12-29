@@ -7,7 +7,6 @@
  * muda a todo minuto (fase, quem está na sala), porque o WhatsApp guarda a prévia por dias.
  */
 import { nameLocale, type NameLocale } from '../shared/names.ts'
-import type { RoomPreview } from '../shared/preview.ts'
 
 export interface RoomCard {
   locale: NameLocale
@@ -57,8 +56,12 @@ function sentence(text: string): string {
 /** Endereço fixo, como o da imagem do site no index.html: a prévia pede imagem em https. */
 const SITE = 'https://pairmodoro.com'
 
-export function roomCard(preview: Pick<RoomPreview, 'name' | 'goal'>): RoomCard {
-  const locale = nameLocale(preview.name) ?? 'pt-BR'
+/**
+ * O idioma é o de quem criou a sala. Nas salas de antes de ele ser guardado, sai do nome
+ * sorteado ("Calm Otter" é inglês); um nome que ninguém sorteou cai no português.
+ */
+export function roomCard(preview: { name: string; goal: string; locale?: NameLocale | null }): RoomCard {
+  const locale = preview.locale ?? nameLocale(preview.name) ?? 'pt-BR'
   const text = TEXTS[locale]
   const goal = preview.goal.trim()
   return {

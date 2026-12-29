@@ -33,6 +33,8 @@ export async function createRoom(input: {
   locale: Locale
   ownerKey: string
   goal?: string
+  /** Nome escolhido para a sala. Sem ele, o servidor sorteia um. */
+  name?: string
   source?: 'habit' | 'new'
 }): Promise<components['schemas']['CreatedRoom']> {
   // De onde veio a visita (Product Hunt, LinkedIn…), guardado na aba ao abrir o site.

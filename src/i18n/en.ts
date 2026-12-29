@@ -108,6 +108,10 @@ export const en: Dictionary = {
     howShort: 'How it works',
     showSteps: 'See the step by step',
     installApp: 'Install app',
+    roomName: 'Room name',
+    roomNameOptional: 'optional',
+    roomNamePlaceholder: 'E.g. Design team',
+    roomNameHint: 'With no name, we draw one, like Calm Otter.',
   },
   join: {
     invited: "You're invited to the room",
@@ -216,6 +220,13 @@ export const en: Dictionary = {
       title: 'End the session for everyone?',
       body: 'The group goes straight to the summary.',
       confirm: 'End session',
+    },
+    rename: (name) => `${name}: rename the room`,
+    renameDialog: {
+      title: 'Room name',
+      count: (length, max) => `${length} of ${max}`,
+      note: 'Everyone in the room sees the new name. The link stays the same.',
+      save: 'Save',
     },
   },
   lobby: {

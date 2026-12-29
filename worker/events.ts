@@ -74,6 +74,8 @@ export function parseEvent(raw: string): ClientMessage | null {
     case 'set_goal':
     case 'chat':
       return typeof input.text === 'string' ? { type: input.type, text: input.text } : null
+    case 'set_name':
+      return typeof input.name === 'string' ? { type: 'set_name', name: input.name } : null
     case 'toggle_done':
     case 'start':
     case 'pause':
