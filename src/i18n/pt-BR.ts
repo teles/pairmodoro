@@ -403,6 +403,27 @@ export const ptBR = {
     confirmLeaveNote: 'Durante o foco, pergunta antes de fechar a aba ou sair da sala.',
     theme: 'Tema',
   },
+  /** O histórico de pomodoros de quem usa, guardado só neste navegador. */
+  history: {
+    title: 'Seus pomodoros',
+    today: 'Hoje',
+    week: 'Esta semana',
+    total: 'Total',
+    focusTime: (duration: string) => `${duration} de foco`,
+    since: (date: string) => `desde ${date}`,
+    local: 'Guardado só neste aparelho, sem conta.',
+    less: 'Menos',
+    more: 'Mais',
+    mapSummary: (days: number) =>
+      days === 1 ? 'Últimas semanas: 1 dia com pomodoro' : `Últimas semanas: ${days} dias com pomodoro`,
+    day: (date: string, count: number) =>
+      count === 0 ? `${date}: nenhum pomodoro` : count === 1 ? `${date}: 1 pomodoro` : `${date}: ${count} pomodoros`,
+    todayTitle: 'Seu dia',
+    todayCount: (count: number) => (count === 1 ? '1 pomodoro hoje' : `${count} pomodoros hoje`),
+    weekCount: (count: number) => `${count} nesta semana`,
+    lastDays: (days: number) => (days === 1 ? 'Últimos 7 dias: 1 com pomodoro' : `Últimos 7 dias: ${days} com pomodoro`),
+    open: 'Ver meu histórico',
+  },
   newRoom: {
     creating: 'Criando sua sala…',
     errorTitle: 'Não deu para criar a sala',

@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { browserKey, hasJoined, loadProfile, markJoined, saveProfile, type Profile } from '../room/identity'
 import { useRoomFavicon } from '../room/favicon'
 import { recordHabitProgress, takeHabitStart } from '../room/habits'
+import { recordFocus } from '../room/history'
 import { useRoomPref } from '../room/prefs'
 import { useUnloadWarning } from '../room/unload'
 import { useWakeLock } from '../room/wakeLock'
@@ -214,12 +215,16 @@ export function ConnectedRoom({
     if (status === 'closed' && closedReason) onClosed(closedReason)
   }, [status, closedReason, onClosed])
 
-  // Hábitos: cada foco que a sala conta para esta pessoa entra no hábito desta sala, se houver.
+  // Cada foco que a sala conta para esta pessoa entra no histórico dela e, se esta for a sala
+  // de um hábito, no hábito. Os dois ficam só neste navegador.
   const you = snapshot.you
   const focusCount = state?.members.find((member) => member.id === you)?.focusCount
+  const focusMs = state ? RHYTHMS[state.rhythm].focusMs : 0
   useEffect(() => {
-    if (you && focusCount !== undefined && real) recordHabitProgress(slug, you, focusCount)
-  }, [slug, you, focusCount, real])
+    if (!you || focusCount === undefined || !real) return
+    recordHabitProgress(slug, you, focusCount)
+    recordFocus(slug, you, focusCount, focusMs)
+  }, [slug, you, focusCount, focusMs, real])
 
   // O "Começar" de um hábito que cai na sessão já encerrada volta a sala para o começo.
   const ready = Boolean(state && you)

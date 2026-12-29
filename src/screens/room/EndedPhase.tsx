@@ -7,6 +7,7 @@ import { useHabitForRoom } from '../../room/habits'
 import { useCopied } from '../../room/hooks'
 import { longDuration, shortDuration, summaryText, unique } from '../../room/view'
 import { HabitCard, JoinHabitCard } from '../Habits'
+import { TodayCard } from '../History'
 import type { PhaseProps } from './context'
 import { RoundHarvest } from './Harvest'
 import { RatingCard } from './RatingCard'
@@ -36,6 +37,8 @@ export function EndedPhase({ view, send, offline, guide, finale }: PhaseProps) {
         <h1 className="title mt-4 text-4xl sm:text-5xl">{t.ended.title(state.cycle, longDuration(state.focusedMs, t))}</h1>
 
         <RoundHarvest state={state} className="mt-6" />
+        {/* O dia de quem está olhando, do histórico deste navegador. A demonstração não entra nele. */}
+        {!finale && <TodayCard className="mt-6" />}
 
         {finale}
 

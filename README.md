@@ -32,6 +32,7 @@ how the focus went. At the end, the room shows what each person did.
 - **Short or long sessions.** 1 × 25 min focus (30 min), or 4 × 25 min with breaks (2 h 10).
 - **Notifications at every phase change**, even with the tab closed (Web Push).
 - **Daily habits** with reminders, kept in your browser.
+- **Your own pomodoro history:** how many you did each day, alone or in a group. Private, kept in your browser.
 - **Ambient sound:** lo-fi, rain, café or brown noise.
 - **Light and dark themes**, an installable app (PWA) and a mini timer window in Chrome and Edge.
 - **English, Portuguese and Spanish.**

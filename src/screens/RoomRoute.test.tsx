@@ -2,6 +2,8 @@ import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RHYTHMS, type ServerMessage } from '@shared/protocol'
 import type { SocketLike } from '../room/connection'
+import { dayKey } from '../room/habits'
+import { loadHistory } from '../room/history'
 import { setRoomPref } from '../room/prefs'
 import { playCue } from '../room/sound'
 import { renderApp } from '../test/render'
@@ -171,6 +173,37 @@ describe('som da virada', () => {
       wire.deliver(state())
     })
     expect(vi.mocked(playCue).mock.calls).toEqual([['break'], ['focus']])
+  })
+})
+
+describe('histórico de pomodoros', () => {
+  it('o foco que acaba pelo relógio entra no histórico de quem estava na sala', () => {
+    const { scenario, wire, state } = enterRoom({ real: true })
+    expect(loadHistory().total.count).toBe(0)
+    act(() => {
+      vi.advanceTimersByTime(LEFT_MS + 300)
+      scenario.wait(LEFT_MS)
+      wire.deliver(state())
+    })
+    expect(scenario.state.phase).toBe('break')
+    const history = loadHistory()
+    expect(history.total).toEqual({ count: 1, ms: RHYTHMS.long.focusMs })
+    expect(history.days[dayKey(Date.now())]).toEqual({ count: 1, ms: RHYTHMS.long.focusMs })
+
+    // O mesmo estado de novo (uma reconexão, por exemplo) não conta outra vez.
+    act(() => wire.deliver(state()))
+    expect(loadHistory().total.count).toBe(1)
+  })
+
+  it('a demonstração não entra no histórico', () => {
+    const { scenario, wire, state } = enterRoom()
+    act(() => {
+      vi.advanceTimersByTime(LEFT_MS + 300)
+      scenario.wait(LEFT_MS)
+      wire.deliver(state())
+    })
+    expect(scenario.state.phase).toBe('break')
+    expect(loadHistory().total.count).toBe(0)
   })
 })
 
