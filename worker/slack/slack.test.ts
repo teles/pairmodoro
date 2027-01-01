@@ -426,7 +426,7 @@ describe('rotas do Slack', () => {
 })
 
 describe('o Slack como integração da sala', () => {
-  function setup(options: { token?: string; storage?: Partial<SyncKvStorage> } = {}) {
+  function setup(options: { token?: string; storage?: Partial<SyncKvStorage>; retryDelays?: number[] } = {}) {
     const stored = new Map<string, unknown>()
     const work: Promise<unknown>[] = []
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ ok: true, ts: '9.9', channel: 'C123' }))
@@ -439,7 +439,7 @@ describe('o Slack como integração da sala', () => {
       } as unknown as SyncKvStorage,
       background: (promise) => void work.push(promise),
     }
-    const slack = slackIntegration(host, fetcher)
+    const slack = slackIntegration(host, fetcher, options.retryDelays)
     /** As chamadas feitas em segundo plano: [método, corpo]. */
     const calls = async () => {
       await Promise.all(work.splice(0))
@@ -447,7 +447,7 @@ describe('o Slack como integração da sala', () => {
       fetcher.mockClear()
       return made as [string, Record<string, unknown>][]
     }
-    return { slack, stored, calls, host }
+    return { slack, stored, calls, host, fetcher }
   }
 
   const linkRequest = { type: 'link', team: 'T1', channel: 'C123', locale: 'pt-BR', origin: 'https://pairmodoro.com', createdBy: 'U1' }
@@ -537,6 +537,91 @@ describe('o Slack como integração da sala', () => {
     slack.alarm(pause, due + 1000)
     expect(await messages()).toEqual([])
     expect(slack.deadline(pause, due + 1000)).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('repete a edição da mensagem que falhou por um tropeço passageiro', async () => {
+    const { slack, calls, fetcher } = setup({ retryDelays: [0] })
+    const lobby = room()
+    await slack.request(linkRequest, lobby)
+    await calls()
+    // A edição do começo do foco falha uma vez (5xx) e passa na segunda tentativa.
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+    slack.changed(lobby, focus, T0)
+    const updates = (await calls()).filter(([method]) => method === 'chat.update')
+    expect(updates).toHaveLength(2)
+  })
+
+  it('não repete uma chamada que deu certo', async () => {
+    const { slack, calls } = setup({ retryDelays: [0] })
+    const lobby = room()
+    await slack.request(linkRequest, lobby)
+    await calls()
+    const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+    slack.changed(lobby, focus, T0)
+    const updates = (await calls()).filter(([method]) => method === 'chat.update')
+    expect(updates).toHaveLength(1)
+  })
+
+  it('não reenvia a mensagem direta que estourou o tempo: o Slack pode já ter postado', async () => {
+    const { slack, calls, fetcher } = setup({ retryDelays: [0, 0] })
+    const lobby = room()
+    await slack.request(linkRequest, lobby)
+    await slack.request({ type: 'notify', user: 'U2', locale: 'pt-BR' }, lobby)
+    await calls()
+    fetcher.mockImplementation(async (url) => {
+      if (String(url).endsWith('chat.postMessage')) throw new DOMException('The operation timed out.', 'TimeoutError')
+      return Response.json({ ok: true })
+    })
+    const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+    slack.changed(lobby, focus, T0)
+    const made = await calls()
+    expect(made.filter(([method]) => method === 'chat.postMessage')).toHaveLength(1)
+    expect(made.filter(([method]) => method === 'chat.update')).toHaveLength(1)
+  })
+
+  it('não repete a edição que o Slack recusou de vez', async () => {
+    for (const refusal of [
+      () => Response.json({ ok: false, error: 'channel_not_found' }),
+      () => Response.json({ ok: false, error: 'invalid_auth' }),
+      () => new Response(null, { status: 429 }),
+    ]) {
+      const { slack, calls, fetcher, stored } = setup({ retryDelays: [0, 0] })
+      const lobby = room()
+      await slack.request(linkRequest, lobby)
+      await calls()
+      fetcher.mockImplementation(async () => refusal())
+      const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+      slack.changed(lobby, focus, T0)
+      expect((await calls()).map(([method]) => method)).toEqual(['chat.update'])
+      // Sem mudança visível, não insiste: só a próxima versão da mensagem tenta de novo.
+      expect((stored.get('slack') as SlackLink).sent).not.toBe('')
+      slack.changed(focus, { ...focus }, T0)
+      expect(await calls()).toEqual([])
+    }
+  })
+
+  it('a edição que falhou até o fim sai de novo na próxima atualização', async () => {
+    const { slack, calls, fetcher, stored } = setup({ retryDelays: [0, 0] })
+    const lobby = room()
+    await slack.request(linkRequest, lobby)
+    await calls()
+    fetcher.mockImplementation(async () => new Response(null, { status: 503 }))
+    const focus = apply(lobby, anaId(lobby), { type: 'start' }, T0).record
+    slack.changed(lobby, focus, T0)
+    // A primeira tentativa e as duas repetições, todas com 5xx.
+    const failed = await calls()
+    expect(failed.map(([method]) => method)).toEqual(['chat.update', 'chat.update', 'chat.update'])
+    expect((stored.get('slack') as SlackLink).sent).toBe('')
+
+    // O Slack voltou: nada visível mudou, mas a mensagem do canal ficou para trás e é reenviada.
+    fetcher.mockImplementation(async () => Response.json({ ok: true }))
+    slack.changed(focus, { ...focus }, T0)
+    const resent = await calls()
+    expect(resent.map(([method]) => method)).toEqual(['chat.update'])
+    expect(resent[0][1].blocks).toEqual(failed[0][1].blocks)
+    slack.changed(focus, { ...focus }, T0)
+    expect(await calls()).toEqual([])
   })
 
   it('quando a sala expira, a mensagem fica sem os botões e a integração esquece a sala', async () => {

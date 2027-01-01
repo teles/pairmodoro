@@ -54,7 +54,19 @@ export interface NotifyResult {
 
 type Call = [method: string, body: Record<string, unknown>]
 
-export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch): RoomIntegration {
+/** Espera entre as tentativas de uma chamada ao Slack que falhou, em segundo plano. */
+const RETRY_DELAYS_MS = [1_000, 4_000]
+
+/**
+ * Falha passageira, como `callSlack` a conta: o Slack tropeçou (`http_5xx`) ou a chamada não
+ * se completou (`network` ou o nome da exceção, como `TimeoutError`). Os erros que o próprio
+ * Slack devolve vêm em minúsculas (`channel_not_found`) e são permanentes, como o `http_429`.
+ */
+function isTransient(error: string | undefined): boolean {
+  return error !== undefined && (/^http_5\d\d$/.test(error) || error === 'network' || /^[A-Z]/.test(error))
+}
+
+export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch, retryDelays: readonly number[] = RETRY_DELAYS_MS): RoomIntegration {
   /** Cópia do vínculo. `undefined`: ainda não leu. `null`: a sala não veio do Slack. */
   let cached: SlackLink | null | undefined
 
@@ -68,6 +80,39 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
     cached = link
   }
 
+  /**
+   * A edição não chegou ao Slack, mas `refresh` já a guardou como enviada. Esquece essa
+   * versão para a próxima atualização reenviar, a menos que outra mais nova já tenha saído.
+   */
+  const forget = (blocks: unknown): void => {
+    const current = load()
+    if (current && current.sent === JSON.stringify(blocks)) save({ ...current, sent: '' })
+  }
+
+  /**
+   * Uma chamada ao Slack, em segundo plano: o relógio da sala não espera nem depende disto.
+   * Só a edição da mensagem do canal (`chat.update`) é repetida, e só em falha passageira:
+   * editar duas vezes com o mesmo conteúdo não muda nada. Mensagem nova (`chat.postMessage`)
+   * nunca é repetida: depois de um tempo esgotado não dá para saber se o Slack postou, e
+   * insistir poderia mandar o mesmo aviso duas vezes. Erro permanente (`channel_not_found`,
+   * `invalid_auth`, `ratelimited`) também não: insistir não resolve.
+   */
+  const attempt = async (token: string, [method, body]: Call): Promise<void> => {
+    const retries = method === 'chat.update' ? retryDelays.length : 0
+    for (let tries = 0; ; tries += 1) {
+      const result = await callSlack(token, method, body, fetcher)
+      if (result.ok) return
+      const transient = isTransient(result.error)
+      if (transient && tries < retries) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelays[tries]))
+        continue
+      }
+      console.warn(JSON.stringify({ slack: 'call_failed', error: result.error ?? 'unknown' }))
+      if (transient && method === 'chat.update') forget(body.blocks)
+      return
+    }
+  }
+
   /** Chamadas em segundo plano, com o token do workspace da sala. */
   const send = (link: SlackLink, calls: Call[]): void => {
     if (calls.length === 0) return
@@ -75,10 +120,7 @@ export function slackIntegration(host: IntegrationHost, fetcher: Fetcher = fetch
       (async () => {
         const token = await botToken(host.env, link.team)
         if (!token) return console.warn(JSON.stringify({ slack: 'no_token' }))
-        const results = await Promise.all(calls.map(([method, body]) => callSlack(token, method, body, fetcher)))
-        for (const result of results) {
-          if (!result.ok) console.warn(JSON.stringify({ slack: 'call_failed', error: result.error ?? 'unknown' }))
-        }
+        await Promise.all(calls.map((call) => attempt(token, call)))
       })(),
     )
   }

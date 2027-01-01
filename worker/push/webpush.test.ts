@@ -231,10 +231,17 @@ describe('envio', () => {
     expect(await (await setup(404)).send('oi')).toBe('gone')
   })
 
-  it('erro do serviço ou da rede volta como failed, sem lançar', async () => {
+  it('erro passageiro do serviço ou da rede volta como failed, sem lançar', async () => {
     expect(await (await setup(500)).send('oi')).toBe('failed')
-    expect(await (await setup(413)).send('oi')).toBe('failed')
+    expect(await (await setup(503)).send('oi')).toBe('failed')
+    expect(await (await setup(429)).send('oi')).toBe('failed')
     expect(await (await setup(new Error('rede'))).send('oi')).toBe('failed')
+  })
+
+  it('recusa do serviço volta como rejected: repetir o mesmo envio não adianta', async () => {
+    for (const status of [400, 401, 403, 413]) {
+      expect(await (await setup(status)).send('oi')).toBe('rejected')
+    }
   })
 
   it('mensagem grande demais nem sai', async () => {

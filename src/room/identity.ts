@@ -14,17 +14,25 @@ function randomKey(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** Chave só desta aba, para quando o armazenamento está bloqueado (cookies de terceiros, aba isolada). */
+let memoryKey: string | null = null
+
 /**
  * Chave secreta deste navegador. É ela que faz a sala reconhecer a mesma
- * pessoa depois de um recarregamento, sem precisar de conta.
+ * pessoa depois de um recarregamento, sem precisar de conta. Com o armazenamento
+ * bloqueado, vale uma chave que dura só enquanto a aba estiver aberta.
  */
 export function browserKey(): string {
-  let key = localStorage.getItem(KEY)
-  if (!key || key.length < 16) {
-    key = randomKey()
-    localStorage.setItem(KEY, key)
+  try {
+    let key = localStorage.getItem(KEY)
+    if (!key || key.length < 16) {
+      key = randomKey()
+      localStorage.setItem(KEY, key)
+    }
+    return key
+  } catch {
+    return (memoryKey ??= randomKey())
   }
-  return key
 }
 
 export function loadProfile(): Profile | null {
@@ -39,17 +47,29 @@ export function loadProfile(): Profile | null {
 }
 
 export function saveProfile(profile: Profile): void {
-  localStorage.setItem(PROFILE, JSON.stringify(profile))
+  try {
+    localStorage.setItem(PROFILE, JSON.stringify(profile))
+  } catch {
+    // Sem permissão para guardar: o perfil vale só nesta sessão.
+  }
 }
 
 /** Lembra, só nesta aba, que a pessoa já passou pela antessala desta sala. */
 export function markJoined(slug: string, joined: boolean): void {
-  if (joined) sessionStorage.setItem(JOINED + slug, '1')
-  else sessionStorage.removeItem(JOINED + slug)
+  try {
+    if (joined) sessionStorage.setItem(JOINED + slug, '1')
+    else sessionStorage.removeItem(JOINED + slug)
+  } catch {
+    // Sem sessionStorage: a antessala aparece de novo, sem prejuízo.
+  }
 }
 
 export function hasJoined(slug: string): boolean {
-  return sessionStorage.getItem(JOINED + slug) === '1'
+  try {
+    return sessionStorage.getItem(JOINED + slug) === '1'
+  } catch {
+    return false
+  }
 }
 
 /** Primeira cor que ninguém na sala está usando. */

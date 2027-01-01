@@ -5,7 +5,7 @@ import type { IntegrationHost } from '../integrations.ts'
 import { phaseNotice, pushIntegration } from './room.ts'
 import { parseReminderInput, reminderUrl } from './reminder-input.ts'
 import { pushRoute } from './routes.ts'
-import { localDay, nextOccurrence } from './schedule.ts'
+import { localDay, nextOccurrence, retryAt } from './schedule.ts'
 import { generateVapidKeys } from './webpush.ts'
 
 const T0 = Date.UTC(2026, 11, 19, 15, 0)
@@ -186,6 +186,26 @@ describe('dias da semana dos lembretes', () => {
     // Sexta, 18/12, 22h em São Paulo já é sábado em UTC. Lembrete às 23h só às sextas: ainda hoje.
     const friday = Date.UTC(2026, 11, 19, 1, 0)
     expect(new Date(nextOccurrence(friday, '23:00', 'America/Sao_Paulo', [5])).toISOString()).toBe('2026-12-19T02:00:00.000Z')
+  })
+})
+
+describe('tentar de novo um lembrete que falhou', () => {
+  // T0 é 12h em São Paulo: há folga até a meia-noite.
+  it('reenvia em alguns minutos, no mesmo dia', () => {
+    const next = retryAt(T0, 0, 'America/Sao_Paulo')
+    expect(next).not.toBeNull()
+    expect(next).toBeGreaterThan(T0)
+    expect(localDay(next as number, 'America/Sao_Paulo')).toBe(localDay(T0, 'America/Sao_Paulo'))
+  })
+
+  it('desiste depois de algumas tentativas, sem laço infinito', () => {
+    expect(retryAt(T0, 3, 'America/Sao_Paulo')).toBeNull()
+  })
+
+  it('não insiste depois que o dia da pessoa virou', () => {
+    // 23h58 em São Paulo (02h58 UTC do dia seguinte): a próxima tentativa já cairia amanhã.
+    const lateNight = Date.UTC(2026, 11, 20, 2, 58)
+    expect(retryAt(lateNight, 0, 'America/Sao_Paulo')).toBeNull()
   })
 })
 

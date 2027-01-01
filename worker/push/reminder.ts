@@ -11,7 +11,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { vapidKeys } from './keys.ts'
 import { reminderUrl, type ReminderInput } from './reminder-input.ts'
-import { localDay, nextOccurrence } from './schedule.ts'
+import { localDay, nextOccurrence, retryAt } from './schedule.ts'
 import { reminderText } from './text.ts'
 import { sendPush } from './webpush.ts'
 
@@ -21,6 +21,8 @@ const REMINDER_TTL_SECONDS = 2 * 60 * 60
 
 interface ReminderRecord extends ReminderInput {
   doneDay: string | null
+  /** Tentativas de envio de hoje que falharam: zera quando o lembrete sai, é cumprido ou desiste. */
+  retries?: number
   updatedAt: number
 }
 
@@ -67,7 +69,19 @@ export class Reminder extends DurableObject<Env> {
         { ttl: REMINDER_TTL_SECONDS, urgency: 'normal' },
       )
       if (result === 'gone') return this.remove()
+      if (result === 'failed') {
+        // Falha passageira (rede, 5xx, 429): insiste em alguns minutos, sem passar do dia.
+        // Recusa do serviço (`rejected`) não entra aqui: repetir o mesmo envio daria na mesma.
+        const next = retryAt(now, record.retries ?? 0, record.timeZone)
+        if (next !== null) {
+          this.ctx.storage.kv.put(RECORD_KEY, { ...record, retries: (record.retries ?? 0) + 1 })
+          await this.ctx.storage.setAlarm(next)
+          return
+        }
+      }
     }
+    // Enviou, foi recusado, desistiu ou já estava cumprido: esquece as tentativas e vai para o próximo dia marcado.
+    if (record.retries) this.ctx.storage.kv.put(RECORD_KEY, { ...record, retries: 0 })
     // Um minuto de folga: o alarme pode acordar um pouco antes da hora marcada.
     await this.ctx.storage.setAlarm(nextOccurrence(now + 60_000, record.time, record.timeZone, record.days))
   }

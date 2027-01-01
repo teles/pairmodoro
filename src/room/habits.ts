@@ -60,6 +60,16 @@ export function reminderDays(reminder: HabitReminder): number[] {
 
 export type DayState = 'done' | 'partial' | 'none'
 
+/** Só as contagens que fazem sentido: um dia estragado sai sozinho, sem levar o histórico do hábito junto. */
+function cleanDays(days: Record<string, unknown>): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(days).filter((entry): entry is [string, number] => {
+      const count = entry[1]
+      return typeof count === 'number' && Number.isFinite(count) && count >= 0
+    }),
+  )
+}
+
 function valid(item: unknown): item is Habit {
   if (!item || typeof item !== 'object') return false
   const habit = item as Partial<Habit>
@@ -113,7 +123,10 @@ export function loadHabits(): Habit[] {
   try {
     const parsed: unknown = JSON.parse(raw ?? '[]')
     habits = Array.isArray(parsed)
-      ? parsed.filter(valid).map((habit) => ({ ...habit, seen: habit.seen ?? null, reminder: validReminder(habit.reminder) ? habit.reminder : null })).slice(0, MAX_HABITS)
+      ? parsed
+          .filter(valid)
+          .map((habit) => ({ ...habit, days: cleanDays(habit.days), seen: habit.seen ?? null, reminder: validReminder(habit.reminder) ? habit.reminder : null }))
+          .slice(0, MAX_HABITS)
       : []
   } catch {
     habits = []
