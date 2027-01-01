@@ -1,6 +1,6 @@
 /**
  * O servidor MCP pela biblioteca oficial. Só carrega quando o caminho rápido de `mcp.ts` não
- * dá conta do pedido: a revisão 2026-07-28 do protocolo, pedidos em lote, argumentos que não
+ * dá conta do pedido: a revisão 2026-07-28 do protocolo, argumentos que não
  * conferem, métodos que o caminho rápido não conhece e as respostas de erro. Carregar a
  * biblioteca e o zod custa dezenas de milissegundos de CPU na primeira vez em cada isolate.
  *
