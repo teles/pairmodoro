@@ -23,8 +23,12 @@ export interface VapidKeys {
   privateKey: string
 }
 
-/** `gone`: o serviço de push respondeu 404 ou 410, a inscrição não existe mais. */
-export type PushResult = 'sent' | 'gone' | 'failed'
+/**
+ * `gone`: o serviço de push respondeu 404 ou 410, a inscrição não existe mais.
+ * `rejected`: o serviço recusou o pedido (400, 401, 403, 413...); repetir o mesmo envio não adianta.
+ * `failed`: falha passageira (rede, 5xx, 429); vale tentar de novo mais tarde.
+ */
+export type PushResult = 'sent' | 'gone' | 'rejected' | 'failed'
 
 /**
  * Os serviços de push aceitos. O Worker vai chamar esse endereço sozinho, inclusive todo
@@ -226,8 +230,9 @@ export async function vapidHeader(endpoint: string, vapid: VapidKeys, subject: s
 // Envio
 
 /**
- * Manda um push. Nunca lança: erro de rede, recusa do serviço ou mensagem grande demais
- * viram `failed`; inscrição que não existe mais vira `gone`.
+ * Manda um push. Nunca lança: erro de rede, tropeço do serviço (5xx, 429) ou mensagem grande
+ * demais viram `failed`; recusa do serviço (os outros 4xx) vira `rejected`; inscrição que não
+ * existe mais vira `gone`.
  */
 export async function sendPush(
   target: PushTarget,
@@ -257,6 +262,7 @@ export async function sendPush(
     const response = await (options.fetcher ?? fetch)(target.endpoint, { method: 'POST', headers, body })
     if (response.status === 200 || response.status === 201 || response.status === 202) return 'sent'
     if (response.status === 404 || response.status === 410) return 'gone'
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) return 'rejected'
     return 'failed'
   } catch {
     return 'failed'

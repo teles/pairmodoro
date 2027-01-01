@@ -222,9 +222,12 @@ export function ConnectedRoom({
   const focusMs = state ? RHYTHMS[state.rhythm].focusMs : 0
   useEffect(() => {
     if (!you || focusCount === undefined || !real) return
-    recordHabitProgress(slug, you, focusCount)
-    recordFocus(slug, you, focusCount, focusMs)
-  }, [slug, you, focusCount, focusMs, real])
+    // O dia do histórico sai do relógio já acertado com o servidor, não do relógio local, que
+    // pode estar torto e creditar o foco no dia errado perto da meia-noite.
+    const at = connection.clock.now()
+    recordHabitProgress(slug, you, focusCount, at)
+    recordFocus(slug, you, focusCount, focusMs, at)
+  }, [slug, you, focusCount, focusMs, real, connection])
 
   // O "Começar" de um hábito que cai na sessão já encerrada volta a sala para o começo.
   const ready = Boolean(state && you)

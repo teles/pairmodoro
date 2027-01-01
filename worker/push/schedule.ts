@@ -60,6 +60,21 @@ export function localDay(at: number, timeZone: string): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
+/** Espera entre uma tentativa de envio e a seguinte, e quantas vezes insistir, no máximo. */
+export const RETRY_AFTER_MS = 5 * 60_000
+export const MAX_RETRIES = 3
+
+/**
+ * Quando reenviar um lembrete que o serviço de push não aceitou, ou `null` para desistir.
+ * Insiste até `MAX_RETRIES` vezes e nunca depois que o dia da pessoa virou: o lembrete de
+ * hoje não sai amanhã, e a próxima ocorrência cuida do dia seguinte.
+ */
+export function retryAt(now: number, retries: number, timeZone: string): number | null {
+  if (retries >= MAX_RETRIES) return null
+  const at = now + RETRY_AFTER_MS
+  return localDay(at, timeZone) === localDay(now, timeZone) ? at : null
+}
+
 /** O instante em que o relógio do fuso mostra essa data e hora. Na hora que não existe (troca de horário), cai perto dela. */
 function zonedInstant(year: number, month: number, day: number, hour: number, minute: number, timeZone: string): number {
   const wanted = Date.UTC(year, month - 1, day, hour, minute)

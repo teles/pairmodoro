@@ -58,6 +58,21 @@ describe('hábitos', () => {
     localStorage.setItem('pairmodoro:habits', '{quebrado')
     expect(loadHabits()).toEqual([])
   })
+
+  it('tira só a contagem de dia estragada e mantém o hábito com o resto do histórico', () => {
+    const base = { id: 'x', name: 'Leitura', perDay: 1, createdAt: NOW, room: null }
+    const days = { '2026-12-16': 2, '2026-12-17': '5', '2026-12-18': -1, '2026-12-19': null, '2026-12-20': 0 }
+    localStorage.setItem('pairmodoro:habits', JSON.stringify([{ ...base, days }]))
+    const [habit] = loadHabits()
+    expect(habit).toMatchObject({ id: 'x', name: 'Leitura' })
+    expect(habit.days).toEqual({ '2026-12-16': 2, '2026-12-20': 0 })
+  })
+
+  it('sem nenhuma contagem de dia, o hábito não serve', () => {
+    const base = { id: 'x', name: 'Leitura', perDay: 1, createdAt: NOW, room: null }
+    localStorage.setItem('pairmodoro:habits', JSON.stringify([{ ...base, days: null }]))
+    expect(loadHabits()).toEqual([])
+  })
 })
 
 describe('progresso que vem da sala', () => {
